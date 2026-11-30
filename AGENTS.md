@@ -8,6 +8,7 @@ RenTahanan: A Bedspace Occupancy and Rent Management System for Evelyn Lady's Do
 ## Developer Commands
 - **Start Backend Dev Server:** `npm run dev --prefix server` (or `node server/server.js`)
 - **Run Verification Check:** `node server/test_routes.js`
+- **Git Commits & Pushes:** ALWAYS ask explicit user permission before executing any `git commit` or `git push` command, showing staged changes and proposed commit message.
 
 ## Architecture & Conventions
 - **Database:** PostgreSQL schema initialized via `server/schema/init.sql`. Uses enums for roles (`OWNER`, `CARETAKER`, `TENANT`), room types, and statuses.

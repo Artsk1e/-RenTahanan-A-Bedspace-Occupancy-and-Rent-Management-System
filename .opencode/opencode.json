@@ -1,6 +1,6 @@
 {
   "$schema": "https://opencode.ai/config.json",
-  "model": "freellmapi/gemini-flash-lite",
+  "model": "freellmapi/auto",
   "default_agent": "build",
   "permissions": [
     {
@@ -33,7 +33,7 @@
     "build": {
       "description": "Lead orchestrator — requirements, coordination, delegation, integration, verification",
       "mode": "primary",
-      "model": "freellmapi/gemini-flash-lite",
+      "model": "freellmapi/auto",
       "permissions": [
         {
           "action": "shell",
@@ -81,9 +81,9 @@
       ]
     },
     "backend-developer": {
-      "description": "Backend specialist — Express + TypeScript, REST API, business logic, validation, auth integration, error handling",
+      "description": "Backend specialist — Express (JavaScript), REST API, business logic, validation, auth integration, error handling",
       "mode": "subagent",
-      "model": "freellmapi/gemini-3.8-flash",
+      "model": "freellmapi/gemini-3.5-flash",
       "permissions": [
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "edit", "resource": "server/**", "effect": "allow" },
@@ -100,7 +100,7 @@
     "database-engineer": {
       "description": "Database engineer — PostgreSQL schema, migrations, queries, constraints, indexes, transaction safety",
       "mode": "subagent",
-      "model": "freellmapi/gemini-3.8-flash",
+      "model": "freellmapi/gemini-3.5-flash",
       "permissions": [
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "edit", "resource": "server/schema/**", "effect": "allow" },
@@ -116,7 +116,7 @@
     "debugger": {
       "description": "Debugger — systematic root-cause analysis, reproduce bugs, trace frontend/backend/database failures",
       "mode": "subagent",
-      "model": "freellmapi/gemini-3.8-flash",
+      "model": "freellmapi/gemini-3.5-flash",
       "permissions": [
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "edit", "resource": "*", "effect": "allow" },
@@ -181,6 +181,21 @@
         { "action": "read", "resource": "*", "effect": "allow" },
         { "action": "glob", "resource": "*", "effect": "allow" },
         { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "skill", "resource": "*", "effect": "allow" }
+      ]
+    },
+    "ui-reconstruction-specialist": {
+      "description": "UI Reconstruction Specialist — Analyze PNG screenshots, extract design tokens, map to components, reconstruct UI with visual comparison",
+      "mode": "subagent",
+      "model": "freellmapi/gemini-2.5-flash",
+      "permissions": [
+        { "action": "read", "resource": "*", "effect": "allow" },
+        { "action": "edit", "resource": "client/**", "effect": "allow" },
+        { "action": "edit", "resource": "docs/ui-reconstruction/**", "effect": "allow" },
+        { "action": "glob", "resource": "*", "effect": "allow" },
+        { "action": "grep", "resource": "*", "effect": "allow" },
+        { "action": "shell", "resource": "npm *", "effect": "allow" },
+        { "action": "shell", "resource": "npx *", "effect": "allow" },
         { "action": "skill", "resource": "*", "effect": "allow" }
       ]
     }

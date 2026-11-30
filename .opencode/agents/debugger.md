@@ -1,7 +1,7 @@
 ---
 description: Debugger — systematic root-cause analysis, reproduce bugs, inspect logs/stack traces, trace frontend/backend/database failures, implement fixes when assigned
 mode: subagent
-model: freellmapi/gemini-3.8-flash
+model: freellmapi/gemini-3.5-flash
 permissions:
   - action: read
     resource: "*"

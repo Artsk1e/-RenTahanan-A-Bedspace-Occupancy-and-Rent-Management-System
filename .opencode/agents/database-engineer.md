@@ -1,7 +1,7 @@
 ---
 description: Database engineer — PostgreSQL schema design, entity relationships, SQL queries, migrations, constraints, indexes, data integrity, transaction management
 mode: subagent
-model: freellmapi/gemini-3.8-flash
+model: freellmapi/gemini-3.5-flash
 permissions:
   - action: read
     resource: "*"
