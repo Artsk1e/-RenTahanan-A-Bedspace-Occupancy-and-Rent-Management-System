@@ -68,3 +68,15 @@
   - `docs/diagrams/ERD.md`, `ERD.dot`, `ERD.svg` — updated with new columns and enum
   - `docs/database/schema.md` — updated enum, new columns, business rules
 - **Verification:** `init.sql` re-ran successfully, `analyze-db.js` confirms schema (50 rooms, 100 beds, 3-value billing_status, new columns present), `test_routes.js` passes.
+
+### 2026-11-23
+- **OpenCode Environment Audit:** Comprehensive audit of AI development environment (.opencode/, agents, skills, configuration).
+  - **Stack Confirmation:** PERN confirmed — Express (JavaScript, ES Modules), PostgreSQL, React/TypeScript/Vite planned, no frontend yet.
+  - **Agent Fixes:** Corrected model assignments in `.opencode/opencode.json` and agent files (gemini-3.8-flash → gemini-3.5-flash for 3 agents). Added `ui-reconstruction-specialist` agent for PNG→React workflow.
+  - **Documentation Structure Created:** New directories `docs/adr/`, `docs/development/`, `docs/testing/`, `docs/requirements/`, `docs/ui-reconstruction/` with READMEs and guides.
+  - **Engineering Standards Documented:** `docs/development/engineering-standards.md` — 15 sections covering code readability, maintainability, type safety, component architecture, separation of concerns, database integrity, API design, error handling, security, testing, documentation, git practices, performance, accessibility, observability.
+  - **Agent Coordination Rules:** `docs/development/agent-coordination.md` — delegation matrix, file ownership, conflict prevention, escalation paths for 11 agents.
+  - **AI Team Guide:** `docs/development/AI_TEAM_GUIDE.md` — quick start, agent reference, skills catalog, UI reconstruction workflow, troubleshooting.
+  - **Skills Verified:** `design-taste-frontend` available at `~/.agents/skills/design-taste-frontend/` (referenced by frontend-developer and ui-reconstruction-specialist). 16 project-local skills + 300+ global skills.
+  - **Graphify Knowledge Graph:** Active at `graphify-out/` with 500KB+ graph.json for codebase queries.
+- **No Application Code Modified:** Audit and documentation only.
