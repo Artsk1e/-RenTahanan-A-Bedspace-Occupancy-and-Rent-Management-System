@@ -1,0 +1,1313 @@
+import React, { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  LogOut,
+  Printer,
+  X,
+} from 'lucide-react';
+import { formatPeso } from '../components/BrandMark';
+import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import {
+  ActivityLog,
+  BedStatus,
+  BillingStatus,
+  Payment,
+  RoomType,
+  Tenant,
+  User,
+  UserRole,
+} from '../types/dorm';
+
+type AdminSegment = 'USERS' | 'REPORTS' | 'RATES';
+type RoleFilter = 'ALL' | UserRole;
+type AuditFilter = 'ALL' | 'PAYMENTS' | 'MOVE_IN_OUT' | 'DEBTS' | 'ADMIN';
+
+interface ParsedAuditEntry {
+  id: string;
+  filterGroup: Exclude<AuditFilter, 'ALL'>;
+  title: string;
+  categoryLabel: string;
+  badgeClass: string;
+  bedRoom: string | null;
+  boarderName: string | null;
+  amount: string | null;
+  reference: string | null;
+  summaryText: string;
+  performedBy: string;
+  formattedDate: string;
+  compactDate: string;
+  line1Left: string;
+  line2Left: string;
+}
+
+function formatLogValue(value: string): string {
+  return value
+    .replace(/\bFLAGGED_DEBT\b/g, 'Unsettled Exit Debt')
+    .replace(/\bMOVED_OUT\b/g, 'Moved Out')
+    .replace(/\bACTIVE\b/g, 'Active');
+}
+
+function formatReadableStatus(raw: string): string {
+  switch (raw.trim().toUpperCase()) {
+    case 'ACTIVE':
+      return 'Active';
+    case 'UNDER_MAINTENANCE':
+      return 'Under Maintenance';
+    case 'DECOMMISSIONED':
+      return 'Decommissioned';
+    case 'UNAVAILABLE':
+      return 'Unavailable';
+    case 'VACANT':
+      return 'Vacant';
+    case 'OCCUPIED':
+      return 'Occupied';
+    case 'OVERDUE':
+      return 'Overdue';
+    default:
+      return raw;
+  }
+}
+
+function formatLogTimestamp(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  const datePart = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const timePart = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${datePart} · ${timePart}`;
+}
+
+function formatCompactTimestamp(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  const datePart = date.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+  });
+  const timePart = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+  return `${datePart}, ${timePart}`;
+}
+
+function deriveBedRoomLabel(bedCode: string | null | undefined, roomNum?: string | null): string | null {
+  if (bedCode) {
+    const cleanBed = bedCode.replace(/^Bed\s+/i, '').trim();
+    return `Bed ${cleanBed}`;
+  }
+  if (roomNum) {
+    return `Room ${roomNum}`;
+  }
+  return null;
+}
+
+function parseAuditLogEntry(
+  log: ActivityLog,
+  paymentByOr: Map<string, Payment>,
+  tenantById: Map<string, Tenant>
+): ParsedAuditEntry {
+  const roleName =
+    log.actor_role === UserRole.OWNER
+      ? 'Owner'
+      : log.actor_role === UserRole.CARETAKER
+      ? 'Caretaker'
+      : 'Tenant';
+  const performedBy = roleName;
+  const formattedDate = formatLogTimestamp(log.created_at);
+  const compactDate = formatCompactTimestamp(log.created_at);
+
+  let filterGroup: Exclude<AuditFilter, 'ALL'> = 'ADMIN';
+  let title = log.action;
+  let categoryLabel = 'Admin';
+  let badgeClass = 'bg-[#FEF8CC] text-[#1C1917]';
+  let bedRoom: string | null = null;
+  let boarderName: string | null = null;
+  let amount: string | null = null;
+  let reference: string | null = null;
+  let summaryText = formatLogValue(log.details);
+  let line2Detail: string | null = null;
+
+  if (
+    log.action === 'Recorded Cash Payment' ||
+    log.action === 'Recorded Walk-In Cash Payment'
+  ) {
+    filterGroup = 'PAYMENTS';
+    title = log.action === 'Recorded Walk-In Cash Payment' ? 'Walk-In Payment' : 'Cash Payment';
+    categoryLabel = 'Payment';
+    badgeClass = 'bg-[#DCFCE7] text-[#15803D]';
+
+    const orMatch =
+      log.details.match(/\b(OR-[A-Za-z0-9-]+)\b/i) ??
+      log.new_value.match(/\(([^)]+)\)/);
+    const orNum = orMatch ? orMatch[1] : null;
+    reference = orNum;
+
+    const matchedPayment = orNum ? paymentByOr.get(orNum) : undefined;
+    const bedMatch = log.details.match(/Bed\s+([A-Za-z0-9-]+)/);
+    const bedCode = matchedPayment?.bed_code ?? (bedMatch ? bedMatch[1] : null);
+    bedRoom = deriveBedRoomLabel(bedCode);
+
+    if (matchedPayment) {
+      const tenant = tenantById.get(matchedPayment.tenant_id);
+      boarderName =
+        matchedPayment.tenant_name ??
+        (tenant ? `${tenant.first_name} ${tenant.last_name}` : null);
+      amount = formatPeso(matchedPayment.amount_paid);
+    } else {
+      const amountMatch = log.details.match(/₱[\d,]+/);
+      amount = amountMatch ? amountMatch[0] : null;
+      const nameBeforeBed = log.details.match(/for\s+(.+?)\s+·\s+Bed/i);
+      if (nameBeforeBed) boarderName = nameBeforeBed[1].trim();
+    }
+
+    summaryText = [boarderName, bedRoom, amount, reference].filter(Boolean).join(' · ') || summaryText;
+  } else if (
+    log.action === 'Flagged Exit Debt' ||
+    (log.action === 'Forced Move-Out Override' && log.new_value.includes('FLAGGED_DEBT'))
+  ) {
+    filterGroup = 'DEBTS';
+    title = 'Unpaid Move-Out Debt';
+    categoryLabel = 'Debt';
+    badgeClass = 'bg-[#FEE2E2] text-[#DC2626]';
+    reference = 'Exit Balance';
+
+    const seedMatch = log.details.match(
+      /^(.+?)\s+exited\s+Bed\s+([A-Za-z0-9-]+)\s+with\s+(₱[\d,]+)/
+    );
+    if (seedMatch) {
+      boarderName = seedMatch[1].trim();
+      bedRoom = deriveBedRoomLabel(seedMatch[2]);
+      amount = seedMatch[3];
+    } else {
+      const nameMatch = log.details.match(/unpaid for\s+(.+?)(?:\s*\(Bed|\.?$)/);
+      const bedMatch = log.details.match(/Bed\s+([A-Za-z0-9-]+)/);
+      const debtMatch = log.new_value.match(/₱[\d,]+/);
+      boarderName = nameMatch ? nameMatch[1].trim() : null;
+      bedRoom = deriveBedRoomLabel(bedMatch ? bedMatch[1] : null);
+      amount = debtMatch ? debtMatch[0] : null;
+    }
+    summaryText = [boarderName, bedRoom, amount].filter(Boolean).join(' · ') || summaryText;
+  } else if (log.action === 'Settled Flagged Debt') {
+    filterGroup = 'DEBTS';
+    title = 'Debt Settled';
+    categoryLabel = 'Debt';
+    badgeClass = 'bg-[#DCFCE7] text-[#15803D]';
+    reference = 'Cleared';
+
+    const settledMatch = log.details.match(
+      /Cleared\s+(₱[\d,]+)\s+exit debt for\s+([^;]+)/
+    );
+    if (settledMatch) {
+      amount = settledMatch[1];
+      boarderName = settledMatch[2].trim();
+    }
+    summaryText = [boarderName, amount, reference].filter(Boolean).join(' · ') || summaryText;
+  } else if (log.action === 'Assigned Bed & Contract') {
+    filterGroup = 'MOVE_IN_OUT';
+    title = 'Boarder Check-In';
+    categoryLabel = 'Move-In';
+    badgeClass = 'bg-[#DBEAFE] text-[#1D63DC]';
+    reference = 'Active Contract';
+
+    const assignMatch = log.details.match(
+      /^Assigned\s+(.+?)\s+to\s+Bed\s+([A-Za-z0-9-]+)\s+\((₱[\d,]+\/mo)\)/
+    );
+    if (assignMatch) {
+      boarderName = assignMatch[1].trim();
+      bedRoom = deriveBedRoomLabel(assignMatch[2]);
+      amount = assignMatch[3];
+    }
+    summaryText = [boarderName, bedRoom, amount].filter(Boolean).join(' · ') || summaryText;
+  } else if (log.action === 'Boarder Self-Registered') {
+    filterGroup = 'MOVE_IN_OUT';
+    title = 'Boarder Registered';
+    categoryLabel = 'Move-In';
+    badgeClass = 'bg-[#DBEAFE] text-[#1D63DC]';
+    reference = 'Pending Assignment';
+
+    const regMatch = log.details.match(/^(.+?)\s+registered online/);
+    if (regMatch) {
+      boarderName = regMatch[1].trim();
+    }
+    summaryText = boarderName ? `${boarderName} · Pending bed assignment` : summaryText;
+  } else if (
+    log.action === 'Normal Move-Out Clearance' ||
+    log.action === 'Forced Move-Out Override'
+  ) {
+    filterGroup = 'MOVE_IN_OUT';
+    title = log.action === 'Forced Move-Out Override' ? 'Forced Move-Out' : 'Move-Out Cleared';
+    categoryLabel = 'Move-Out';
+    badgeClass = 'bg-[#FEF3C7] text-[#92400E]';
+
+    const normalMatch = log.details.match(
+      /^(.+?)\s+moved out(?:\s+from\s+Bed\s+([A-Za-z0-9-]+))?.*?;\s*(₱[\d,]+)\s+deposit refunded/
+    );
+    if (normalMatch) {
+      boarderName = normalMatch[1].trim();
+      bedRoom = deriveBedRoomLabel(normalMatch[2] ?? null);
+      amount = normalMatch[3];
+      reference = 'Deposit Refund';
+    } else {
+      const nameMatch = log.details.match(/unpaid for\s+(.+?)(?:\s*\(Bed|\.?$)/);
+      const bedMatch = log.details.match(/Bed\s+([A-Za-z0-9-]+)/);
+      boarderName = nameMatch ? nameMatch[1].trim() : null;
+      bedRoom = deriveBedRoomLabel(bedMatch ? bedMatch[1] : null);
+      reference = 'Deposit Offset';
+    }
+    summaryText = [boarderName, bedRoom, amount, reference].filter(Boolean).join(' · ') || summaryText;
+  } else if (log.action === 'Generated Monthly Bills') {
+    filterGroup = 'PAYMENTS';
+    title = 'Monthly Bills Generated';
+    categoryLabel = 'Billing';
+    badgeClass = 'bg-[#FEF8CC] text-[#92400E]';
+
+    const billMatch = log.details.match(
+      /^Generated\s+(\d+)\s+UNPAID statements for\s+([^(]+)/
+    );
+    if (billMatch) {
+      reference = `${billMatch[1]} statements`;
+      line2Detail = billMatch[2].trim();
+      summaryText = `${billMatch[1]} statements generated · ${billMatch[2].trim()}`;
+    }
+  } else if (log.action === 'Checked Overdue Statements') {
+    filterGroup = 'PAYMENTS';
+    title = 'Overdue Check Run';
+    categoryLabel = 'Billing';
+    badgeClass = 'bg-[#FEE2E2] text-[#DC2626]';
+
+    const overdueMatch = log.details.match(
+      /^Flagged\s+(\d+)\s+past-due bills.*?on\s+(\d+)\s+bed/
+    );
+    if (overdueMatch) {
+      reference = `${overdueMatch[1]} overdue`;
+      line2Detail = `${overdueMatch[2]} bed(s) updated`;
+      summaryText = `${overdueMatch[1]} overdue · ${overdueMatch[2]} bed(s) updated`;
+    }
+  } else if (log.action === 'Updated Room Status') {
+    filterGroup = 'ADMIN';
+    title = 'Room Status Updated';
+    categoryLabel = 'Admin';
+    const roomMatch = log.details.match(/^Room\s+([A-Za-z0-9-]+)\s+status/);
+    if (roomMatch) {
+      bedRoom = deriveBedRoomLabel(null, roomMatch[1]);
+      reference = formatReadableStatus(log.new_value);
+      summaryText = `Room ${roomMatch[1]} · ${reference}`;
+    }
+  } else if (log.action === 'Updated Bed Availability') {
+    filterGroup = 'ADMIN';
+    title = 'Bed Availability Updated';
+    categoryLabel = 'Admin';
+    const bedMatch = log.details.match(/^Bed\s+([A-Za-z0-9-]+)\s+changed/);
+    if (bedMatch) {
+      bedRoom = deriveBedRoomLabel(bedMatch[1]);
+      reference = formatReadableStatus(log.new_value);
+      summaryText = `Bed ${bedMatch[1]} · ${reference}`;
+    }
+  } else if (
+    log.action === 'Updated Monthly Room Rates' ||
+    log.action === 'Updated Room Rate'
+  ) {
+    filterGroup = 'ADMIN';
+    title = 'Room Rates Updated';
+    categoryLabel = 'Admin';
+    reference = 'Tier Rates';
+    line2Detail = log.new_value;
+    summaryText = log.new_value;
+  } else if (log.action === 'Deleted Tenant Account') {
+    filterGroup = 'ADMIN';
+    title = 'Tenant Account Deleted';
+    categoryLabel = 'Admin';
+    const delMatch = log.details.match(/account\s+"([^"]+)"/);
+    if (delMatch) {
+      boarderName = delMatch[1];
+      reference = 'Account Removed';
+      summaryText = `${delMatch[1]} · Account removed`;
+    }
+  } else {
+    filterGroup = 'ADMIN';
+    categoryLabel = 'Admin';
+  }
+
+  const subjectPart =
+    boarderName && bedRoom
+      ? `${boarderName} (${bedRoom})`
+      : boarderName ?? bedRoom ?? reference;
+
+  const line1Left = subjectPart ? `${title} · ${subjectPart}` : title;
+
+  const line2Left = [
+    line2Detail ?? (boarderName || bedRoom ? reference : null) ?? summaryText,
+    roleName,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
+  return {
+    id: log.id,
+    filterGroup,
+    title,
+    categoryLabel,
+    badgeClass,
+    bedRoom,
+    boarderName,
+    amount,
+    reference,
+    summaryText,
+    performedBy,
+    formattedDate,
+    compactDate,
+    line1Left,
+    line2Left,
+  };
+}
+
+function escapeCsvCell(value: string): string {
+  const safe = value.replace(/"/g, '""');
+  return `"${safe}"`;
+}
+
+function formatRateWithCommas(raw: string): string {
+  if (!raw) return '';
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return raw;
+  return num.toLocaleString('en-US');
+}
+
+export const AdminView: React.FC = () => {
+  const {
+    currentUser,
+    users,
+    rooms,
+    beds,
+    tenants,
+    contracts,
+    billingStatements,
+    payments,
+    activityLogs,
+    updateRoomRatesByType,
+    deleteTenantAccount,
+    logout,
+  } = useApp();
+
+  const isOwner = currentUser?.role === UserRole.OWNER;
+
+  const [segment, setSegment] = useState<AdminSegment>('USERS');
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
+
+  // Reports Month Selector & Audit Filter State (defaults to November 2026)
+  const [selectedMonth, setSelectedMonth] = useState<{ year: number; month: number }>({
+    year: 2026,
+    month: 11,
+  });
+  const [auditFilter, setAuditFilter] = useState<AuditFilter>('ALL');
+  const [printModalOpen, setPrintModalOpen] = useState(false);
+  const [printGeneratedAt, setPrintGeneratedAt] = useState('');
+
+  // Tenant Delete Confirmation Modal
+  const [deleteTenantTarget, setDeleteTenantTarget] = useState<User | null>(null);
+  const [deleteTenantError, setDeleteTenantError] = useState<string | null>(null);
+
+  // 3-Tier Monthly Room Rates State
+  const [quadRate, setQuadRate] = useState(() =>
+    String(rooms.find((r) => r.type === RoomType.QUAD)?.monthly_rate ?? 2600)
+  );
+  const [doubleRate, setDoubleRate] = useState(() =>
+    String(rooms.find((r) => r.type === RoomType.DOUBLE)?.monthly_rate ?? 2800)
+  );
+  const [singleRate, setSingleRate] = useState(() =>
+    String(rooms.find((r) => r.type === RoomType.SINGLE)?.monthly_rate ?? 4200)
+  );
+  const [ratesError, setRatesError] = useState<string | null>(null);
+  const [adminToast, setAdminToast] = useState<string | null>(null);
+
+  const selectedMonthKey = `${selectedMonth.year}-${String(selectedMonth.month).padStart(2, '0')}`;
+  const selectedMonthLabel = useMemo(
+    () =>
+      new Date(selectedMonth.year, selectedMonth.month - 1, 1).toLocaleDateString('en-US', {
+        month: 'long',
+        year: 'numeric',
+      }),
+    [selectedMonth]
+  );
+
+  const stepMonth = (delta: -1 | 1) => {
+    setSelectedMonth((prev) => {
+      const next = new Date(prev.year, prev.month - 1 + delta, 1);
+      return { year: next.getFullYear(), month: next.getMonth() + 1 };
+    });
+    setAdminToast(null);
+  };
+
+  const filteredUsers = useMemo(() => {
+    if (roleFilter === 'ALL') return users;
+    return users.filter((u) => u.role === roleFilter);
+  }, [users, roleFilter]);
+
+  // Month-Scoped KPI Calculations
+  const monthStatements = useMemo(
+    () =>
+      billingStatements.filter(
+        (b) =>
+          b.billing_month === selectedMonthLabel || b.due_date.startsWith(selectedMonthKey)
+      ),
+    [billingStatements, selectedMonthLabel, selectedMonthKey]
+  );
+
+  const monthPayments = useMemo(
+    () => payments.filter((p) => p.payment_date.startsWith(selectedMonthKey)),
+    [payments, selectedMonthKey]
+  );
+
+  const monthOccupiedCount = useMemo(() => {
+    const currentDemoMonthKey = CURRENT_DEMO_DATE.slice(0, 7);
+    if (selectedMonthKey === currentDemoMonthKey) {
+      return beds.filter(
+        (b) => b.status === BedStatus.OCCUPIED || b.status === BedStatus.OVERDUE
+      ).length;
+    }
+    const activeBedIds = new Set<string>();
+    contracts.forEach((c) => {
+      const started = c.start_date.slice(0, 7) <= selectedMonthKey;
+      const notEnded = !c.end_date || c.end_date.slice(0, 7) >= selectedMonthKey;
+      if (selectedMonthKey < currentDemoMonthKey) {
+        if (started && notEnded) activeBedIds.add(c.bed_id);
+      } else {
+        if (c.status === 'ACTIVE' && started && notEnded) activeBedIds.add(c.bed_id);
+      }
+    });
+    return activeBedIds.size;
+  }, [beds, contracts, selectedMonthKey]);
+
+  const monthOccupancyRate =
+    beds.length > 0 ? Math.round((monthOccupiedCount / beds.length) * 100) : 0;
+  const monthTotalBilled = useMemo(
+    () => monthStatements.reduce((sum, b) => sum + b.amount_due, 0),
+    [monthStatements]
+  );
+  const monthTotalCollected = useMemo(
+    () => monthPayments.reduce((sum, p) => sum + p.amount_paid, 0),
+    [monthPayments]
+  );
+  const monthUnpaidStatements = useMemo(
+    () =>
+      monthStatements.filter(
+        (b) => b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE
+      ),
+    [monthStatements]
+  );
+  const monthUnpaidBalance = useMemo(
+    () =>
+      monthUnpaidStatements.reduce((sum, b) => sum + (b.amount_due - b.amount_paid), 0),
+    [monthUnpaidStatements]
+  );
+
+  const paymentByOr = useMemo(() => {
+    const map = new Map<string, Payment>();
+    payments.forEach((p) => map.set(p.or_number, p));
+    return map;
+  }, [payments]);
+
+  const tenantById = useMemo(() => {
+    const map = new Map<string, Tenant>();
+    tenants.forEach((t) => map.set(t.id, t));
+    return map;
+  }, [tenants]);
+
+  const monthAuditEntries = useMemo(() => {
+    return activityLogs
+      .filter((log) => log.created_at.slice(0, 7) === selectedMonthKey)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .map((log) => parseAuditLogEntry(log, paymentByOr, tenantById));
+  }, [activityLogs, selectedMonthKey, paymentByOr, tenantById]);
+
+  const filteredMonthAuditEntries = useMemo(() => {
+    if (auditFilter === 'ALL') return monthAuditEntries;
+    return monthAuditEntries.filter((entry) => entry.filterGroup === auditFilter);
+  }, [monthAuditEntries, auditFilter]);
+
+  const handleConfirmDeleteTenant = () => {
+    if (!deleteTenantTarget) return;
+    setDeleteTenantError(null);
+    const res = deleteTenantAccount(deleteTenantTarget.id);
+    if (!res.ok) {
+      setDeleteTenantError(res.error ?? 'Could not delete tenant account.');
+      return;
+    }
+    setAdminToast(`Deleted tenant account "${deleteTenantTarget.username}".`);
+    setDeleteTenantTarget(null);
+  };
+
+  const handleSaveTierRates = (e: React.FormEvent) => {
+    e.preventDefault();
+    setRatesError(null);
+    const quad = Number(quadRate);
+    const double = Number(doubleRate);
+    const single = Number(singleRate);
+
+    const res = updateRoomRatesByType({ quad, double, single });
+    if (!res.ok) {
+      setRatesError(
+        res.error ?? 'All three monthly room rates must be positive numbers.'
+      );
+      return;
+    }
+
+    setAdminToast('Monthly room rates saved');
+  };
+
+  const handleExportMonthlyLog = () => {
+    const csvLines: string[] = [
+      [
+        escapeCsvCell("Evelyn's Lady's Dormitory — RenTahanan Monthly Audit Report"),
+        escapeCsvCell(selectedMonthLabel),
+      ].join(','),
+      [
+        escapeCsvCell('Bed Occupancy'),
+        escapeCsvCell(`${monthOccupiedCount} of ${beds.length} beds (${monthOccupancyRate}%)`),
+        escapeCsvCell('Total Billed'),
+        escapeCsvCell(formatPeso(monthTotalBilled)),
+        escapeCsvCell('Collected'),
+        escapeCsvCell(formatPeso(monthTotalCollected)),
+        escapeCsvCell('Unpaid Balance'),
+        escapeCsvCell(formatPeso(monthUnpaidBalance)),
+      ].join(','),
+      '',
+      [
+        'Date & Time',
+        'Action',
+        'Category',
+        'Bed / Room',
+        'Boarder',
+        'Amount',
+        'Reference / OR',
+        'Performed By',
+        'Details',
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+      ...monthAuditEntries.map((entry) =>
+        [
+          entry.formattedDate,
+          entry.title,
+          entry.categoryLabel,
+          entry.bedRoom ?? '—',
+          entry.boarderName ?? '—',
+          entry.amount ?? '—',
+          entry.reference ?? '—',
+          entry.performedBy,
+          entry.summaryText,
+        ]
+          .map(escapeCsvCell)
+          .join(',')
+      ),
+    ];
+
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `rentahanan-monthly-log-${selectedMonthKey}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    setAdminToast(`${selectedMonthLabel} Monthly Summary exported.`);
+  };
+
+  const handleOpenPrintSummary = () => {
+    const nowLabel = new Date().toLocaleString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+    setPrintGeneratedAt(nowLabel);
+    setPrintModalOpen(true);
+  };
+
+  const handleTriggerPrint = () => {
+    try {
+      window.print();
+    } catch {
+      // Ignore if print dialog is blocked in embedded preview frames
+    }
+  };
+
+  return (
+    <>
+    <div className={`space-y-4 pb-24 ${printModalOpen ? 'print:hidden' : ''}`}>
+      <div className="mt-5">
+        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+          Settings
+        </h1>
+      </div>
+
+      {/* Top Segmented Pills (#FEEC83 active) */}
+      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#FFFFFF] p-1 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        {(
+          [
+            { id: 'USERS', label: 'Users' },
+            { id: 'REPORTS', label: 'Reports' },
+            { id: 'RATES', label: 'Room Rates' },
+          ] as const
+        ).map((tab) => {
+          const active = segment === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSegment(tab.id)}
+              className={`h-12 min-h-[48px] rounded-xl px-1.5 text-[12px] transition-colors ${
+                active
+                  ? 'bg-[#FEEC83] font-semibold text-[#1C1917]'
+                  : 'font-normal text-[#57534E] hover:text-[#1C1917]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {adminToast && (
+        <div className="flex items-center justify-between gap-2 rounded-3xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{adminToast}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAdminToast(null)}
+            aria-label="Dismiss toast"
+            className="flex h-12 min-h-[48px] w-12 min-w-[48px] -my-2 -mr-2 shrink-0 items-center justify-center"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* SEGMENT 1: USERS (GET /users + OWNER-ONLY DELETE /tenants/:id) */}
+      {segment === 'USERS' && (
+        <div className="space-y-4">
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
+            {(
+              [
+                { label: 'All', value: 'ALL' },
+                { label: 'Owner', value: UserRole.OWNER },
+                { label: 'Caretaker', value: UserRole.CARETAKER },
+                { label: 'Tenant', value: UserRole.TENANT },
+              ] as const
+            ).map((chip) => {
+              const active = roleFilter === chip.value;
+              return (
+                <button
+                  key={chip.value}
+                  type="button"
+                  onClick={() => setRoleFilter(chip.value)}
+                  className={`h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] transition-colors ${
+                    active
+                      ? 'bg-[#FEEC83] font-bold text-[#1C1917]'
+                      : 'bg-white font-medium text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)] hover:text-[#1C1917]'
+                  }`}
+                >
+                  {chip.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="space-y-3">
+            {filteredUsers.map((u) => {
+              const roleBadgeStyles =
+                u.role === UserRole.OWNER
+                  ? 'bg-[#FEF3C7] text-[#92400E]'
+                  : u.role === UserRole.CARETAKER
+                  ? 'bg-[#DBEAFE] text-[#1D63DC]'
+                  : 'bg-[#DCFCE7] text-[#15803D]';
+              return (
+                <div
+                  key={u.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]"
+                >
+                  <p className="min-w-0 truncate text-left text-[15px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                    {u.username}
+                  </p>
+                  <span
+                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleBadgeStyles}`}
+                  >
+                    {u.role}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* SEGMENT 2: REPORTS (Monthly Summary & Audit Log) */}
+      {segment === 'REPORTS' && (
+        <div className="space-y-4">
+          {/* Month Selector Header */}
+          <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFFFFF] px-2 py-1.5 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+            <button
+              type="button"
+              onClick={() => stepMonth(-1)}
+              aria-label="Previous month"
+              className="flex h-10 min-h-[40px] w-10 min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#FFFCE9] text-[#1C1917] transition-colors hover:bg-[#FEF8CC] active:scale-95"
+            >
+              <ChevronLeft className="h-5 w-5" />
+            </button>
+            <p className="min-w-0 truncate text-center leading-tight">
+              <span className="font-display text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                {selectedMonthLabel}
+              </span>
+              <span className="tabular-nums text-[12.5px] font-medium text-[#57534E]">
+                {' '}· {monthStatements.length} {monthStatements.length === 1 ? 'bill' : 'bills'}
+              </span>
+            </p>
+            <button
+              type="button"
+              onClick={() => stepMonth(1)}
+              aria-label="Next month"
+              className="flex h-10 min-h-[40px] w-10 min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#FFFCE9] text-[#1C1917] transition-colors hover:bg-[#FEF8CC] active:scale-95"
+            >
+              <ChevronRight className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Monthly Summary Cards (2x2 Balanced Pastel Grid) */}
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-2xl bg-[#DBEAFE]/70 p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+              <p className="text-sm font-semibold text-[#1D63DC]">Bed Occupancy</p>
+              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#1C1917]">
+                {monthOccupancyRate}%
+              </p>
+              <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#1D63DC]">
+                {monthOccupiedCount} of {beds.length} beds
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#FEF8CC] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+              <p className="text-sm font-semibold text-[#9A7428]">Total Billed</p>
+              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#1C1917]">
+                {formatPeso(monthTotalBilled)}
+              </p>
+              <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#57534E]">
+                {monthStatements.length}{' '}
+                {monthStatements.length === 1 ? 'total bill' : 'total bills'}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#DCFCE7] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+              <p className="text-sm font-semibold text-[#15803D]">Collected</p>
+              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#1C1917]">
+                {formatPeso(monthTotalCollected)}
+              </p>
+              <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#15803D]">
+                {monthPayments.length}{' '}
+                {monthPayments.length === 1 ? 'payment' : 'payments'}
+              </p>
+            </div>
+
+            <div className="rounded-2xl bg-[#FEE2E2] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+              <p className="text-sm font-semibold text-[#DC2626]">Unpaid Balance</p>
+              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#DC2626]">
+                {formatPeso(monthUnpaidBalance)}
+              </p>
+              <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#DC2626]">
+                {monthUnpaidStatements.length} unpaid{' '}
+                {monthUnpaidStatements.length === 1 ? 'bill' : 'bills'}
+              </p>
+            </div>
+          </div>
+
+          {/* Print & Export Monthly Actions */}
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleOpenPrintSummary}
+              className="flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#FFFFFF] px-3 text-[13.5px] font-semibold text-[#1C1917] shadow-[0_2px_12px_rgba(28,25,23,0.05)] transition-colors hover:bg-[#FEF8CC] active:scale-[0.98]"
+            >
+              <Printer className="h-4 w-4 shrink-0" />
+              <span className="whitespace-nowrap">Print Summary</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExportMonthlyLog}
+              className="flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#1C1917] px-3 text-[13.5px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
+            >
+              <Download className="h-4 w-4 shrink-0" />
+              <span className="whitespace-nowrap">Export Log</span>
+            </button>
+          </div>
+
+          {/* Monthly Audit Log Section */}
+          <section className="rounded-3xl bg-[#FFFFFF] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+            <h2 className="text-left text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+              Monthly Audit Log ({filteredMonthAuditEntries.length})
+            </h2>
+
+            {/* Category Filter Chips */}
+            <div
+              role="group"
+              aria-label="Filter monthly audit log"
+              className="mt-2.5 flex items-center justify-between gap-1"
+            >
+              {(
+                [
+                  { id: 'ALL', label: 'All' },
+                  { id: 'PAYMENTS', label: 'Payments' },
+                  { id: 'MOVE_IN_OUT', label: 'Move-In/Out' },
+                  { id: 'DEBTS', label: 'Debts' },
+                  { id: 'ADMIN', label: 'Admin' },
+                ] as const
+              ).map((chip) => {
+                const active = auditFilter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setAuditFilter(chip.id)}
+                    aria-pressed={active}
+                    className={`h-8 min-h-[32px] shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors ${
+                      active
+                        ? 'bg-[#FEEC83] font-bold text-[#1C1917] ring-1 ring-[#1C1917]/15'
+                        : 'bg-[#FFFCE9] font-medium text-[#57534E] hover:bg-[#FEF8CC] hover:text-[#1C1917]'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {filteredMonthAuditEntries.length === 0 ? (
+              <div className="mt-3 rounded-2xl bg-[#FFFCE9] px-4 py-6 text-center">
+                <p className="text-[14px] font-semibold text-[#1C1917]">
+                  No audit log entries
+                </p>
+                <p className="mt-1 text-[12.5px] text-[#57534E]">
+                  No matching records found for {selectedMonthLabel}.
+                </p>
+                {auditFilter !== 'ALL' && (
+                  <button
+                    type="button"
+                    onClick={() => setAuditFilter('ALL')}
+                    className="mt-3 inline-flex h-9 items-center justify-center rounded-full bg-[#FEEC83] px-4 text-[12.5px] font-semibold text-[#1C1917]"
+                  >
+                    Show All Logs
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="mt-3 divide-y divide-[#1C1917]/[0.06]">
+                {filteredMonthAuditEntries.map((entry) => (
+                  <div key={entry.id} className="py-3 text-left first:pt-1 last:pb-0">
+                    {/* Line 1: Action Title + Subject (Left) | Amount + Category Pill (Right) */}
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="min-w-0 text-[13px] font-bold leading-snug text-[#1C1917]">
+                        {entry.line1Left}
+                      </p>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {entry.amount && (
+                          <span className="tabular-nums text-[13px] font-bold text-[#1C1917]">
+                            {entry.amount}
+                          </span>
+                        )}
+                        <span
+                          className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${entry.badgeClass}`}
+                        >
+                          {entry.categoryLabel}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Line 2: Reference/Detail + Actor (Left) | Compact Date & Time (Right) */}
+                    <div className="mt-1 flex items-baseline justify-between gap-2">
+                      <p className="min-w-0 text-[12px] leading-snug text-[#57534E]">
+                        {entry.line2Left}
+                      </p>
+                      <span className="tabular-nums shrink-0 whitespace-nowrap text-[11.5px] text-stone-500">
+                        {entry.compactDate}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {/* SEGMENT 3: ROOM RATES (3-Tier Monthly Room Rates Card) */}
+      {segment === 'RATES' && (
+        <form
+          onSubmit={handleSaveTierRates}
+          className="rounded-3xl border border-[#1C1917]/5 bg-white p-5 shadow-sm"
+        >
+          <div className="text-left">
+            <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#1C1917]">
+              Monthly Room Rates
+            </h2>
+            <p className="mt-0.5 text-[13px] font-normal text-[#57534E]">
+              Monthly rate per bed (utilities included)
+            </p>
+          </div>
+
+          {ratesError && (
+            <div
+              role="alert"
+              className="mt-4 flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+              <span>{ratesError}</span>
+            </div>
+          )}
+
+          <div className="mt-5 space-y-4">
+            <div>
+              <label
+                htmlFor="rate-quad"
+                className="mb-1.5 block text-left text-[13px] font-semibold text-[#57534E]"
+              >
+                Quad (4 Beds)
+              </label>
+              <div className="flex h-14 items-center justify-between gap-2 rounded-2xl bg-[#FEF8CC] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
+                <span className="shrink-0 text-[16px] font-bold text-[#B58E3D]">₱</span>
+                <input
+                  id="rate-quad"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatRateWithCommas(quadRate)}
+                  onChange={(e) => {
+                    setQuadRate(e.target.value.replace(/[^0-9]/g, ''));
+                    setRatesError(null);
+                  }}
+                  className="tabular-nums w-full bg-transparent text-[16px] font-bold text-[#1C1917] focus:outline-none"
+                />
+                <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
+                  / mo
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="rate-double"
+                className="mb-1.5 block text-left text-[13px] font-semibold text-[#57534E]"
+              >
+                Double (2 Beds)
+              </label>
+              <div className="flex h-14 items-center justify-between gap-2 rounded-2xl bg-[#FEF8CC] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
+                <span className="shrink-0 text-[16px] font-bold text-[#B58E3D]">₱</span>
+                <input
+                  id="rate-double"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatRateWithCommas(doubleRate)}
+                  onChange={(e) => {
+                    setDoubleRate(e.target.value.replace(/[^0-9]/g, ''));
+                    setRatesError(null);
+                  }}
+                  className="tabular-nums w-full bg-transparent text-[16px] font-bold text-[#1C1917] focus:outline-none"
+                />
+                <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
+                  / mo
+                </span>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="rate-single"
+                className="mb-1.5 block text-left text-[13px] font-semibold text-[#57534E]"
+              >
+                Single (1 Bed)
+              </label>
+              <div className="flex h-14 items-center justify-between gap-2 rounded-2xl bg-[#FEF8CC] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
+                <span className="shrink-0 text-[16px] font-bold text-[#B58E3D]">₱</span>
+                <input
+                  id="rate-single"
+                  type="text"
+                  inputMode="numeric"
+                  value={formatRateWithCommas(singleRate)}
+                  onChange={(e) => {
+                    setSingleRate(e.target.value.replace(/[^0-9]/g, ''));
+                    setRatesError(null);
+                  }}
+                  className="tabular-nums w-full bg-transparent text-[16px] font-bold text-[#1C1917] focus:outline-none"
+                />
+                <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
+                  / mo
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-[#1C1917] px-5 text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
+          >
+            Save Rates
+          </button>
+        </form>
+      )}
+
+      {/* Account Section (visible across all Settings sub-tabs) */}
+      <section className="flex items-center justify-between gap-3 rounded-3xl bg-[#FFFFFF] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="min-w-0 text-left">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
+            Account
+          </p>
+          <p className="mt-0.5 text-[13px] font-medium leading-snug text-[#1C1917]">
+            <span className="font-bold">Signed in as Owner</span>
+            <span className="text-[#57534E]"> · Evelyn&apos;s Lady&apos;s Dormitory</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={logout}
+          className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl bg-[#DC2626] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#B91C1C] active:scale-[0.98]"
+        >
+          <LogOut className="h-4 w-4 shrink-0" />
+          <span>Sign Out</span>
+        </button>
+      </section>
+
+      {/* Confirm Delete Tenant Account Modal */}
+      {deleteTenantTarget && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+            <div className="flex items-start justify-between">
+              <div className="text-left">
+                <p className="text-[12px] font-normal text-[#57534E]">
+                  ID: {deleteTenantTarget.id}
+                </p>
+                <h3 className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                  Delete tenant account?
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteTenantTarget(null)}
+                aria-label="Close delete tenant modal"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-left text-[14px] text-[#57534E]">
+              This will permanently remove{' '}
+              <span className="font-semibold text-[#1C1917]">
+                {deleteTenantTarget.username}
+              </span>{' '}
+              from RenTahanan.
+            </p>
+
+            {deleteTenantError && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+                <span>{deleteTenantError}</span>
+              </div>
+            )}
+
+            <div className="mt-5 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setDeleteTenantTarget(null)}
+                className="flex h-11 items-center justify-center rounded-full border border-[#1C1917]/15 bg-white px-4 text-[14px] font-semibold text-[#1C1917]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteTenant}
+                className="flex h-11 items-center justify-center rounded-full bg-[#DC2626] px-4 text-[14px] font-semibold text-white"
+              >
+                Delete Tenant
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+
+    {/* Printable Monthly Audit Report Modal */}
+    {printModalOpen && (
+      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none">
+        <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-3xl print:max-h-none print:max-w-none print:w-full print:overflow-visible print:rounded-none print:shadow-none">
+          {/* Modal Header */}
+          <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/10 px-5 pt-5 pb-3.5 print:border-[#1C1917]/20 print:px-0 print:pt-0">
+            <div className="min-w-0 text-left">
+              <p className="text-[12px] font-medium text-[#57534E]">
+                Evelyn&apos;s Lady&apos;s Dormitory · RenTahanan
+              </p>
+              <h3 className="font-display text-[22px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+                Monthly Audit Report
+              </h3>
+              <p className="tabular-nums mt-0.5 text-[13px] font-semibold text-[#1C1917]">
+                {selectedMonthLabel}
+              </p>
+              <p className="tabular-nums mt-0.5 text-[11px] text-[#57534E]">
+                Generated: {printGeneratedAt}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setPrintModalOpen(false)}
+              aria-label="Close print report modal"
+              className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917] transition-colors hover:bg-[#FEEC83] print:hidden"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          {/* Scrollable Printable Report Body */}
+          <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-5 py-4 print:overflow-visible print:px-0">
+            {/* KPI Totals Summary */}
+            <div className="grid grid-cols-2 gap-2 print:grid-cols-4">
+              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+                <p className="text-[11px] font-semibold text-[#57534E]">Bed Occupancy</p>
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#1C1917]">
+                  {monthOccupancyRate}%
+                </p>
+                <p className="tabular-nums text-[11px] text-[#57534E]">
+                  {monthOccupiedCount}/{beds.length} beds
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+                <p className="text-[11px] font-semibold text-[#57534E]">Total Billed</p>
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#1C1917]">
+                  {formatPeso(monthTotalBilled)}
+                </p>
+                <p className="tabular-nums text-[11px] text-[#57534E]">
+                  {monthStatements.length} {monthStatements.length === 1 ? 'bill' : 'bills'}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+                <p className="text-[11px] font-semibold text-[#57534E]">Collected</p>
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#15803D]">
+                  {formatPeso(monthTotalCollected)}
+                </p>
+                <p className="tabular-nums text-[11px] text-[#57534E]">
+                  {monthPayments.length}{' '}
+                  {monthPayments.length === 1 ? 'payment' : 'payments'}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+                <p className="text-[11px] font-semibold text-[#57534E]">Unpaid Balance</p>
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#DC2626]">
+                  {formatPeso(monthUnpaidBalance)}
+                </p>
+                <p className="tabular-nums text-[11px] text-[#57534E]">
+                  {monthUnpaidStatements.length} unpaid
+                </p>
+              </div>
+            </div>
+
+            {/* Itemized Audit Log Table */}
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <h4 className="text-[13px] font-bold text-[#1C1917]">
+                  Itemized Audit Log ({monthAuditEntries.length})
+                </h4>
+              </div>
+
+              {monthAuditEntries.length === 0 ? (
+                <div className="rounded-2xl bg-[#FFFCE9] px-4 py-5 text-center text-[13px] text-[#57534E]">
+                  No audit log entries recorded for {selectedMonthLabel}.
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-2xl border border-[#1C1917]/10">
+                  <table className="w-full border-collapse text-left">
+                    <thead>
+                      <tr className="border-b border-[#1C1917]/10 bg-[#FEF8CC]/60 text-[11px] font-semibold text-[#57534E] print:bg-stone-100">
+                        <th className="px-3 py-2">Action &amp; Details</th>
+                        <th className="px-2 py-2 text-right">Amount / Ref</th>
+                        <th className="hidden px-3 py-2 print:table-cell">Date &amp; Actor</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#1C1917]/10 text-[12px]">
+                      {monthAuditEntries.map((entry) => (
+                        <tr key={entry.id} className="align-top">
+                          <td className="px-3 py-2.5">
+                            <p className="font-semibold text-[#1C1917]">
+                              {entry.title}{' '}
+                              <span className="font-normal text-[#57534E]">
+                                ({entry.categoryLabel})
+                              </span>
+                            </p>
+                            <p className="mt-0.5 text-[11.5px] text-[#57534E]">
+                              {[entry.boarderName, entry.bedRoom].filter(Boolean).join(' · ') ||
+                                entry.summaryText}
+                            </p>
+                            <p className="tabular-nums mt-0.5 text-[11px] text-stone-500 print:hidden">
+                              {entry.performedBy} · {entry.formattedDate}
+                            </p>
+                          </td>
+                          <td className="tabular-nums px-2 py-2.5 text-right">
+                            <p className="font-semibold text-[#1C1917]">
+                              {entry.amount ?? '—'}
+                            </p>
+                            {entry.reference && (
+                              <p className="mt-0.5 text-[11px] text-[#57534E]">
+                                {entry.reference}
+                              </p>
+                            )}
+                          </td>
+                          <td className="tabular-nums hidden px-3 py-2.5 text-[11px] text-[#57534E] print:table-cell">
+                            <p className="font-medium text-[#1C1917]">{entry.performedBy}</p>
+                            <p className="mt-0.5">{entry.formattedDate}</p>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Modal Footer Actions (hidden when printing) */}
+          <div className="grid shrink-0 grid-cols-2 gap-2.5 border-t border-[#1C1917]/10 bg-[#FFFFFF] px-5 pt-3 pb-5 print:hidden">
+            <button
+              type="button"
+              onClick={() => setPrintModalOpen(false)}
+              className="flex h-12 min-h-[48px] items-center justify-center rounded-full border border-[#1C1917]/15 bg-white px-4 text-[14px] font-semibold text-[#1C1917] transition-colors hover:bg-[#FFFCE9]"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={handleTriggerPrint}
+              className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-full bg-[#1C1917] px-4 text-[14px] font-semibold text-white transition-transform active:scale-[0.98]"
+            >
+              <Printer className="h-4 w-4 shrink-0" />
+              <span>Print Now</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
+  );
+};
