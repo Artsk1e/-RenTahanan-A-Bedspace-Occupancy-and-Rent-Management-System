@@ -1,15 +1,34 @@
+// server/routes/tenants.js
 const express = require('express');
 const router = express.Router();
-const tenantController = require('../controllers/tenantController');
+const { 
+    getProfile, getById, updateProfile, assignBed, vacateBed, getAll, getByBed,
+    validateUpdateProfile, validateTenantId, validateAssignBed
+} = require('../controllers/tenantController');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 
-// Staff-only access to view all tenants
-router.get('/', authenticateToken, requireRole('OWNER', 'CARETAKER'), tenantController.getAllTenants);
-router.get('/:id', authenticateToken, requireRole('OWNER', 'CARETAKER', 'TENANT'), tenantController.getTenantById);
+// All routes require authentication
+router.use(authenticateToken);
 
-// Staff-only access to modify tenant profiles
-router.post('/', authenticateToken, requireRole('OWNER', 'CARETAKER'), tenantController.createTenant);
-router.put('/:id', authenticateToken, requireRole('OWNER', 'CARETAKER'), tenantController.updateTenant);
-router.delete('/:id', authenticateToken, requireRole('OWNER'), tenantController.deleteTenant);
+// GET /api/tenants/profile - Authenticated user's own profile
+router.get('/profile', requireRole('OWNER', 'CARETAKER', 'TENANT'), getProfile);
+
+// GET /api/tenants - Staff only
+router.get('/', requireRole('OWNER', 'CARETAKER'), getAll);
+
+// GET /api/tenants/:tenantId - Staff or self
+router.get('/:tenantId', validateTenantId, requireRole('OWNER', 'CARETAKER', 'TENANT'), getById);
+
+// GET /api/tenants/bed/:bedId - Staff or self (if owns the bed)
+router.get('/bed/:bedId', validateTenantId, requireRole('OWNER', 'CARETAKER', 'TENANT'), getByBed);
+
+// PATCH /api/tenants/:tenantId - Staff or self
+router.patch('/:tenantId', validateUpdateProfile, requireRole('OWNER', 'CARETAKER', 'TENANT'), updateProfile);
+
+// POST /api/tenants/:tenantId/assign-bed - Staff only
+router.post('/:tenantId/assign-bed', validateAssignBed, requireRole('OWNER', 'CARETAKER'), assignBed);
+
+// POST /api/tenants/:tenantId/vacate - Staff only
+router.post('/:tenantId/vacate', validateTenantId, requireRole('OWNER', 'CARETAKER'), vacateBed);
 
 module.exports = router;
