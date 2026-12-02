@@ -1,10 +1,14 @@
+// server/routes/auth.js
 const express = require('express');
 const router = express.Router();
-const userController = require('../controllers/userController');
-const auth = require('../middleware/auth');
+const { login, registerTenant, getMe } = require('../controllers/authController');
+const { authenticateToken, requireRole } = require('../middleware/auth');
 
-router.post('/register', userController.register);
-router.post('/login', userController.login);
-router.get('/profile', auth(), userController.getProfile);
+// Public routes
+router.post('/login', login);
+router.post('/register', registerTenant);
+
+// Protected routes
+router.get('/me', authenticateToken, getMe);
 
 module.exports = router;
