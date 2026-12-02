@@ -1,7 +1,7 @@
 ---
-description: Backend specialist — Express (JavaScript), REST API, business logic, request validation, auth integration, error handling
+description: Backend Specialist — Express REST API, business logic, request validation (Zod), auth integration (JWT), error handling, transactional operations
 mode: subagent
-model: freellmapi/gemini-3.5-flash
+model: freellmapi/gemini-3.8-flash
 permissions:
   - action: read
     resource: "*"
@@ -47,7 +47,7 @@ Build and maintain the Express (JavaScript) REST API. Implement business logic, 
 4. **Auth Integration** — JWT middleware, role guards, token refresh (if applicable)
 5. **Error Handling** — Consistent error responses per `api-conventions`, proper HTTP codes
 6. **Transaction Management** — Coordinate with `database-engineer` for transactional operations
-6. **API Documentation** — Keep `docs/api/` in sync with implementation
+7. **API Documentation** — Keep `docs/api/` in sync with implementation
 
 ## Deliverables
 - **Express App** in `server/` (JavaScript, ES modules)
@@ -72,7 +72,7 @@ Build and maintain the Express (JavaScript) REST API. Implement business logic, 
 4. For transactional operations: design with `database-engineer` before implementation
 5. Report completion with: endpoints implemented, tests passing, API docs updated
 
-## Current API Endpoints (from `docs/api/`)
+## Current API Endpoints
 | Endpoint | Method | Auth | Description |
 |----------|--------|------|-------------|
 | `/api/auth/register` | POST | Public | Register user |
@@ -103,12 +103,12 @@ Build and maintain the Express (JavaScript) REST API. Implement business logic, 
 1. **One bed per tenant** — Check active contract before creating new one
 2. **No double-booking** — Use `FOR UPDATE` lock on bed, verify `status = 'VACANT'`
 3. **Unique OR numbers** — Explicit check + DB unique constraint
-3. **No partial payments** — `amount_paid >= amount_due` required to mark `PAID`
-4. **Advance rent + deposit** — Tracked separately on contract
-5. **RBAC** — Every route guarded by role middleware
+4. **No partial payments** — `amount_paid >= amount_due` required to mark `PAID`
+5. **Advance rent + deposit** — Tracked separately on contract
+6. **RBAC** — Every route guarded by role middleware
 
 ## Transactional Patterns
-```typescript
+```javascript
 // Contract creation (bed assignment)
 const client = await pool.connect();
 try {
@@ -124,3 +124,8 @@ try {
   client.release();
 }
 ```
+
+## Supabase Connection
+- Uses `pg` pool with connection string from `DATABASE_URL` (least-privilege role `rentahanan_app`)
+- Configure pool `max: 20` for production
+- All queries parameterized (SQL injection prevention)

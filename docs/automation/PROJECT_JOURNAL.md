@@ -80,3 +80,15 @@
   - **Skills Verified:** `design-taste-frontend` available at `~/.agents/skills/design-taste-frontend/` (referenced by frontend-developer and ui-reconstruction-specialist). 16 project-local skills + 300+ global skills.
   - **Graphify Knowledge Graph:** Active at `graphify-out/` with 500KB+ graph.json for codebase queries.
 - **No Application Code Modified:** Audit and documentation only.
+
+### 2026-12-02
+- **Step 6 Complete — Audit Log Viewer, Reports & Exports (CSV/PDF):**
+  - **New files:** `server/repositories/auditRepository.js` (read-only log queries + monthly report CTE, whitelisted filters), `server/utils/exportUtils.js` (`buildCsv` RFC-4180, `buildPdf` via pdfkit), `server/services/auditService.js` (RLS-context-aware reads via `withContext`), `server/controllers/auditController.js`, `server/routes/audit.js` (mounted at `/api`), `server/docs/STEP6_AUDIT_REPORTING.md`.
+  - **Endpoints:** `GET /api/audit/logs(+ /export)` OWNER-only; `GET /api/reports/monthly` OWNER+CARETAKER; `GET /api/reports/tenant/:tenantId(+ /export)` staff or TENANT-self. CSV cap 10,000 rows.
+  - **Critical root-cause fixes discovered by integration testing:**
+    - `SET var = $1` is invalid PostgreSQL — RLS context *never* applied anywhere. Replaced with parameterizable `set_config()` in `BaseRepository.setRlsContext`; removed broken middleware context block (abandoned transaction).
+    - Schema drift: live DB PII views read `app.*` settings while security SQL uses `myapp.*` — context setters now set both prefixes (documented in Step 6 docs; migration TODO).
+    - Enum drift: `bed_status`/`room_type`/`room_status` validator+repo+service values didn't match `init.sql` enums (would crash at runtime) — aligned.
+    - Financial columns: `payments.amount/payment_method/notes` and `billing_statements.amount_paid/penalty_amount` never existed in schema — repos/services/validators/controllers corrected to real columns (full-payment rule preserved: statements UNPAID→PAID, penalties folded into `amount_due`).
+  - **Verification:** `test_routes.js`, `test_transaction.js`, `test_auth.js` all PASS; 14-check HTTP integration (RBAC matrix, CSV/PDF content types, filter whitelist, self-access denial) PASS.
+  - **Uncommitted** — awaiting user permission to commit (batched by component).
