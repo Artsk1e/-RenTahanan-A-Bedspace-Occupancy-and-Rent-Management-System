@@ -150,3 +150,5 @@ vite.config.ts.timestamp-*
 
 # Graphify build output
 graphify-out/
+# hunkwise
+.vscode/hunkwise/
