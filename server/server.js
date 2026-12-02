@@ -12,6 +12,7 @@ const tenantRoutes = require('./routes/tenants');
 const contractRoutes = require('./routes/contracts');
 const billingRoutes = require('./routes/billing');
 const paymentRoutes = require('./routes/payments');
+const auditRoutes = require('./routes/audit');
 
 // Load environment variables
 dotenv.config();
@@ -45,6 +46,7 @@ app.use('/api/tenants', tenantRoutes);
 app.use('/api/contracts', contractRoutes);
 app.use('/api/billing', billingRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api', auditRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
