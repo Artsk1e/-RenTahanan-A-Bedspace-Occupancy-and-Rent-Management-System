@@ -1,0 +1,1268 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Ban,
+  Check,
+  Plus,
+  Search,
+  Settings,
+  Wrench,
+  X,
+} from 'lucide-react';
+import { formatPeso } from '../components/BrandMark';
+import { SignaturePad } from '../components/SignaturePad';
+import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import {
+  Bed,
+  BedStatus,
+  Room,
+  RoomStatus,
+  RoomType,
+  UserRole,
+} from '../types/dorm';
+
+type FloorFilter = 'ALL' | 2 | 3;
+type RoomTypeFilter = 'ALL' | RoomType;
+type StatusFilter = 'ALL' | BedStatus.OCCUPIED | BedStatus.VACANT | BedStatus.OVERDUE;
+
+function getRoomStatusLabel(status: RoomStatus): string {
+  switch (status) {
+    case RoomStatus.ACTIVE:
+      return 'Active';
+    case RoomStatus.UNDER_MAINTENANCE:
+      return 'Under Maintenance';
+    case RoomStatus.DECOMMISSIONED:
+      return 'Closed';
+    case RoomStatus.UNAVAILABLE:
+      return 'Unavailable';
+  }
+}
+
+interface OccupancyViewProps {
+  pendingAssignPicker?: boolean;
+  onConsumeAssignPicker?: () => void;
+}
+
+export const OccupancyView: React.FC<OccupancyViewProps> = ({
+  pendingAssignPicker = false,
+  onConsumeAssignPicker,
+}) => {
+  const {
+    currentUser,
+    rooms,
+    beds,
+    tenants,
+    contracts,
+    updateRoomStatus,
+    toggleBedAvailability,
+    assignBedWithContract,
+    checkFlaggedDebt,
+    setActiveTab,
+  } = useApp();
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [floorFilter, setFloorFilter] = useState<FloorFilter>('ALL');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+
+  const [roomControlTarget, setRoomControlTarget] = useState<Room | null>(null);
+  const [selectedBed, setSelectedBed] = useState<Bed | null>(null);
+
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [assignModalOrigin, setAssignModalOrigin] = useState<'PICKER' | 'BED_TILE'>('PICKER');
+  const [bedTypeFilter, setBedTypeFilter] = useState<RoomTypeFilter>('ALL');
+  const [bedFloorFilter, setBedFloorFilter] = useState<FloorFilter>('ALL');
+  const [pickerRoomId, setPickerRoomId] = useState('');
+  const [pickerBedId, setPickerBedId] = useState('');
+  const [walkInFirst, setWalkInFirst] = useState('');
+  const [walkInLast, setWalkInLast] = useState('');
+  const [walkInPhone, setWalkInPhone] = useState('');
+  const [walkInEmergency, setWalkInEmergency] = useState('');
+  const [startDate, setStartDate] = useState(CURRENT_DEMO_DATE);
+  const [monthlyRate, setMonthlyRate] = useState(2800);
+  const [advancePaid, setAdvancePaid] = useState(2800);
+  const [depositPaid, setDepositPaid] = useState(2800);
+  const [signatureBase64, setSignatureBase64] = useState('');
+  const [assignError, setAssignError] = useState<string | null>(null);
+
+  const isOwner = currentUser?.role === UserRole.OWNER;
+
+  const vacantBedOptions = useMemo(() => {
+    const activeRoomMap = new Map<string, Room>();
+    rooms.forEach((r) => {
+      if (r.status === RoomStatus.ACTIVE) {
+        activeRoomMap.set(r.id, r);
+      }
+    });
+
+    return beds
+      .map((bed) => {
+        const room = activeRoomMap.get(bed.room_id);
+        if (!room || bed.status !== BedStatus.VACANT) return null;
+        return { bed, room };
+      })
+      .filter((entry): entry is { bed: Bed; room: Room } => entry !== null)
+      .sort((a, b) => {
+        const roomDiff = Number(a.room.room_number) - Number(b.room.room_number);
+        if (roomDiff !== 0) return roomDiff;
+        return a.bed.bed_code.localeCompare(b.bed.bed_code);
+      });
+  }, [rooms, beds]);
+
+  const filteredVacantRoomGroups = useMemo(() => {
+    const filtered = vacantBedOptions.filter(({ room }) => {
+      const matchesType = bedTypeFilter === 'ALL' || room.type === bedTypeFilter;
+      const matchesFloor = bedFloorFilter === 'ALL' || room.floor_level === bedFloorFilter;
+      return matchesType && matchesFloor;
+    });
+
+    const groups: Array<{ room: Room; beds: Bed[] }> = [];
+    filtered.forEach(({ bed, room }) => {
+      const lastGroup = groups[groups.length - 1];
+      if (lastGroup && lastGroup.room.id === room.id) {
+        lastGroup.beds.push(bed);
+      } else {
+        groups.push({ room, beds: [bed] });
+      }
+    });
+    return groups;
+  }, [vacantBedOptions, bedTypeFilter, bedFloorFilter]);
+
+  const filteredVacantBedCount = useMemo(
+    () => filteredVacantRoomGroups.reduce((sum, group) => sum + group.beds.length, 0),
+    [filteredVacantRoomGroups]
+  );
+
+  const tenantMap = useMemo(() => {
+    const map = new Map<string, (typeof tenants)[number]>();
+    tenants.forEach((t) => map.set(t.id, t));
+    return map;
+  }, [tenants]);
+
+  const occupiedCount = beds.filter((b) => b.status === BedStatus.OCCUPIED).length;
+  const vacantCount = beds.filter((b) => b.status === BedStatus.VACANT).length;
+  const overdueCount = beds.filter((b) => b.status === BedStatus.OVERDUE).length;
+  const totalOccupiedCount = occupiedCount + overdueCount;
+  const totalBeds = beds.length;
+  const occupancyPct = totalBeds > 0 ? Math.round((totalOccupiedCount / totalBeds) * 100) : 0;
+
+  const filteredRooms = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+
+    const entries = rooms
+      .filter((r) => (floorFilter === 'ALL' ? true : r.floor_level === floorFilter))
+      .map((room) => {
+        const roomBeds = beds.filter((b) => b.room_id === room.id);
+
+        const matchingBeds = roomBeds.filter((bed) => {
+          const matchesStatus =
+            statusFilter === 'ALL' ? true : bed.status === statusFilter;
+          if (!matchesStatus) return false;
+
+          if (!q) return true;
+          const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
+          const occupantName = occupant
+            ? `${occupant.first_name} ${occupant.last_name}`.toLowerCase()
+            : '';
+          return (
+            room.room_number.toLowerCase().includes(q) ||
+            bed.bed_code.toLowerCase().includes(q) ||
+            occupantName.includes(q)
+          );
+        });
+
+        return {
+          room,
+          visibleBeds: matchingBeds,
+        };
+      })
+      .filter((entry) => entry.visibleBeds.length > 0);
+
+    entries.sort((a, b) => Number(a.room.room_number) - Number(b.room.room_number));
+
+    return entries;
+  }, [rooms, beds, tenantMap, searchQuery, floorFilter, statusFilter]);
+
+  const openPickerAssignModal = useCallback(() => {
+    setSelectedBed(null);
+    setAssignModalOrigin('PICKER');
+    setBedTypeFilter('ALL');
+    setBedFloorFilter('ALL');
+    setPickerRoomId('');
+    setPickerBedId('');
+    setWalkInFirst('');
+    setWalkInLast('');
+    setWalkInPhone('');
+    setWalkInEmergency('');
+    setStartDate(CURRENT_DEMO_DATE);
+    setMonthlyRate(2800);
+    setAdvancePaid(2800);
+    setDepositPaid(2800);
+    setSignatureBase64('');
+    setAssignError(null);
+    setAssignModalOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (pendingAssignPicker) {
+      openPickerAssignModal();
+      onConsumeAssignPicker?.();
+    }
+  }, [pendingAssignPicker, openPickerAssignModal, onConsumeAssignPicker]);
+
+  const handleSelectVacantBed = useCallback((bed: Bed, room: Room) => {
+    setPickerBedId(bed.id);
+    setPickerRoomId(room.id);
+    setMonthlyRate(room.monthly_rate);
+    setAdvancePaid(room.monthly_rate);
+    setDepositPaid(room.monthly_rate);
+    setAssignError(null);
+  }, []);
+
+  const openBedModal = (bed: Bed) => {
+    const room = rooms.find((r) => r.id === bed.room_id);
+    if (bed.status === BedStatus.VACANT && room?.status === RoomStatus.ACTIVE) {
+      const rate = room.monthly_rate ?? 2800;
+      setSelectedBed(null);
+      setAssignModalOrigin('BED_TILE');
+      setBedTypeFilter('ALL');
+      setBedFloorFilter('ALL');
+      setPickerRoomId(room.id);
+      setPickerBedId(bed.id);
+      setWalkInFirst('');
+      setWalkInLast('');
+      setWalkInPhone('');
+      setWalkInEmergency('');
+      setStartDate(CURRENT_DEMO_DATE);
+      setMonthlyRate(rate);
+      setAdvancePaid(rate);
+      setDepositPaid(rate);
+      setSignatureBase64('');
+      setAssignError(null);
+      setAssignModalOpen(true);
+      return;
+    }
+
+    setAssignModalOpen(false);
+    setSelectedBed(bed);
+  };
+
+  const pickerRoom = useMemo(
+    () => (pickerRoomId ? rooms.find((r) => r.id === pickerRoomId) ?? null : null),
+    [rooms, pickerRoomId]
+  );
+
+  const pickerBed = useMemo(
+    () => (pickerBedId ? beds.find((b) => b.id === pickerBedId) ?? null : null),
+    [beds, pickerBedId]
+  );
+
+  const canConfirmAssignment = Boolean(
+    pickerBed &&
+      pickerBed.status === BedStatus.VACANT &&
+      pickerRoom?.status === RoomStatus.ACTIVE &&
+      walkInFirst.trim() &&
+      walkInLast.trim() &&
+      walkInPhone.trim() &&
+      walkInEmergency.trim() &&
+      startDate &&
+      Number.isFinite(monthlyRate) &&
+      monthlyRate > 0 &&
+      signatureBase64
+  );
+
+  const handleAssignSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pickerBed || pickerBed.status !== BedStatus.VACANT) return;
+    setAssignError(null);
+
+    const flagged = checkFlaggedDebt(walkInFirst, walkInLast, walkInPhone);
+    if (flagged) {
+      setAssignError(
+        `FLAGGED_DEBT: ${flagged.first_name} ${flagged.last_name} has an unsettled balance of ${formatPeso(flagged.unpaid_balance)}. Bed assignment blocked.`
+      );
+      return;
+    }
+
+    const res = assignBedWithContract({
+      bed_id: pickerBed.id,
+      mode: 'WALKIN',
+      first_name: walkInFirst,
+      last_name: walkInLast,
+      contact_number: walkInPhone,
+      emergency_contact: walkInEmergency,
+      start_date: startDate,
+      end_date: null,
+      monthly_rate: Number(monthlyRate),
+      advance_rent_paid: Number(advancePaid),
+      deposit_paid: Number(depositPaid),
+      signature_base64: signatureBase64,
+    });
+
+    if (!res.ok) {
+      setAssignError(res.error ?? 'Could not complete bed assignment.');
+      return;
+    }
+
+    setAssignModalOpen(false);
+  };
+
+  const selectedRoom = selectedBed
+    ? rooms.find((r) => r.id === selectedBed.room_id) ?? null
+    : null;
+  const selectedTenant = selectedBed?.tenant_id
+    ? tenantMap.get(selectedBed.tenant_id) ?? null
+    : null;
+  const selectedContract = selectedBed
+    ? contracts.find((c) => c.bed_id === selectedBed.id && c.status === 'ACTIVE') ?? null
+    : null;
+
+  return (
+    <div className="flex flex-col gap-4 pb-28">
+      {/* Page Title */}
+      <div className="mt-5">
+        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+          Occupancy Dashboard
+        </h1>
+      </div>
+
+      {/* Pure Occupancy KPI Card (Static Outer Container) */}
+      <div className="rounded-3xl bg-white p-4 shadow-sm">
+        {/* Top Row: Stacked Occupancy Metric */}
+        <div>
+          <p className="font-display tabular-nums text-[28px] font-bold leading-none tracking-[-0.02em] text-[#1C1917]">
+            {occupancyPct}%
+          </p>
+          <p className="tabular-nums mt-1.5 text-[13px] font-normal text-[#57534E]">
+            {totalOccupiedCount} of {totalBeds} beds occupied
+          </p>
+        </div>
+
+        {/* Occupancy Progress Bar */}
+        <div className="my-3 h-1.5 w-full overflow-hidden rounded-full bg-[#FEF8CC]">
+          <div
+            className="h-full rounded-full bg-[#15803D] transition-all"
+            style={{ width: `${occupancyPct}%` }}
+          />
+        </div>
+
+        {/* Bottom Row: 3 Interactive Clickable Status Filter Tiles */}
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) =>
+                prev === BedStatus.OCCUPIED ? 'ALL' : BedStatus.OCCUPIED
+              )
+            }
+            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-2xl border bg-[#DCFCE7] px-2 py-2.5 transition-transform active:scale-[0.98] ${
+              statusFilter === BedStatus.OCCUPIED
+                ? 'border-[#1C1917]'
+                : 'border-transparent'
+            }`}
+          >
+            <span className="tabular-nums text-[14px] font-bold leading-none text-[#15803D]">
+              {occupiedCount}
+            </span>
+            <span
+              className={`whitespace-nowrap text-[12px] leading-none text-[#15803D] ${
+                statusFilter === BedStatus.OCCUPIED ? 'font-semibold' : 'font-medium'
+              }`}
+            >
+              Occupied
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) =>
+                prev === BedStatus.VACANT ? 'ALL' : BedStatus.VACANT
+              )
+            }
+            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-2xl border bg-[#DBEAFE] px-2 py-2.5 transition-transform active:scale-[0.98] ${
+              statusFilter === BedStatus.VACANT
+                ? 'border-[#1C1917]'
+                : 'border-transparent'
+            }`}
+          >
+            <span className="tabular-nums text-[14px] font-bold leading-none text-[#1D63DC]">
+              {vacantCount}
+            </span>
+            <span
+              className={`whitespace-nowrap text-[12px] leading-none text-[#1D63DC] ${
+                statusFilter === BedStatus.VACANT ? 'font-semibold' : 'font-medium'
+              }`}
+            >
+              Vacant
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              setStatusFilter((prev) =>
+                prev === BedStatus.OVERDUE ? 'ALL' : BedStatus.OVERDUE
+              )
+            }
+            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-2xl border bg-[#FEE2E2] px-2 py-2.5 transition-transform active:scale-[0.98] ${
+              statusFilter === BedStatus.OVERDUE
+                ? 'border-[#1C1917]'
+                : 'border-transparent'
+            }`}
+          >
+            <span className="tabular-nums text-[14px] font-bold leading-none text-[#DC2626]">
+              {overdueCount}
+            </span>
+            <span
+              className={`whitespace-nowrap text-[12px] leading-none text-[#DC2626] ${
+                statusFilter === BedStatus.OVERDUE ? 'font-semibold' : 'font-medium'
+              }`}
+            >
+              Overdue
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* #FEF8CC Search Bar (16px input, h-11) */}
+      <div className="relative flex items-center">
+        <Search className="pointer-events-none absolute left-4 h-4 w-4 text-[#57534E]" />
+        <input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search tenant, room, or bed..."
+          aria-label="Search tenant, room, or bed"
+          className="h-11 w-full rounded-2xl bg-[#FEF8CC] pl-11 pr-11 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+        />
+        {searchQuery && (
+          <button
+            type="button"
+            onClick={() => setSearchQuery('')}
+            aria-label="Clear search"
+            className="absolute right-0 flex h-11 w-11 items-center justify-center rounded-full text-[#57534E] hover:text-[#1C1917]"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
+      {/* Single-Row Floor Filter Pills */}
+      <div className="flex items-center gap-2">
+        {(
+          [
+            { label: 'All', value: 'ALL' },
+            { label: '2nd Floor', value: 2 },
+            { label: '3rd Floor', value: 3 },
+          ] as const
+        ).map((item) => {
+          const active = floorFilter === item.value;
+          return (
+            <button
+              key={String(item.value)}
+              type="button"
+              onClick={() => setFloorFilter(item.value)}
+              className={`h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] transition-colors ${
+                active
+                  ? 'bg-[#FEEC83] font-bold text-[#1C1917]'
+                  : 'bg-white font-medium text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)] hover:text-[#1C1917]'
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Room Cards */}
+      {filteredRooms.length === 0 ? (
+        <div className="rounded-3xl bg-[#FFFFFF] p-6 text-center shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+          <p className="text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+            No matching rooms or beds
+          </p>
+          <p className="mt-2 text-[14px] font-normal text-[#57534E]">
+            Try clearing your search or adjusting floor and status filters.
+          </p>
+        </div>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {filteredRooms.map(({ room, visibleBeds }) => {
+            const isRoomActive = room.status === RoomStatus.ACTIVE;
+            return (
+              <section
+                key={room.id}
+                className={`rounded-3xl bg-[#FFFFFF] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)] ${
+                  !isRoomActive ? 'border border-[#E7E5E4]' : ''
+                }`}
+              >
+                {/* Room Card Header Row 1 */}
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="tabular-nums whitespace-nowrap text-[17px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                    Room {room.room_number}
+                  </h2>
+
+                  <div className="flex shrink-0 items-center gap-2">
+                    <p className="tabular-nums text-[15px] font-semibold text-[#1C1917]">
+                      {formatPeso(room.monthly_rate)}/mo
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setRoomControlTarget(room)}
+                      aria-label={`Manage Room ${room.room_number} status`}
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFFCE9] text-[#57534E] transition-colors hover:bg-[#FEEC83] hover:text-[#1C1917]"
+                    >
+                      <Settings className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Room Card Metadata Row 2 */}
+                <div className="mt-1 mb-3 flex items-center justify-between gap-2">
+                  <p className="tabular-nums text-[13px] font-normal text-[#57534E]">
+                    {room.type} ({room.capacity} {room.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
+                    {room.floor_level}
+                  </p>
+                  {!isRoomActive && (
+                    <span className="whitespace-nowrap rounded-full bg-[#F3F2EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#57534E]">
+                      {getRoomStatusLabel(room.status)}
+                    </span>
+                  )}
+                </div>
+
+                {/* 2-Column Grid of Pastel Square Bed Tiles */}
+                <div className="grid grid-cols-2 gap-2">
+                  {visibleBeds.map((bed) => {
+                    const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
+
+                    const effectiveUnavailable =
+                      bed.status === BedStatus.UNAVAILABLE ||
+                      (!bed.tenant_id && !isRoomActive);
+
+                    const tileStyles = effectiveUnavailable
+                      ? 'bg-[#F3F2EE] text-[#78716C]'
+                      : bed.status === BedStatus.OCCUPIED
+                      ? 'bg-[#DCFCE7] text-[#15803D]'
+                      : bed.status === BedStatus.VACANT
+                      ? 'bg-[#DBEAFE] text-[#1D63DC]'
+                      : 'bg-[#FEE2E2] text-[#DC2626]';
+
+                    const iconColor = effectiveUnavailable
+                      ? 'text-[#78716C]'
+                      : bed.status === BedStatus.OCCUPIED
+                      ? 'text-[#15803D]'
+                      : bed.status === BedStatus.VACANT
+                      ? 'text-[#1D63DC]'
+                      : 'text-[#DC2626]';
+
+                    return (
+                      <button
+                        key={bed.id}
+                        type="button"
+                        onClick={() => openBedModal(bed)}
+                        className={`relative flex h-24 flex-col justify-between rounded-2xl p-3 text-left transition-transform active:scale-[0.98] ${tileStyles}`}
+                      >
+                        <div className="flex w-full items-start justify-end">
+                          <span
+                            className={`flex h-7 w-7 items-center justify-center rounded-full bg-[#FFFFFF] shadow-xs ${iconColor}`}
+                          >
+                            {effectiveUnavailable ? (
+                              <Ban className="h-4 w-4" />
+                            ) : bed.status === BedStatus.OCCUPIED ? (
+                              <Check className="h-4 w-4 stroke-[2.5]" />
+                            ) : bed.status === BedStatus.VACANT ? (
+                              <Plus className="h-4 w-4 stroke-[2.5]" />
+                            ) : (
+                              <AlertCircle className="h-4 w-4 stroke-[2.5]" />
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="font-display tabular-nums text-[15px] font-bold leading-tight text-[#1C1917]">
+                            {bed.bed_code}
+                          </p>
+                          <p
+                            className={`mt-0.5 truncate text-[13px] ${
+                              effectiveUnavailable || !occupant
+                                ? 'font-normal text-[#57534E]'
+                                : 'font-semibold text-[#1C1917]'
+                            }`}
+                          >
+                            {effectiveUnavailable
+                              ? 'Unavailable'
+                              : occupant
+                              ? `${occupant.first_name} ${occupant.last_name}`
+                              : 'Vacant'}
+                          </p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Room Status Control Modal */}
+      {roomControlTarget && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[12px] font-normal text-[#57534E]">
+                  {roomControlTarget.type} ({roomControlTarget.capacity}{' '}
+                  {roomControlTarget.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
+                  {roomControlTarget.floor_level}
+                </p>
+                <h3 className="font-display tabular-nums text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                  Room {roomControlTarget.room_number} Status
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRoomControlTarget(null)}
+                aria-label="Close room status controls"
+                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-2">
+              {(isOwner
+                ? [
+                    {
+                      status: RoomStatus.ACTIVE,
+                      label: 'Active',
+                      desc: 'Open for boarders',
+                    },
+                    {
+                      status: RoomStatus.UNDER_MAINTENANCE,
+                      label: 'Under Maintenance',
+                      desc: 'Closed for repairs',
+                    },
+                    {
+                      status: RoomStatus.DECOMMISSIONED,
+                      label: 'Closed',
+                      desc: 'Room not in use',
+                    },
+                  ]
+                : [
+                    {
+                      status: RoomStatus.ACTIVE,
+                      label: 'Active',
+                      desc: 'Open for boarders',
+                    },
+                    {
+                      status: RoomStatus.UNAVAILABLE,
+                      label: 'Unavailable',
+                      desc: 'Temporarily closed',
+                    },
+                  ]
+              ).map((opt) => {
+                const selected = roomControlTarget.status === opt.status;
+                return (
+                  <button
+                    key={opt.status}
+                    type="button"
+                    onClick={() => {
+                      updateRoomStatus(roomControlTarget.id, opt.status);
+                      setRoomControlTarget(null);
+                    }}
+                    className={`flex min-h-[56px] w-full items-center justify-between rounded-2xl px-4 py-3 text-left transition-colors ${
+                      selected
+                        ? 'bg-[#FEEC83]'
+                        : 'bg-[#FFFCE9] hover:bg-[#FEF8CC]'
+                    }`}
+                  >
+                    <div>
+                      <p className="text-[14px] font-semibold text-[#1C1917]">{opt.label}</p>
+                      <p className="text-[12px] text-[#57534E]">{opt.desc}</p>
+                    </div>
+                    {selected && <Check className="h-5 w-5 shrink-0 text-[#1C1917]" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Unified ERD-Compliant Assign Bed Modal */}
+      {assignModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-3xl">
+            {/* Fixed Modal Header */}
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/[0.06] px-5 pt-5 pb-3.5">
+              <div className="min-w-0">
+                <p className="text-[13px] font-normal text-[#57534E]">
+                  {pickerRoom
+                    ? `Room ${pickerRoom.room_number} · ${pickerRoom.type} (${pickerRoom.capacity} ${pickerRoom.capacity === 1 ? 'bed' : 'beds'}) · Floor ${pickerRoom.floor_level}`
+                    : 'New Boarder Check-In'}
+                </p>
+                <h3 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+                  Assign Bed
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssignModalOpen(false)}
+                aria-label="Close modal"
+                className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917] transition-colors hover:bg-[#FEEC83]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleAssignSubmit} className="flex min-h-0 flex-1 flex-col">
+              {/* Scrollable Form Content */}
+              <div className="no-scrollbar flex-1 space-y-5 overflow-y-auto px-5 py-4">
+                {assignError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+                    <span>{assignError}</span>
+                  </div>
+                )}
+
+                {/* Section 1 — BED ASSIGNMENT */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
+                      BED ASSIGNMENT
+                    </p>
+                    {assignModalOrigin === 'PICKER' && (
+                      <span className="tabular-nums text-[12px] font-medium text-[#57534E]">
+                        {filteredVacantBedCount}{' '}
+                        {filteredVacantBedCount === 1 ? 'vacant bed' : 'vacant beds'}
+                      </span>
+                    )}
+                  </div>
+
+                  {assignModalOrigin === 'PICKER' ? (
+                    <div className="space-y-2.5">
+                      {/* Horizontal Filter Chips: Room Type & Floor */}
+                      <div className="space-y-2">
+                        <div className="space-y-1">
+                          <span className="block text-[11px] font-medium text-[#57534E]">
+                            Room Type
+                          </span>
+                          <div
+                            role="group"
+                            aria-label="Filter vacant beds by room type"
+                            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+                          >
+                            {(
+                              [
+                                { label: 'All', value: 'ALL' },
+                                { label: 'Single', value: RoomType.SINGLE },
+                                { label: 'Double', value: RoomType.DOUBLE },
+                                { label: 'Quad', value: RoomType.QUAD },
+                              ] as const
+                            ).map((chip) => {
+                              const active = bedTypeFilter === chip.value;
+                              return (
+                                <button
+                                  key={chip.value}
+                                  type="button"
+                                  onClick={() => setBedTypeFilter(chip.value)}
+                                  aria-pressed={active}
+                                  className={`h-10 min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors ${
+                                    active
+                                      ? 'bg-[#FEEC83] font-bold text-[#1C1917] ring-1 ring-[#1C1917]/20'
+                                      : 'bg-[#FFFCE9] font-medium text-[#57534E] hover:bg-[#FEF8CC] hover:text-[#1C1917]'
+                                  }`}
+                                >
+                                  {chip.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <span className="block text-[11px] font-medium text-[#57534E]">
+                            Floor
+                          </span>
+                          <div
+                            role="group"
+                            aria-label="Filter vacant beds by floor"
+                            className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5"
+                          >
+                            {(
+                              [
+                                { label: 'All', value: 'ALL' },
+                                { label: '2nd Floor', value: 2 },
+                                { label: '3rd Floor', value: 3 },
+                              ] as const
+                            ).map((chip) => {
+                              const active = bedFloorFilter === chip.value;
+                              return (
+                                <button
+                                  key={String(chip.value)}
+                                  type="button"
+                                  onClick={() => setBedFloorFilter(chip.value)}
+                                  aria-pressed={active}
+                                  className={`h-10 min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors ${
+                                    active
+                                      ? 'bg-[#FEEC83] font-bold text-[#1C1917] ring-1 ring-[#1C1917]/20'
+                                      : 'bg-[#FFFCE9] font-medium text-[#57534E] hover:bg-[#FEF8CC] hover:text-[#1C1917]'
+                                  }`}
+                                >
+                                  {chip.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Room-Grouped Vacant Bed Selector */}
+                      <div className="no-scrollbar max-h-[244px] space-y-2.5 overflow-y-auto rounded-2xl bg-[#FFFCE9] p-2.5">
+                        {vacantBedOptions.length === 0 ? (
+                          <div className="rounded-xl bg-white px-4 py-5 text-center">
+                            <p className="text-[14px] font-semibold text-[#1C1917]">
+                              No vacant beds available
+                            </p>
+                            <p className="mt-1 text-[12px] text-[#57534E]">
+                              All active dormitory beds are currently occupied or unavailable.
+                            </p>
+                          </div>
+                        ) : filteredVacantRoomGroups.length === 0 ? (
+                          <div className="rounded-xl bg-white px-4 py-5 text-center">
+                            <p className="text-[14px] font-semibold text-[#1C1917]">
+                              No matching vacant beds
+                            </p>
+                            <p className="mt-1 text-[12px] text-[#57534E]">
+                              Try switching room type or floor filters.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setBedTypeFilter('ALL');
+                                setBedFloorFilter('ALL');
+                              }}
+                              className="mt-3 inline-flex h-10 min-h-[40px] items-center justify-center rounded-full bg-[#FEEC83] px-4 text-[13px] font-semibold text-[#1C1917] transition-colors hover:bg-[#FDE047]"
+                            >
+                              Reset Filters
+                            </button>
+                          </div>
+                        ) : (
+                          filteredVacantRoomGroups.map(({ room, beds: roomVacantBeds }) => {
+                            const roomHasSelected = roomVacantBeds.some(
+                              (b) => b.id === pickerBedId
+                            );
+                            return (
+                              <div
+                                key={room.id}
+                                className={`rounded-2xl bg-white p-3 transition-shadow ${
+                                  roomHasSelected
+                                    ? 'ring-1 ring-[#1C1917]/20 shadow-sm'
+                                    : 'shadow-[0_1px_6px_rgba(28,25,23,0.04)]'
+                                }`}
+                              >
+                                <div className="mb-2 flex items-baseline justify-between gap-2">
+                                  <p className="tabular-nums min-w-0 text-[13px] font-bold leading-snug text-[#1C1917]">
+                                    Room {room.room_number} · {room.type} —{' '}
+                                    {formatPeso(room.monthly_rate)}/mo
+                                  </p>
+                                  <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#57534E]">
+                                    {room.floor_level === 2 ? '2nd Flr' : '3rd Flr'}
+                                  </span>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2">
+                                  {roomVacantBeds.map((bed) => {
+                                    const isSelected = pickerBedId === bed.id;
+                                    return (
+                                      <button
+                                        key={bed.id}
+                                        type="button"
+                                        onClick={() => handleSelectVacantBed(bed, room)}
+                                        aria-pressed={isSelected}
+                                        className={`flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.98] ${
+                                          isSelected
+                                            ? 'bg-[#1C1917] text-white shadow-sm'
+                                            : 'bg-[#FEF8CC]/80 text-[#1C1917] hover:bg-[#FEEC83]'
+                                        }`}
+                                      >
+                                        <span className="tabular-nums truncate text-[13px] font-semibold">
+                                          Bed {bed.bed_code}
+                                        </span>
+                                        {isSelected && (
+                                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FEEC83] text-[#1C1917]">
+                                            <Check className="h-3.5 w-3.5 stroke-[2.5]" />
+                                          </span>
+                                        )}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    pickerRoom &&
+                    pickerBed && (
+                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#1C1917]/15 bg-[#FEF8CC]/70 p-4">
+                        <div className="min-w-0">
+                          <p className="font-display tabular-nums text-[16px] font-bold text-[#1C1917]">
+                            Bed {pickerBed.bed_code}
+                          </p>
+                          <p className="tabular-nums text-[13px] font-normal text-[#57534E]">
+                            Room {pickerRoom.room_number} · {pickerRoom.type} ·{' '}
+                            {formatPeso(pickerRoom.monthly_rate)}/mo
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#DBEAFE] px-2.5 py-1 text-[11px] font-semibold text-[#1D63DC]">
+                          Vacant
+                        </span>
+                      </div>
+                    )
+                  )}
+                </div>
+
+                {/* Section 2 — TENANT PROFILE */}
+                <div className="space-y-3 border-t border-[#1C1917]/[0.06] pt-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
+                    TENANT PROFILE
+                  </p>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label
+                        htmlFor="assign-first-name"
+                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                      >
+                        First Name
+                      </label>
+                      <input
+                        id="assign-first-name"
+                        type="text"
+                        value={walkInFirst}
+                        onChange={(e) => {
+                          setWalkInFirst(e.target.value);
+                          setAssignError(null);
+                        }}
+                        placeholder="First name"
+                        className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="assign-last-name"
+                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                      >
+                        Last Name
+                      </label>
+                      <input
+                        id="assign-last-name"
+                        type="text"
+                        value={walkInLast}
+                        onChange={(e) => {
+                          setWalkInLast(e.target.value);
+                          setAssignError(null);
+                        }}
+                        placeholder="Last name"
+                        className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="assign-contact-number"
+                      className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                    >
+                      Contact Number
+                    </label>
+                    <input
+                      id="assign-contact-number"
+                      type="tel"
+                      value={walkInPhone}
+                      onChange={(e) => {
+                        setWalkInPhone(e.target.value);
+                        setAssignError(null);
+                      }}
+                      placeholder="0917-000-0000"
+                      className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="assign-emergency-contact"
+                      className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                    >
+                      Emergency Contact
+                    </label>
+                    <input
+                      id="assign-emergency-contact"
+                      type="text"
+                      value={walkInEmergency}
+                      onChange={(e) => setWalkInEmergency(e.target.value)}
+                      placeholder="Guardian Name · 0917-000-0000"
+                      className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                    />
+                  </div>
+                </div>
+
+                {/* Section 3 — CHECK-IN & FINANCIALS */}
+                <div className="space-y-3 border-t border-[#1C1917]/[0.06] pt-4">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
+                    CHECK-IN &amp; FINANCIALS
+                  </p>
+
+                  <div>
+                    <label
+                      htmlFor="contract-checkin-date"
+                      className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                    >
+                      Check-In Date
+                    </label>
+                    <input
+                      id="contract-checkin-date"
+                      type="date"
+                      value={startDate}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <div>
+                      <label
+                        htmlFor="contract-rate"
+                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                      >
+                        Monthly Rate
+                      </label>
+                      <input
+                        id="contract-rate"
+                        type="number"
+                        value={monthlyRate}
+                        onChange={(e) => setMonthlyRate(Number(e.target.value))}
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="contract-advance"
+                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                      >
+                        Advance (1-mo)
+                      </label>
+                      <input
+                        id="contract-advance"
+                        type="number"
+                        value={advancePaid}
+                        onChange={(e) => setAdvancePaid(Number(e.target.value))}
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="contract-deposit"
+                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+                      >
+                        Deposit (1-mo)
+                      </label>
+                      <input
+                        id="contract-deposit"
+                        type="number"
+                        value={depositPaid}
+                        onChange={(e) => setDepositPaid(Number(e.target.value))}
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Section 4 — TENANT TOUCH SIGNATURE * */}
+                <div className="border-t border-[#1C1917]/[0.06] pt-4">
+                  <SignaturePad value={signatureBase64} onChange={setSignatureBase64} />
+                </div>
+              </div>
+
+              {/* Sticky Bottom Summary Bar & Actions */}
+              <div className="shrink-0 space-y-2.5 border-t border-[#1C1917]/[0.08] bg-[#FFFFFF] px-5 pt-3 pb-5">
+                {pickerRoom && pickerBed ? (
+                  <div className="rounded-2xl bg-[#FEF8CC] px-3.5 py-2.5 text-left">
+                    <p className="tabular-nums text-[12.5px] leading-snug text-[#1C1917]">
+                      <span className="font-semibold text-[#57534E]">Selected: </span>
+                      <span className="font-bold">Bed {pickerBed.bed_code}</span>
+                      {' · '}
+                      Room {pickerRoom.room_number} ({pickerRoom.type}) —{' '}
+                      <span className="font-semibold">
+                        {formatPeso(pickerRoom.monthly_rate)}/mo
+                      </span>
+                    </p>
+                  </div>
+                ) : (
+                  <div className="rounded-2xl bg-[#FFFCE9] px-3.5 py-2.5 text-left">
+                    <p className="text-[12.5px] font-medium text-[#57534E]">
+                      No bed selected — tap a vacant bed above to continue.
+                    </p>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={!canConfirmAssignment}
+                  className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-full bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Confirm Assignment
+                </button>
+                {assignModalOrigin === 'BED_TILE' && pickerBed && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleBedAvailability(pickerBed.id);
+                      setAssignModalOpen(false);
+                    }}
+                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-full border border-[#1C1917]/20 bg-white px-4 text-[14px] font-semibold text-[#57534E] transition-colors hover:bg-[#F3F2EE]"
+                  >
+                    Mark Bed Unavailable
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Selected Occupied / Overdue / Unavailable Bed Modal */}
+      {selectedBed && selectedRoom && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+            <div className="flex items-start justify-between">
+              <div>
+                <p className="text-[12px] font-normal text-[#57534E]">
+                  Room {selectedRoom.room_number} · {selectedRoom.type} ({selectedRoom.capacity}{' '}
+                  {selectedRoom.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
+                  {selectedRoom.floor_level}
+                </p>
+                <h3 className="font-display tabular-nums text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                  Bed {selectedBed.bed_code}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedBed(null)}
+                aria-label="Close modal"
+                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {selectedBed.status === BedStatus.UNAVAILABLE ||
+              (!selectedBed.tenant_id && selectedRoom.status !== RoomStatus.ACTIVE) ? (
+              <div className="mt-4 space-y-4">
+                <div className="flex items-start gap-3 rounded-2xl bg-[#F3F2EE] p-4 text-left text-[#78716C]">
+                  <Wrench className="mt-0.5 h-5 w-5 shrink-0" />
+                  <div>
+                    <p className="text-[15px] font-semibold text-[#1C1917]">Bed Unavailable</p>
+                    <p className="mt-1 text-[14px]">
+                      {selectedRoom.status !== RoomStatus.ACTIVE
+                        ? `Room ${selectedRoom.room_number} is currently ${getRoomStatusLabel(selectedRoom.status)}.`
+                        : 'This bed is manually marked unavailable for assignment.'}
+                    </p>
+                  </div>
+                </div>
+                {selectedRoom.status === RoomStatus.ACTIVE && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleBedAvailability(selectedBed.id);
+                      setSelectedBed(null);
+                    }}
+                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"
+                  >
+                    Restore Bed to Vacant
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="mt-4 space-y-4">
+                <div className="space-y-2 rounded-2xl bg-[#FFFCE9] p-4 text-left">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-normal text-[#57534E]">Occupant</span>
+                    <span
+                      className={`rounded-full px-3 py-0.5 text-[12px] font-semibold ${
+                        selectedBed.status === BedStatus.OVERDUE
+                          ? 'bg-[#FEE2E2] text-[#DC2626]'
+                          : 'bg-[#DCFCE7] text-[#15803D]'
+                      }`}
+                    >
+                      {selectedBed.status}
+                    </span>
+                  </div>
+                  <p className="text-[17px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+                    {selectedTenant?.first_name} {selectedTenant?.last_name}
+                  </p>
+                  <p className="tabular-nums text-[14px] text-[#57534E]">
+                    Contact: {selectedTenant?.contact_number}
+                  </p>
+                  <p className="text-[14px] text-[#57534E]">
+                    Emergency: {selectedTenant?.emergency_contact}
+                  </p>
+                  {selectedContract && (
+                    <div className="mt-2 border-t border-[#1C1917]/[0.06] pt-2 text-[12px] font-normal text-[#57534E]">
+                      <p className="tabular-nums">
+                        Contract: {selectedContract.start_date}
+                        {selectedContract.end_date ? ` – ${selectedContract.end_date}` : ' (Ongoing)'}
+                      </p>
+                      <p className="tabular-nums mt-1">
+                        Advance: {formatPeso(selectedContract.advance_rent_paid)} · Deposit:{' '}
+                        {formatPeso(selectedContract.deposit_paid)}
+                      </p>
+                      {selectedContract.signature_base64 && (
+                        <div className="mt-2">
+                          <p className="mb-1 text-[12px] font-normal text-[#57534E]">
+                            Signed Contract Signature
+                          </p>
+                          <img
+                            src={selectedContract.signature_base64}
+                            alt="Tenant contract signature"
+                            className="h-14 rounded-xl bg-[#FFFFFF] p-1 shadow-[0_2px_8px_rgba(28,25,23,0.05)]"
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {selectedTenant && selectedTenant.unpaid_balance > 0 && (
+                    <p className="tabular-nums pt-1 text-[14px] font-bold text-[#DC2626]">
+                      Unpaid Balance: {formatPeso(selectedTenant.unpaid_balance)}
+                    </p>
+                  )}
+                </div>
+
+                {selectedBed.status === BedStatus.OVERDUE && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedBed(null);
+                      setActiveTab('Billing');
+                    }}
+                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"
+                  >
+                    Go to Billing to Settle
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
