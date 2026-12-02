@@ -1,10 +1,10 @@
 const express = require('express');
 const router = express.Router();
-const auth = require('../middleware/auth');
+const { authenticateToken, requireRole } = require('../middleware/auth');
 const pool = require('../config/db');
 
 // Get all users (Owner only)
-router.get('/', auth(['OWNER']), async (req, res) => {
+router.get('/', authenticateToken, requireRole('OWNER'), async (req, res) => {
   try {
     const users = await pool.query('SELECT user_id, username, role, created_at FROM users');
     res.json(users.rows);

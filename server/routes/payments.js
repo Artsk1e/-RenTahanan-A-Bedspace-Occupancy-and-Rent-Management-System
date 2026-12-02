@@ -1,9 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const paymentController = require('../controllers/paymentController');
-const auth = require('../middleware/auth');
+const { authenticateToken, requireRole } = require('../middleware/auth');
 
-router.get('/', auth(['OWNER', 'CARETAKER']), paymentController.getAllPayments);
-router.post('/', auth(['OWNER', 'CARETAKER']), paymentController.createPayment);
+router.get('/', authenticateToken, requireRole('OWNER', 'CARETAKER'), paymentController.getAllPayments);
+router.post('/', authenticateToken, requireRole('OWNER', 'CARETAKER'), paymentController.createPayment);
 
 module.exports = router;

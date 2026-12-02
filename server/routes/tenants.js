@@ -1,15 +1,15 @@
 const express = require('express');
 const router = express.Router();
 const tenantController = require('../controllers/tenantController');
-const auth = require('../middleware/auth');
+const { authenticateToken, requireRole } = require('../middleware/auth');
 
 // Staff-only access to view all tenants
-router.get('/', auth(['OWNER', 'CARETAKER']), tenantController.getAllTenants);
-router.get('/:id', auth(['OWNER', 'CARETAKER', 'TENANT']), tenantController.getTenantById);
+router.get('/', authenticateToken, requireRole('OWNER', 'CARETAKER'), tenantController.getAllTenants);
+router.get('/:id', authenticateToken, requireRole('OWNER', 'CARETAKER', 'TENANT'), tenantController.getTenantById);
 
 // Staff-only access to modify tenant profiles
-router.post('/', auth(['OWNER', 'CARETAKER']), tenantController.createTenant);
-router.put('/:id', auth(['OWNER', 'CARETAKER']), tenantController.updateTenant);
-router.delete('/:id', auth(['OWNER']), tenantController.deleteTenant);
+router.post('/', authenticateToken, requireRole('OWNER', 'CARETAKER'), tenantController.createTenant);
+router.put('/:id', authenticateToken, requireRole('OWNER', 'CARETAKER'), tenantController.updateTenant);
+router.delete('/:id', authenticateToken, requireRole('OWNER'), tenantController.deleteTenant);
 
 module.exports = router;
