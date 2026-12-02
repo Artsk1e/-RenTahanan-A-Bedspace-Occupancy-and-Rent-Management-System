@@ -8,7 +8,7 @@ const processPaymentSchema = z.object({
         billingStatementId: z.number().int().positive(),
         amount: z.number().positive(),
         orNumber: z.string().optional(),
-        paymentMethod: z.enum(['CASH', 'BANK_TRANSFER', 'GCASH', 'PAYMAYA', 'OTHER']).optional().default('CASH')
+        remarks: z.string().max(500).optional()
     })
 });
 
@@ -34,7 +34,6 @@ const filterSchema = z.object({
     query: z.object({
         startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
         endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-        paymentMethod: z.enum(['CASH', 'BANK_TRANSFER', 'GCASH', 'PAYMAYA', 'OTHER']).optional(),
         limit: z.string().regex(/^\d+$/).transform(Number).optional().default('100'),
         offset: z.string().regex(/^\d+$/).transform(Number).optional().default('0')
     })

@@ -78,23 +78,21 @@ class BillingRepository extends BaseRepository {
      */
     async create({
         contractId,
+        tenantId = null,
         billingDate,
         amountDue,
         dueDate,
-        advanceRentApplied = 0,
-        penaltyAmount = 0,
         status = 'UNPAID'
     }, client = null) {
         const sql = `
             INSERT INTO billing_statements (
-                contract_id, billing_date, amount_due, due_date,
-                advance_rent_applied, penalty_amount, status
+                contract_id, tenant_id, billing_date, amount_due, due_date, status
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
-            RETURNING billing_statement_id, contract_id, billing_date, amount_due, due_date,
-                      advance_rent_applied, penalty_amount, status, created_at
+            VALUES ($1, $2, $3, $4, $5, $6)
+            RETURNING billing_statement_id, contract_id, tenant_id, billing_date,
+                      amount_due, due_date, status, overdue_warning_count, created_at
         `;
-        const params = [contractId, billingDate, amountDue, dueDate, advanceRentApplied, penaltyAmount, status];
+        const params = [contractId, tenantId, billingDate, amountDue, dueDate, status];
         if (client) {
             const result = await this.queryWithClient(client, sql, params);
             return result.rows[0];
@@ -107,14 +105,14 @@ class BillingRepository extends BaseRepository {
      * Update billing statement status (after payment).
      * MUST be called INSIDE a transaction with lock.
      */
-    async updateStatus(client, statementId, status, amountPaid = 0) {
+    async updateStatus(client, statementId, status) {
         const sql = `
             UPDATE billing_statements
-            SET status = $1, amount_paid = amount_paid + $2, updated_at = NOW()
-            WHERE statement_id = $3
-            RETURNING statement_id, contract_id, amount_due, amount_paid, status, updated_at
+            SET status = $1, updated_at = NOW()
+            WHERE billing_statement_id = $2
+            RETURNING billing_statement_id, contract_id, amount_due, status, updated_at
         `;
-        const result = await this.queryWithClient(client, sql, [status, amountPaid, statementId]);
+        const result = await this.queryWithClient(client, sql, [status, statementId]);
         return result.rows[0] || null;
     }
 
@@ -125,9 +123,9 @@ class BillingRepository extends BaseRepository {
     async markPaid(client, statementId) {
         const sql = `
             UPDATE billing_statements
-            SET status = 'PAID', amount_paid = amount_due, updated_at = NOW()
-            WHERE statement_id = $1
-            RETURNING statement_id, contract_id, amount_due, amount_paid, status, updated_at
+            SET status = 'PAID', updated_at = NOW()
+            WHERE billing_statement_id = $1
+            RETURNING billing_statement_id, contract_id, amount_due, status, updated_at
         `;
         const result = await this.queryWithClient(client, sql, [statementId]);
         return result.rows[0] || null;
@@ -170,7 +168,6 @@ class BillingRepository extends BaseRepository {
         const sql = `
             SELECT
                 SUM(amount_due) as total_billed,
-                SUM(amount_paid) as total_collected,
                 COUNT(*) as statement_count,
                 COUNT(CASE WHEN status = 'PAID' THEN 1 END) as paid_count,
                 COUNT(CASE WHEN status IN ('UNPAID', 'OVERDUE') THEN 1 END) as pending_count

@@ -61,7 +61,7 @@ class BedService {
     }
 
     async updateStatus(bedId, status) {
-        const validStatuses = ['VACANT', 'OCCUPIED', 'MAINTENANCE', 'RESERVED'];
+        const validStatuses = ['VACANT', 'OCCUPIED', 'OVERDUE', 'UNAVAILABLE'];
         if (!validStatuses.includes(status)) {
             throw new Error(`Invalid status. Must be one of: ${validStatuses.join(', ')}`);
         }

@@ -34,15 +34,18 @@ class BaseRepository {
      * Call at the start of each transaction.
      */
     async setRlsContext(client, { userId, role, encryptionKey }) {
-        if (role) {
-            await client.query(`SET LOCAL myapp.user_role = $1`, [role]);
-        }
-        if (userId) {
-            await client.query(`SET LOCAL myapp.user_id = $1`, [userId]);
-        }
-        if (encryptionKey) {
-            await client.query(`SET LOCAL myapp.encryption_key = $1`, [encryptionKey]);
-        }
+        // set_config() is parameterizable; SET is not.
+        // Both prefixes are set because the live DB's PII views read 'app.*'
+        // while security SQL files use 'myapp.*' (schema drift, see STEP6 docs).
+        const roleVal = role || '';
+        const userVal = userId ? String(userId) : '';
+        const keyVal = encryptionKey || '';
+        await client.query(
+            `SELECT set_config('myapp.user_role', $1, true), set_config('app.user_role', $1, true),
+                    set_config('myapp.user_id', $2, true), set_config('app.current_user_id', $2, true),
+                    set_config('myapp.encryption_key', $3, true), set_config('app.encryption_key', $3, true)`,
+            [roleVal, userVal, keyVal]
+        );
     }
 
     /**

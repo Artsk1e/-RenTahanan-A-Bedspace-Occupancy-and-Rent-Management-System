@@ -58,17 +58,16 @@ class BillingService {
                     continue; // Skip if already billed this month
                 }
 
-                // Calculate amount due (monthly rate - advance applied)
-                const amountDue = Math.max(0, Number(contract.monthly_rate) - Number(contract.advance_rent_paid || 0));
+                // Calculate amount due (full monthly rate — no partial billing)
+                const amountDue = Number(contract.monthly_rate);
 
                 // Create billing statement
                 const statement = await this.billingRepo.create(client, {
                     contractId: contract.contract_id,
+                    tenantId: contract.tenant_id,
                     billingDate,
                     amountDue,
                     dueDate,
-                    advanceRentApplied: contract.advance_rent_paid || 0,
-                    penaltyAmount: 0,
                     status: 'UNPAID'
                 });
 
@@ -95,21 +94,20 @@ class BillingService {
 
             for (const statement of overdue) {
                 // Lock statement
-                await this.billingRepo.lockForPayment(client, statement.statement_id);
+                await this.billingRepo.lockForPayment(client, statement.billing_statement_id);
 
-                // Add penalty
+                // Add penalty to amount_due (schema has no penalty_amount column)
                 const newAmountDue = Number(statement.amount_due) + penaltyAmount;
                 
-                // Update statement with penalty
+                await this.billingRepo.updateStatus(client, statement.billing_statement_id, 'OVERDUE');
                 await client.query(`
                     UPDATE billing_statements 
-                    SET amount_due = $1, penalty_amount = COALESCE(penalty_amount, 0) + $2, 
-                        status = 'OVERDUE', updated_at = NOW()
-                    WHERE statement_id = $3
-                `, [newAmountDue, penaltyAmount, statement.statement_id]);
+                    SET amount_due = $1, updated_at = NOW()
+                    WHERE billing_statement_id = $2
+                `, [newAmountDue, statement.billing_statement_id]);
 
                 results.push({
-                    statementId: statement.statement_id,
+                    statementId: statement.billing_statement_id,
                     tenantName: `${statement.first_name} ${statement.last_name}`,
                     bedCode: statement.bed_code,
                     roomNumber: statement.room_number,

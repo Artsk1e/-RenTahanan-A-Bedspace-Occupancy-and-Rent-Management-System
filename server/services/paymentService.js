@@ -17,7 +17,7 @@ class PaymentService {
         this.tenantRepo = new TenantRepository(pool);
     }
 
-    async processPayment(billingStatementId, amount, orNumber, paymentMethod = 'CASH', userId, role, encryptionKey) {
+    async processPayment(billingStatementId, amount, orNumber, remarks = null, userId, role, encryptionKey) {
         return withTransaction(async (client) => {
             // Set RLS context
             await this.paymentRepo.setRlsContext(client, { userId, role, encryptionKey });
@@ -37,7 +37,7 @@ class PaymentService {
             }
 
             // BUSINESS RULE: Full payment required (no partial payments)
-            const amountDue = Number(statement.amount_due) - Number(statement.amount_paid || 0);
+            const amountDue = Number(statement.amount_due);
             const paymentAmount = Number(amount);
 
             if (paymentAmount < amountDue) {
@@ -47,20 +47,24 @@ class PaymentService {
             // Generate OR number if not provided
             const finalOrNumber = orNumber || await generateUniqueOrNumber(client);
 
+            // Resolve tenant for payments.tenant_id link
+            const contract = await this.contractRepo.findWithDetails(statement.contract_id, client);
+
             // Create payment record
             const payment = await this.paymentRepo.create(client, {
                 billingStatementId: statement.statement_id,
+                tenantId: contract ? contract.tenant_id : null,
+                loggedByUserId: userId,
                 amount: paymentAmount,
                 orNumber: finalOrNumber,
                 paymentDate: new Date(),
-                paymentMethod
+                remarks
             });
 
             // Mark statement as paid
             await this.billingRepo.markPaid(client, statement.statement_id);
 
             // Update tenant unpaid balance
-            const contract = await this.contractRepo.findWithDetails(statement.contract_id, client);
             if (contract && contract.tenant_id) {
                 await this.tenantRepo.updateBalance(client, contract.tenant_id, -amountDue);
             }

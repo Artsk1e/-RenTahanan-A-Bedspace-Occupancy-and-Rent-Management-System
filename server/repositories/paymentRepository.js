@@ -19,25 +19,26 @@ class PaymentRepository extends BaseRepository {
      */
     async create({
         billingStatementId,
+        tenantId = null,
+        loggedByUserId = null,
         amount,
         orNumber = null,
         paymentDate = new Date(),
-        paymentMethod = 'CASH',
-        notes = null
+        remarks = null
     }, client = null) {
         // Generate OR number if not provided
         const finalOrNumber = orNumber || await generateUniqueOrNumber(client);
 
         const sql = `
             INSERT INTO payments (
-                billing_statement_id, amount, or_number, payment_date,
-                payment_method, notes
+                billing_statement_id, tenant_id, logged_by_user_id,
+                amount_paid, or_number, payment_date, remarks
             )
-            VALUES ($1, $2, $3, $4, $5, $6)
-            RETURNING payment_id, billing_statement_id, amount, or_number,
-                      payment_date, payment_method, notes, created_at
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            RETURNING payment_id, billing_statement_id, tenant_id, logged_by_user_id,
+                      amount_paid, or_number, payment_date, remarks, signature_verified, created_at
         `;
-        const params = [billingStatementId, amount, finalOrNumber, paymentDate, paymentMethod, notes];
+        const params = [billingStatementId, tenantId, loggedByUserId, amount, finalOrNumber, paymentDate, remarks];
 
         if (client) {
             const result = await this.queryWithClient(client, sql, params);
@@ -111,15 +112,12 @@ class PaymentRepository extends BaseRepository {
     async getMonthlyCollections(month, client = null) {
         const sql = `
             SELECT
-                SUM(p.amount) as total_collected,
-                COUNT(*) as payment_count,
-                COUNT(DISTINCT p.payment_method) as method_types,
-                p.payment_method,
-                SUM(p.amount) as method_amount
+                SUM(p.amount_paid) as total_collected,
+                COUNT(*)::int as payment_count,
+                COUNT(DISTINCT p.logged_by_user_id)::int as collector_count
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
             WHERE DATE_TRUNC('month', p.payment_date) = DATE_TRUNC('month', $1::date)
-            GROUP BY p.payment_method
         `;
         if (client) {
             const result = await this.queryWithClient(client, sql, [month]);
@@ -135,7 +133,6 @@ class PaymentRepository extends BaseRepository {
     async findAll({
         startDate,
         endDate,
-        paymentMethod,
         limit = 100,
         offset = 0
     } = {}, client = null) {
@@ -161,11 +158,6 @@ class PaymentRepository extends BaseRepository {
         if (endDate) {
             sql += ` AND p.payment_date <= $${paramIndex}`;
             params.push(endDate);
-            paramIndex++;
-        }
-        if (paymentMethod) {
-            sql += ` AND p.payment_method = $${paramIndex}`;
-            params.push(paymentMethod);
             paramIndex++;
         }
 

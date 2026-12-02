@@ -29,7 +29,7 @@ const updateStatusSchema = z.object({
         bedId: z.string().regex(/^\d+$/).transform(Number)
     }),
     body: z.object({
-        status: z.enum(['VACANT', 'MAINTENANCE', 'RESERVED'])
+        status: z.enum(['VACANT', 'OVERDUE', 'UNAVAILABLE'])
     })
 });
 

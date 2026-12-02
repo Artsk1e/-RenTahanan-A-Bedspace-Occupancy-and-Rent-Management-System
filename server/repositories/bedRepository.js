@@ -127,7 +127,7 @@ class BedRepository extends BaseRepository {
      * Update bed status (staff only).
      */
     async updateStatus(bedId, status, client = null) {
-        const validStatuses = ['VACANT', 'OCCUPIED', 'MAINTENANCE', 'RESERVED'];
+        const validStatuses = ['VACANT', 'OCCUPIED', 'OVERDUE', 'UNAVAILABLE'];
         if (!validStatuses.includes(status)) {
             throw new Error(`Invalid status: ${status}`);
         }

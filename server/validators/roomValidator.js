@@ -6,10 +6,10 @@ const { z } = require('zod');
 const createRoomSchema = z.object({
     body: z.object({
         roomNumber: z.string().min(1).max(10).regex(/^[A-Z0-9-]+$/i),
-        type: z.enum(['SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD', 'DORMITORY']),
+        type: z.enum(['SINGLE', 'DOUBLE', 'QUAD']),
         capacity: z.number().int().positive(),
         floorLevel: z.number().int().positive(),
-        status: z.enum(['ACTIVE', 'INACTIVE', 'MAINTENANCE']).optional()
+        status: z.enum(['ACTIVE', 'UNDER_MAINTENANCE', 'DECOMMISSIONED']).optional()
     })
 });
 
@@ -19,10 +19,10 @@ const updateRoomSchema = z.object({
     }),
     body: z.object({
         roomNumber: z.string().min(1).max(10).regex(/^[A-Z0-9-]+$/i).optional(),
-        type: z.enum(['SINGLE', 'DOUBLE', 'TRIPLE', 'QUAD', 'DORMITORY']).optional(),
+        type: z.enum(['SINGLE', 'DOUBLE', 'QUAD']).optional(),
         capacity: z.number().int().positive().optional(),
         floorLevel: z.number().int().positive().optional(),
-        status: z.enum(['ACTIVE', 'INACTIVE', 'MAINTENANCE']).optional()
+        status: z.enum(['ACTIVE', 'UNDER_MAINTENANCE', 'DECOMMISSIONED']).optional()
     }).refine(data => Object.keys(data).length > 0, 'At least one field required')
 });
 

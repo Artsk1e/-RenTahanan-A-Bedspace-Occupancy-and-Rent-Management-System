@@ -6,11 +6,11 @@ const { validateProcessPayment, validateOrNumber, validateStatementId, validateT
 
 async function processPayment(req, res) {
     try {
-        const { billingStatementId, amount, orNumber, paymentMethod } = req.validated.body;
+        const { billingStatementId, amount, orNumber, remarks } = req.validated.body;
         const { userId, role } = req.user;
         const encryptionKey = process.env.MASTER_KEY;
         
-        const result = await paymentService.processPayment(billingStatementId, amount, orNumber, paymentMethod, userId, role, encryptionKey);
+        const result = await paymentService.processPayment(billingStatementId, amount, orNumber, remarks, userId, role, encryptionKey);
         res.status(201).json({
             message: 'Payment processed successfully',
             payment: result.payment,
@@ -76,8 +76,8 @@ async function getMonthlyCollections(req, res) {
 
 async function getAll(req, res) {
     try {
-        const { startDate, endDate, paymentMethod, limit = 100, offset = 0 } = req.validated.query;
-        const payments = await paymentService.getAll({ startDate, endDate, paymentMethod, limit, offset });
+        const { startDate, endDate, limit = 100, offset = 0 } = req.validated.query;
+        const payments = await paymentService.getAll({ startDate, endDate, limit, offset });
         res.json(payments);
     } catch (error) {
         res.status(500).json({ error: error.message });
