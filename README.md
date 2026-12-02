@@ -1,135 +1,84 @@
-<div align="center">
-
-# 🏠 RenTahanan
-### A Bedspace Occupancy and Rent Management System
+# RenTahanan: A Bedspace Occupancy and Rent Management System
 *Enterprise-Grade Property & Tenant Management Platform for Evelyn Lady's Dormitory*
 
-</div>
+---
+
+## 1. Project Overview
+
+**RenTahanan** is a secure Bedspace Occupancy and Rent Management System designed for Evelyn Lady's Dormitory. The platform eliminates manual ledger tracking, double-booking risks, untracked partial payments, and opaque audit trails through a robust PERN stack architecture backed by PostgreSQL Row-Level Security (RLS) and cryptographic PII protection.
+
+The system provides tailored role-based access for three distinct user types:
+- **Owner (Evelyn):** Full administrative control, financial reports, occupancy mapping, and tamper-proof audit log review.
+- **Caretaker (On-site Staff):** Day-to-day operations including tenant registration, bed assignments, contract creation, billing generation, and payment collection.
+- **Tenant (Student Boarder):** Self-service portal access for viewing personal lease contracts, billing statements, and payment histories.
 
 ---
 
-## 📋 Table of Contents
-1. [Overview](#-overview)
-2. [Core Domain & Business Rules](#-core-domain--business-rules)
-3. [Technology Stack](#️-technology-stack)
-4. [System Architecture & Design](#-system-architecture--design)
-5. [System Diagrams & Data Flow](#-system-diagrams--data-flow)
-6. [Security & Access Control (RBAC)](#-security--access-control-rbac)
-7. [Audit Trail & Compliance](#-audit-trail--compliance)
+## 2. Core Domain & Business Rules
+
+- **Flat-Rate Contracts:** Standardized monthly rates with bundled utility calculations.
+- **Full-Payment Enforcement:** Partial payments are strictly prohibited (`amount_paid >= amount_due`) to ensure financial consistency.
+- **Advance Rent & Deposit Tracking:** Transparent accounting of advance rent and security deposits per active lease.
+- **Unique Official Receipt (OR) Numbering:** Time-sequenced, unique OR generation enforced via database advisory locks.
+- **Overdue Management:** Automated penalty accrual and warning threshold tracking for overdue accounts.
 
 ---
 
-## 📌 Overview
+## 3. Technology Stack
 
-**RenTahanan** is a specialized, secure Bedspace Occupancy and Rent Management System engineered specifically to streamline the operational workflows of **Evelyn Lady's Dormitory**. 
-
-Traditional boarding house management often suffers from double-booking, manual ledger errors, untracked partial payments, and opaque audit histories. RenTahanan solves these challenges by combining a robust PERN stack backend with enterprise-grade PostgreSQL security features—including Row-Level Security (RLS), column-level PII encryption, transactional row locking, and immutable automated audit triggers. 
-
-The system provides tailored experiences across three primary user roles: the **Owner** (financial oversight, reporting, and administrative control), the **Caretaker** (day-to-day operations, tenant check-ins, and rent collections), and the **Tenant** (secure portal access to view personal billing, payment history, and lease details).
-
----
-
-## 💼 Core Domain & Business Rules
-
-RenTahanan enforces strict domain logic to maintain absolute financial and occupancy integrity:
-
-* **Flat-Rate Rent & Bundled Utilities:** Lease contracts operate on standardized monthly rates with bundled utility calculations, eliminating fragmented billing disputes.
-* **Full-Payment Enforcement:** To prevent ledger discrepancies, partial payments are strictly prohibited (`amount_paid >= amount_due`). The system rejects underpayments at the transaction boundary.
-* **Advance Rent & Security Deposit Tracking:** Every active contract explicitly logs advance rent and security deposits, ensuring transparent move-in and move-out accounting.
-* **Unique Official Receipt (OR) Numbering:** Every payment record is bound to a strictly unique, time-sequenced Official Receipt number (e.g., `OR-20261202-0001`) enforced via database constraints and advisory locks.
-* **Automated Penalty & Overdue Management:** Overdue billing statements automatically accrue penalties and track warning thresholds, determining tenant eviction eligibility dates.
+- **Database:** PostgreSQL on Supabase (`pgcrypto`, custom enums, GUC configuration variables).
+- **Backend:** Node.js, Express.js REST API structured into Repositories, Services, Controllers, and Zod Validators.
+- **Security:** Stateless JWT authentication, bcrypt password hashing (cost 12), and AES column-level PII encryption.
+- **Reporting:** Server-side RFC-4180 CSV generation and binary PDF report generation via `pdfkit`.
 
 ---
 
-## 🛠️ Technology Stack
+## 4. System Architecture & Visual Diagrams
 
-RenTahanan is built upon a modern, resilient, and secure architectural foundation:
+The application's architecture is modeled through formal visual specifications located in `/docs/diagrams/`.
 
-* **Database & Persistence:** PostgreSQL hosted on **Supabase**, featuring custom enums, relational constraints, GUC configuration variables, and extensions (`pgcrypto`).
-* **Backend Runtime & API:** Node.js & Express.js REST API structured with a clean separation of concerns (Repositories, Services, Controllers, and Validators).
-* **Data Validation & Security:** Zod schema validation, JSON Web Tokens (JWT) for stateless authentication, bcrypt (cost 12) for password hashing, and AES encryption via `pgcrypto` for tenant PII.
-* **Reporting & Exports:** Native server-side generation of RFC-4180 compliant CSV files and formatted PDF reports via `pdfkit`.
+### System Architecture
+The high-level infrastructure layout showing the client-server boundary, Express routing, service layer, and Supabase PostgreSQL persistence.
 
----
+![System Architecture Diagram](docs/diagrams/RenTahanan%20Diagrams-System%20Architecture%20Diagram.drawio.png)
 
-## 🏛️ System Architecture & Design
+### Context Diagram (Level 0)
+Defines the system boundaries and interaction points between external actors (Owner, Caretaker, Tenant) and the core platform.
 
-The application follows a rigorous layered architecture designed for maintainability, security, and transaction safety:
+![Context Diagram Level 0](docs/diagrams/RenTahanan%20Diagrams-Context%20Diagram%20(Level%200).drawio.png)
 
-```
-[ Client Interface (Frontend) ]
-              │  (HTTP / REST / JWT Bearer)
-              ▼
-[ Express Router & Zod Validation Layer ]
-              │
-              ▼
-[ Controller & RBAC Middleware Layer ]
-              │
-              ▼
-[ Business Service Layer ] (Calculations, Rules, Transactions)
-              │
-              ▼
-[ Data Access Repository Layer ] (Parameterized Queries)
-              │
-              ▼
-[ Supabase PostgreSQL Database ] (RLS Policies, Triggers, PII Encryption)
-```
+### Data Flow Diagram (Level 1)
+Traces data movement across authentication, room allocation, contract binding, billing generation, payment processing, and reporting.
+
+![Data Flow Diagram Level 1](docs/diagrams/RenTahanan%20Diagrams-Data%20Flow%20Diagram%20(Level%201).drawio.png)
+
+### Entity-Relationship Diagram (ERD)
+Defines the relational schema connecting `users`, `rooms`, `beds`, `tenants`, `contracts`, `billing_statements`, `payments`, `activity_logs`, and `notifications`.
+
+![Entity-Relationship Diagram](docs/diagrams/RenTahanan%20Diagrams-Entity-Relationship%20Diagram.drawio.png)
+
+### Class Diagram
+Outlines the object-oriented structure of backend domain models, attributes, methods, and behavioral interfaces (`IPayable`, `IAssignable`).
+
+![Class Diagram](docs/diagrams/RenTahanan%20Diagrams-Class%20Diagram.drawio.png)
 
 ---
 
-## 📊 System Diagrams & Data Flow
+## 5. Role-Based Access Control (RBAC) & Security
 
-The architecture of RenTahanan is rigorously modeled through formal visual specifications located in `/docs/diagrams/`. Below is an overview of the core system diagrams:
-
-### 1. System Architecture Diagram
-Illustrates the high-level infrastructure components, server boundaries, and database connectivity.
-> *Source asset:* `docs/diagrams/RenTahanan Diagrams-System Architecture Diagram.drawio.png`
-
-### 2. Context Diagram (Level 0)
-Maps the system boundaries and interaction points between the three external actors and the core management platform.
-* **Owner (Evelyn):** Inputs credentials, room/bed status adjustments, user management, and move-out approvals. Receives operational dashboards, occupancy maps, financial reports, and audit trails.
-* **Caretaker (On-site Staff):** Inputs staff credentials, tenant registrations, bed assignments, payment entries, and billing triggers. Receives contract confirmations, payment receipts, billing statements, and overdue alerts.
-* **Tenant (Student Boarder):** Inputs portal credentials and billing/payment history requests. Receives itemized statements, payment records, and room check-in details.
-
-> *Source asset:* `docs/diagrams/RenTahanan Diagrams-Context Diagram (Level 0).drawio.png`
-
-### 3. Data Flow Diagram (Level 1)
-Details how data moves through the system's internal processes—tracing actions from initial authentication and bed reservation through contract creation, billing generation, payment processing, and report export.
-> *Source asset:* `docs/diagrams/RenTahanan Diagrams-Data Flow Diagram (Level 1).drawio.png`
-
-### 4. Entity-Relationship Diagram (ERD)
-Defines the relational data model, connecting `users`, `rooms`, `beds`, `tenants`, `contracts`, `billing_statements`, `payments`, `activity_logs`, and `notifications` with strict foreign key constraints and cascade rules.
-> *Source asset:* `docs/diagrams/RenTahanan Diagrams-Entity-Relationship Diagram.drawio.png`
-
-### 5. Class Diagram
-Outlines the object-oriented structure of the backend domain models, including key entity attributes, methods, and behavioral interfaces (`IPayable`, `IAssignable`).
-> *Source asset:* `docs/diagrams/RenTahanan Diagrams-Class Diagram.drawio.png`
-
----
-
-## 🔒 Security & Access Control (RBAC)
-
-RenTahanan implements multi-layered security to protect sensitive tenant PII and financial records:
-
-| Role | Access Level & Permissions |
+| Role | Permissions & Access Level |
 |---|---|
-| **OWNER** | Full administrative privileges, user management, financial reports, monthly summaries, and tamper-proof audit log viewer with CSV/PDF exports. |
-| **CARETAKER** | Operational management of rooms, beds, tenant onboarding, contract generation, billing triggers, payment processing, and tenant statement generation. |
-| **TENANT** | Restricted self-service portal access. Enforced via controller validation and database Row-Level Security (RLS) to view only personal contracts, billing statements, and payment histories. |
+| **OWNER** | Administrative control, user management, financial reports, monthly summaries, and tamper-proof audit log viewing/export. |
+| **CARETAKER** | Room/bed management, tenant onboarding, contract generation, billing triggers, payment entry, and statement generation. |
+| **TENANT** | Restricted portal access. Enforced via controller validation and database Row-Level Security (RLS) to view only personal records. |
 
-### Database-Level Row-Level Security (RLS)
-Unlike application-only security, RenTahanan enforces **PostgreSQL Row-Level Security**. Every transaction dynamically binds the session context (`myapp.user_role`, `myapp.user_id`, `myapp.encryption_key`) via `set_config()`. This ensures that even if an API route were misconfigured, the database itself intercepts unauthorized queries and denies access. Furthermore, sensitive tenant PII (contact numbers, emergency contacts) is stored encrypted using `pgcrypto` and decrypted on-the-fly only for authorized queries.
-
----
-
-## 🔍 Audit Trail & Compliance
-
-To guarantee operational accountability at Evelyn Lady's Dormitory, RenTahanan features an automated, tamper-proof auditing subsystem:
-* **Database Triggers:** Core data modifications (`INSERT`, `UPDATE`, `DELETE`) on critical tables automatically invoke `audit_trigger_fn()`.
-* **Immutable Logs:** Audit records are written to the `activity_logs` table complete with user IDs, timestamps, action types, entity identifiers, and JSON diffs of old versus new values (with sensitive columns like passwords and encryption keys automatically stripped).
-* **Restricted Access:** Update and delete privileges on `activity_logs` are revoked from all application roles. Only users with the `OWNER` role can query or export audit reports.
+### Database Row-Level Security (RLS)
+PostgreSQL RLS ensures data isolation at the database layer. Every transaction dynamically binds session variables (`myapp.user_role`, `myapp.user_id`, `myapp.encryption_key`) via `set_config()`. Sensitive tenant PII (contact numbers, emergency contacts) is stored encrypted using `pgcrypto` and decrypted on-the-fly only for authorized queries.
 
 ---
-<div align="center">
-  <p><em>RenTahanan — Securing bedspace occupancy and financial transparency for Evelyn Lady's Dormitory.</em></p>
-</div>
+
+## 6. Audit Trail & Compliance
+
+- **Automated Triggers:** Core data modifications (`INSERT`, `UPDATE`, `DELETE`) on critical tables invoke `audit_trigger_fn()`.
+- **Immutable Logs:** Audit records are written to `activity_logs` with user IDs, timestamps, action types, entity identifiers, and JSON diffs (with passwords and encryption keys stripped).
+- **Restricted Access:** Update and delete privileges on `activity_logs` are revoked from all application roles; only the `OWNER` role may query or export audit reports.
