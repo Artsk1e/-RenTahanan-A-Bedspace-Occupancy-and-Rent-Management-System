@@ -1,68 +1,100 @@
-const pool = require('../config/db');
+// server/controllers/paymentController.js
+// Payment HTTP handlers
 
-// Get all payments
-exports.getAllPayments = async (req, res) => {
-  try {
-    const payments = await pool.query(`
-      SELECT payments.*, tenants.first_name, tenants.last_name, users.username as logged_by 
-      FROM payments 
-      JOIN tenants ON payments.tenant_id = tenants.tenant_id
-      LEFT JOIN users ON payments.logged_by_user_id = users.user_id
-    `);
-    res.json(payments.rows);
-  } catch (err) {
-    console.error(err.message);
-    res.status(500).json({ error: 'Server error' });
-  }
-};
+const paymentService = require('../services/paymentService');
+const { validateProcessPayment, validateOrNumber, validateStatementId, validateTenantId, validateFilters, validateMonth } = require('../validators/paymentValidator');
 
-// Log a new payment (Record cash collection and OR number)
-exports.createPayment = async (req, res) => {
-  const { billing_statement_id, tenant_id, amount_paid, or_number, remarks } = req.body;
-  const logged_by_user_id = req.user.user_id;
-
-  if (!tenant_id || !amount_paid || !or_number) {
-    return res.status(400).json({ error: 'Tenant, amount, and OR number are required' });
-  }
-
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-
-    // 1. Check if OR number is unique
-    const orCheck = await client.query('SELECT * FROM payments WHERE or_number = $1', [or_number]);
-    if (orCheck.rows.length > 0) {
-      throw new Error('Official Receipt (OR) number already exists');
-    }
-
-    // 2. Create the payment record
-    const newPayment = await client.query(
-      `INSERT INTO payments 
-      (billing_statement_id, tenant_id, logged_by_user_id, amount_paid, or_number, remarks) 
-      VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-      [billing_statement_id || null, tenant_id, logged_by_user_id, amount_paid, or_number, remarks]
-    );
-
-    // 3. Update billing statement status to PAID if linked and amount matches EXACTLY (Business rule: no partial payments)
-    if (billing_statement_id) {
-        const billing = await client.query('SELECT amount_due FROM billing_statements WHERE billing_statement_id = $1', [billing_statement_id]);
-        if (billing.rows.length > 0) {
-            const amountDue = parseFloat(billing.rows[0].amount_due);
-            const amountPaid = parseFloat(amount_paid);
-            if (amountPaid !== amountDue) {
-                throw new Error(`Partial payments not allowed. Exact amount of ₱${amountDue.toFixed(2)} required. Received ₱${amountPaid.toFixed(2)}.`);
-            }
-            await client.query("UPDATE billing_statements SET status = 'PAID' WHERE billing_statement_id = $1", [billing_statement_id]);
+async function processPayment(req, res) {
+    try {
+        const { billingStatementId, amount, orNumber, paymentMethod } = req.validated.body;
+        const { userId, role } = req.user;
+        const encryptionKey = process.env.MASTER_KEY;
+        
+        const result = await paymentService.processPayment(billingStatementId, amount, orNumber, paymentMethod, userId, role, encryptionKey);
+        res.status(201).json({
+            message: 'Payment processed successfully',
+            payment: result.payment,
+            statement: result.statement
+        });
+    } catch (error) {
+        if (error.message.includes('not found')) {
+            return res.status(404).json({ error: error.message });
         }
+        if (error.message.includes('already paid') || error.message.includes('Partial payments not allowed') || error.message.includes('Minimum due')) {
+            return res.status(400).json({ error: error.message });
+        }
+        res.status(500).json({ error: error.message });
     }
+}
 
-    await client.query('COMMIT');
-    res.status(201).json(newPayment.rows[0]);
-  } catch (err) {
-    await client.query('ROLLBACK');
-    console.error(err.message);
-    res.status(400).json({ error: err.message || 'Server error logging payment' });
-  } finally {
-    client.release();
-  }
+async function getByOrNumber(req, res) {
+    try {
+        const { orNumber } = req.validated.params;
+        const payment = await paymentService.getByOrNumber(orNumber);
+        res.json(payment);
+    } catch (error) {
+        if (error.message === 'Payment not found') {
+            return res.status(404).json({ error: error.message });
+        }
+        res.status(500).json({ error: error.message });
+    }
+}
+
+async function getByTenant(req, res) {
+    try {
+        const { tenantId } = req.validated.params;
+        const { limit = 50, offset = 0 } = req.query;
+        const payments = await paymentService.getByTenant(tenantId, { 
+            limit: parseInt(limit), 
+            offset: parseInt(offset) 
+        });
+        res.json(payments);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+}
+
+async function getByBillingStatement(req, res) {
+    try {
+        const { statementId } = req.validated.params;
+        const payments = await paymentService.getByBillingStatement(statementId);
+        res.json(payments);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+}
+
+async function getMonthlyCollections(req, res) {
+    try {
+        const { month } = req.validated.query;
+        const collections = await paymentService.getMonthlyCollections(month);
+        res.json(collections);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+}
+
+async function getAll(req, res) {
+    try {
+        const { startDate, endDate, paymentMethod, limit = 100, offset = 0 } = req.validated.query;
+        const payments = await paymentService.getAll({ startDate, endDate, paymentMethod, limit, offset });
+        res.json(payments);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+}
+
+module.exports = {
+    processPayment,
+    getByOrNumber,
+    getByTenant,
+    getByBillingStatement,
+    getMonthlyCollections,
+    getAll,
+    validateProcessPayment,
+    validateOrNumber,
+    validateStatementId,
+    validateTenantId,
+    validateFilters,
+    validateMonth
 };
