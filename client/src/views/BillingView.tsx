@@ -11,8 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { formatPeso } from '../components/BrandMark';
 import { ViewToggle } from '../components/ViewToggle';
-import { LedgerDrawer } from '../components/LedgerDrawer';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
 import { BillingStatement, BillingStatus, Payment, Tenant } from '../types/dorm';
 
@@ -582,7 +582,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               )}
             </button>
           );
-        })}
+        }))}
       </div>
 
       {/* Record Cash Payment Modal (Bill OR Walk-In) */}

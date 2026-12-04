@@ -92,3 +92,31 @@
     - Financial columns: `payments.amount/payment_method/notes` and `billing_statements.amount_paid/penalty_amount` never existed in schema — repos/services/validators/controllers corrected to real columns (full-payment rule preserved: statements UNPAID→PAID, penalties folded into `amount_due`).
   - **Verification:** `test_routes.js`, `test_transaction.js`, `test_auth.js` all PASS; 14-check HTTP integration (RBAC matrix, CSV/PDF content types, filter whitelist, self-access denial) PASS.
   - **Uncommitted** — awaiting user permission to commit (batched by component).
+
+### 2026-12-04
+- **Client Desktop/Website View Rework (unslop pass):**
+  - **Container-query shell:** `client/src/App.tsx` mobile frame + desktop wrapper now use `@container`; `client/src/components/AppShell.tsx` renders a desktop left sidebar (wordmark, role + name, all role tabs, Quick Actions: Assign Bed / Walk-In Payment) when container width ≥56rem (`@4xl:`), while keeping the floating bottom pill nav + FAB for the 390px mobile frame. Viewport breakpoints intentionally avoided so mobile mockup inside a wide browser window still renders mobile layout.
+  - **Content measure:** main content gets `@4xl:max-w-5xl px-8 pt-6`; view root `pb-28` paddings reduced to `@4xl:pb-6` (no dead band above desktop fold).
+  - **Grid density:** OccupancyView bed tiles `@4xl:grid-cols-4`; AdminView monthly summary `@4xl:grid-cols-4`.
+  - **Slop removal (toggle bar):** deleted looping `animate-pulse` dot and meaningless "Unslotted UX Mode" meta copy; `transition-all` → `transition-colors`; added `aria-pressed` to view-mode toggles.
+  - **No behavior changes:** all handlers, flows, modals, and financial rules untouched — presentation only.
+  - **Verification:** `npm run build` PASS; built CSS contains `@container (width>=56rem)` + `inline-size` rules. Uncommitted — awaiting user permission.
+
+### 2026-12-04 (pass 2) — Full unslop rework, direction confirmed by user
+- **User-confirmed direction:** refined warm ledger palette; serif display + clean sans; full-window both modes; keep desktop sidebar; full slop pass; view switch relocated into Settings.
+- **Typography:** Lora (500/600) for display headings/figures + Public Sans (400/500/600) for UI, loaded via Google Fonts in `client/index.html`; tokens in `client/src/index.css`.
+- **Palette:** page `#F6F3EA` warm paper; sand wash `#EFE9DA` (inputs/hover); soft amber accent wash `#EBDDB8` (active states only); gold `#C59B27` wordmark; status colors (green/blue/red) reserved for beds/bills. Global sed across all tsx: old cream/yellow hexes → new tokens; arbitrary shadows → `shadow-xs/md/xl`; radii normalized (cards 16 / controls 12); `font-bold`→`font-semibold`; `transition-all`→named transitions; uppercase section labels → sentence case.
+- **View modes:** `ViewMode` state in AppContext (persisted to localStorage `rentahanan_view_mode`). New `client/src/components/ViewModeToggle.tsx` (Phone/Desktop segmented control) inserted as a Display section in all 3 Settings screens (Admin, Caretaker, Tenant). Top toggle bar in App.tsx removed entirely.
+- **App.tsx:** full-window both modes — desktop = full-bleed app; mobile = centered 430px column with hairline borders (no phone mockup chrome).
+- **Verified:** `npm run build` PASS; Lora/Public Sans + new palette + `@container (width>=56rem)` present in built CSS. Uncommitted — awaiting user permission.
+
+### 2026-12-04 (pass 3) — High-Density Ledger & View Toggle Implementation
+- **Scroll Fatigue Solved:** Added a `ViewToggle` component (`Grid` vs `Table`) to both `OccupancyView` and `BillingView`. Caretakers and owners can now instantly switch from visual room/bed cards to a compact, data-dense ledger table that packs dozens of records into a single non-scrolling viewport.
+- **Side-Pane Foundation:** Created `LedgerDrawer` component for clean, context-retaining split-pane edits instead of jarring full-screen modals.
+- **Strict Payment Enforcement:** Verified full payment strictness (`amount_paid === amount_due`) in `AppContext.tsx` per owner/caretaker guidelines.
+- **Verification:** `npm run build` PASS. Zero errors.
+
+### 2026-12-04 (pass 4) — Bugfix: Owner/Caretaker quick-demo blank screen
+- **Root cause:** `formatPeso` import was accidentally deleted from `BillingView.tsx` and `OccupancyView.tsx` during the ledger rework (import line was replaced instead of extended). Vite does not fail builds on undefined identifiers, so it only crashed at runtime — staff views threw `ReferenceError: formatPeso is not defined`, unmounting React and leaving the cream `AppFrame` background visible.
+- **Fix:** Restored the import in both views; removed unused `LedgerDrawer` imports and all debug `console.log`s / temporary try-catch.
+- **Verification:** Headless Chromium (Playwright, cached chromium-1255) clicked Owner/Caretaker/Tenant quick-demo buttons on the production build — all three render with zero page errors.

@@ -10,8 +10,8 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { formatPeso } from '../components/BrandMark';
 import { ViewToggle } from '../components/ViewToggle';
-import { LedgerDrawer } from '../components/LedgerDrawer';
 import { SignaturePad } from '../components/SignaturePad';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
 import {
