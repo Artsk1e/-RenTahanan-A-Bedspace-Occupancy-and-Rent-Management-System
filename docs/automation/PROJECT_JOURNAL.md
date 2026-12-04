@@ -120,3 +120,12 @@
 - **Root cause:** `formatPeso` import was accidentally deleted from `BillingView.tsx` and `OccupancyView.tsx` during the ledger rework (import line was replaced instead of extended). Vite does not fail builds on undefined identifiers, so it only crashed at runtime — staff views threw `ReferenceError: formatPeso is not defined`, unmounting React and leaving the cream `AppFrame` background visible.
 - **Fix:** Restored the import in both views; removed unused `LedgerDrawer` imports and all debug `console.log`s / temporary try-catch.
 - **Verification:** Headless Chromium (Playwright, cached chromium-1255) clicked Owner/Caretaker/Tenant quick-demo buttons on the production build — all three render with zero page errors.
+
+### 2026-12-04 — Frontend UX round: 3 view modes, swipe paging, audit hardening
+- **Views:** `ViewToggle` → `ViewSelect` (icon dropdown, Grid/Table/Cards); **Cards is the default** on Occupancy + Billing; original color-coded card tiles restored in both.
+- **Paging:** Prev/Next bar rejected by user → `useSwipePages` (swipe left/right) + tappable `PageDots` on Occupancy (4 rooms/page), Billing (10 rows/page), Move-Out (10 cards/page); resets on filter change; table view pages via dots only.
+- **Headers:** title + live summary line (Occupancy: rooms/occupied/vacant; Billing: month · entries · unpaid) + month `<select>` + ViewSelect.
+- **Start New Month:** `computeNextBillingTarget` + `previewNextBillingCycle` in AppContext; BillingView preview modal with "Already started" failsafe. Generation stays manual.
+- **Audit:** `ActivityLog` gains structured `or_number/amount/tenant_id/bed_code`; `appendLog` meta param populated at 6 call sites; `parseAuditLogEntry` structured-first with regex fallback for seed logs; new "days with no cash logged" strip; `checkOverdueBills` auto-runs once per session (FR-05).
+- **Docs:** full detail in `docs/automation/SESSION_HANDOFF.md` (decisions, pending RBAC pass, caretaker-rate-visibility risk).
+- **Verification:** `tsc --noEmit` PASS, `npm run build` PASS after every change. No browser pass this round (user does visual checks).
