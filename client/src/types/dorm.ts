@@ -158,4 +158,9 @@ export interface ActivityLog {
   new_value: string;
   details: string;
   created_at: string;
+  // Structured fields so the audit never depends on parsing prose (NFR-13).
+  or_number?: string;
+  amount?: number;
+  tenant_id?: string;
+  bed_code?: string;
 }

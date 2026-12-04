@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BUNDLED_UTILITY_FEE,
   SEED_ACTIVITY_LOGS,
@@ -165,6 +165,13 @@ interface AppContextValue {
   toggleBedAvailability: (bedId: string) => void;
   assignBedWithContract: (payload: AssignBedContractPayload) => AssignBedContractResult;
   generateMonthlyBills: () => { createdCount: number; billingMonth: string };
+  previewNextBillingCycle: () => {
+    billingMonth: string;
+    dueDate: string;
+    pendingCount: number;
+    totalAmount: number;
+    complete: boolean;
+  };
   checkOverdueBills: () => { markedCount: number; warnedCount: number };
   recordCashPayment: (payload: CashPaymentPayload) => CashPaymentResult;
   nextSuggestedOrNumber: string;
@@ -288,7 +295,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       new_value: string,
       details: string,
       overrideRole?: UserRole,
-      overrideLabel?: string
+      overrideLabel?: string,
+      meta?: Pick<ActivityLog, 'or_number' | 'amount' | 'tenant_id' | 'bed_code'>
     ) => {
       const role = overrideRole ?? currentUser?.role ?? UserRole.OWNER;
       const actor_label =
@@ -310,6 +318,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           new_value,
           details,
           created_at: `${CURRENT_DEMO_DATE}T${new Date().toISOString().slice(11)}`,
+          ...meta,
         },
         ...prev,
       ]);
@@ -705,7 +714,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'Contract',
         'VACANT',
         `OCCUPIED (${targetBed.bed_code})`,
-        `Assigned ${assignedTenant.first_name} ${assignedTenant.last_name} to Bed ${targetBed.bed_code} (₱${payload.monthly_rate.toLocaleString()}/mo).`
+        `Assigned ${assignedTenant.first_name} ${assignedTenant.last_name} to Bed ${targetBed.bed_code} (₱${payload.monthly_rate.toLocaleString()}/mo).`,
+        undefined,
+        undefined,
+        { tenant_id: assignedTenant.id, bed_code: targetBed.bed_code }
       );
 
       return { ok: true };
@@ -713,7 +725,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [beds, contracts, tenants, rooms, currentUser, checkFlaggedDebt, appendLog]
   );
 
-  const generateMonthlyBills = useCallback(() => {
+  // Shared computation so preview and generation never disagree.
+  const computeNextBillingTarget = useCallback(() => {
     const activeContracts = contracts.filter((c) => c.status === 'ACTIVE');
 
     let targetCycle = BILLING_MONTH_SEQUENCE[0];
@@ -729,6 +742,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         break;
       }
     }
+
+    const pending = activeContracts.filter(
+      (c) =>
+        !billingStatements.some(
+          (b) => b.contract_id === c.id && b.billing_month === targetCycle.label
+        )
+    );
+
+    return { targetCycle, pending };
+  }, [contracts, billingStatements]);
+
+  // Failsafe preview: what "Start New Month" would do, without doing it.
+  const previewNextBillingCycle = useCallback(() => {
+    const { targetCycle, pending } = computeNextBillingTarget();
+    return {
+      billingMonth: targetCycle.label,
+      dueDate: targetCycle.dueDate,
+      pendingCount: pending.length,
+      totalAmount: pending.reduce(
+        (sum, c) => sum + c.monthly_rate + BUNDLED_UTILITY_FEE,
+        0
+      ),
+      complete: pending.length === 0,
+    };
+  }, [computeNextBillingTarget]);
+
+  const generateMonthlyBills = useCallback(() => {
+    const activeContracts = contracts.filter((c) => c.status === 'ACTIVE');
+    const { targetCycle } = computeNextBillingTarget();
 
     const newStatements: BillingStatement[] = [];
     const addedBalances = new Map<string, number>();
@@ -799,7 +841,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'BillingStatement',
         'UNBILLED',
         `${newStatements.length} UNPAID (${targetCycle.label})`,
-        `Generated ${newStatements.length} UNPAID statements for ${targetCycle.label} (bundled utilities included) and notified tenants.`
+        `Generated ${newStatements.length} UNPAID statements for ${targetCycle.label} (bundled utilities included) and notified tenants.`,
+        undefined,
+        undefined,
+        { amount: newStatements.reduce((sum, b) => sum + b.amount_due, 0) }
       );
     }
 
@@ -807,7 +852,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdCount: newStatements.length,
       billingMonth: targetCycle.label,
     };
-  }, [contracts, billingStatements, beds, tenants, appendLog]);
+  }, [contracts, billingStatements, beds, tenants, appendLog, computeNextBillingTarget]);
 
   const checkOverdueBills = useCallback(() => {
     const pastDueUnpaid = billingStatements.filter(
@@ -896,6 +941,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     return { markedCount: pastDueUnpaid.length, warnedCount: weeklyWarningDue.length };
   }, [billingStatements, appendLog]);
+
+  // FR-05: overdue surfacing is the system's job, not the caretaker's memory.
+  // Runs once per session; checkOverdueBills no-ops when nothing is due.
+  const overdueAutoRanRef = useRef(false);
+  useEffect(() => {
+    if (overdueAutoRanRef.current) return;
+    overdueAutoRanRef.current = true;
+    checkOverdueBills();
+  }, [checkOverdueBills]);
 
   const nextSuggestedOrNumber = useMemo(() => {
     const baseNum = 150 + payments.length;
@@ -1057,7 +1111,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'Payment',
         statement ? statement.status : 'WALK_IN',
         `PAID (${cleanOr})`,
-        `Issued ${cleanOr} for ${tenant ? `${tenant.first_name} ${tenant.last_name} · ` : ''}Bed ${bedCode} (₱${paidAmount.toLocaleString()} Cash).`
+        `Issued ${cleanOr} for ${tenant ? `${tenant.first_name} ${tenant.last_name} · ` : ''}Bed ${bedCode} (₱${paidAmount.toLocaleString()} Cash).`,
+        undefined,
+        undefined,
+        { or_number: cleanOr, amount: paidAmount, tenant_id: tenantId, bed_code: bedCode }
       );
 
       const remainingAfter = statement
@@ -1128,7 +1185,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'Tenant',
         'ACTIVE',
         'MOVED_OUT',
-        `${tenant.first_name} ${tenant.last_name} moved out${bedNote} with ₱0 unpaid; ₱${depositHeld.toLocaleString()} deposit refunded.`
+        `${tenant.first_name} ${tenant.last_name} moved out${bedNote} with ₱0 unpaid; ₱${depositHeld.toLocaleString()} deposit refunded.`,
+        undefined,
+        undefined,
+        { tenant_id: tenantId, bed_code: exitedBed?.bed_code, amount: depositHeld }
       );
 
       return {
@@ -1213,7 +1273,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'Tenant',
         'ACTIVE',
         remainingDebt > 0 ? `FLAGGED_DEBT (₱${remainingDebt.toLocaleString()})` : 'MOVED_OUT',
-        `${reason}: Owner applied ₱${depositHeld.toLocaleString()} deposit against ₱${balance.toLocaleString()} unpaid for ${tenant.first_name} ${tenant.last_name}${bedNote}.`
+        `${reason}: Owner applied ₱${depositHeld.toLocaleString()} deposit against ₱${balance.toLocaleString()} unpaid for ${tenant.first_name} ${tenant.last_name}${bedNote}.`,
+        undefined,
+        undefined,
+        { tenant_id: tenantId, bed_code: exitedBed?.bed_code, amount: remainingDebt }
       );
 
       return {
@@ -1250,7 +1313,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'Tenant',
         `FLAGGED_DEBT (₱${oldDebt.toLocaleString()})`,
         'ACTIVE (₱0)',
-        `Cleared ₱${oldDebt.toLocaleString()} exit debt for ${tenant.first_name} ${tenant.last_name}; eligible to re-register.`
+        `Cleared ₱${oldDebt.toLocaleString()} exit debt for ${tenant.first_name} ${tenant.last_name}; eligible to re-register.`,
+        undefined,
+        undefined,
+        { tenant_id: tenantId, amount: oldDebt }
       );
     },
     [tenants, appendLog]
@@ -1703,6 +1769,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     toggleBedAvailability,
     assignBedWithContract,
     generateMonthlyBills,
+    previewNextBillingCycle,
     checkOverdueBills,
     recordCashPayment,
     nextSuggestedOrNumber,
