@@ -40,15 +40,15 @@ export const LoginScreen: React.FC = () => {
       </div>
 
       {/* Overlapping #FFFFFF rounded-t-[32px] card */}
-      <div className="relative z-10 -mt-7 flex flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-[#FFFFFF] px-5 pt-6 pb-6 shadow-[0_-4px_20px_rgba(28,25,23,0.06)]">
-        <h1 className="font-display text-left text-2xl font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+      <div className="relative z-10 -mt-7 flex flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-[#FFFFFF] px-5 pt-6 pb-6 shadow-md">
+        <h1 className="font-display text-left text-2xl font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Log In
         </h1>
 
         {errorMsg && (
           <div
             role="alert"
-            className="mt-4 flex items-start gap-2 rounded-2xl bg-[#FEE2E2] px-4 py-3 text-[13px] font-medium text-[#991B1B]"
+            className="mt-4 flex items-start gap-2 rounded-xl bg-[#FEE2E2] px-4 py-3 text-[13px] font-medium text-[#991B1B]"
           >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
             <span>{errorMsg}</span>
@@ -70,7 +70,7 @@ export const LoginScreen: React.FC = () => {
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
               placeholder="Enter your username"
-              className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-[15px] font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/60 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-[15px] font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/60 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
             />
           </div>
 
@@ -89,7 +89,7 @@ export const LoginScreen: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Enter your password"
-                className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] pl-4 pr-12 text-[15px] font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/60 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] pl-4 pr-12 text-[15px] font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/60 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />
               <button
                 type="button"
@@ -104,7 +104,7 @@ export const LoginScreen: React.FC = () => {
 
           <button
             type="submit"
-            className="mt-5 flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#1C1917] px-6 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] hover:bg-[#292524]"
+            className="mt-5 flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-6 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] hover:bg-[#292524]"
           >
             Log In
           </button>
@@ -112,8 +112,8 @@ export const LoginScreen: React.FC = () => {
 
         {/* Quick Demo Access Pills */}
         <div className="mt-5">
-          <p className="mb-2.5 text-left text-[11px] font-medium uppercase tracking-wider text-[#57534E]/85">
-            QUICK DEMO ACCESS
+          <p className="mb-2.5 text-left text-[12px] font-medium text-[#57534E]">
+            Quick demo access
           </p>
           <div
             role="group"
@@ -129,7 +129,7 @@ export const LoginScreen: React.FC = () => {
                 key={item.role}
                 type="button"
                 onClick={() => quickDemoLogin(item.role)}
-                className="flex h-11 items-center justify-center rounded-full bg-[#FEF8CC] px-3 text-[13px] font-medium text-[#1C1917] transition-colors hover:bg-[#FEEC83] active:bg-[#FBD981]"
+                className="flex h-11 items-center justify-center rounded-full bg-[#EFE9DA] px-3 text-[13px] font-medium text-[#1C1917] transition-colors hover:bg-[#EBDDB8] active:bg-[#FBD981]"
               >
                 {item.label}
               </button>

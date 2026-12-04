@@ -10,7 +10,8 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
-import { formatPeso } from '../components/BrandMark';
+import { ViewToggle } from '../components/ViewToggle';
+import { LedgerDrawer } from '../components/LedgerDrawer';
 import { SignaturePad } from '../components/SignaturePad';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
 import {
@@ -69,6 +70,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
   const [selectedBed, setSelectedBed] = useState<Bed | null>(null);
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [viewType, setViewType] = useState<'grid' | 'table'>('grid');
+  const [selectedDrawerBed, setSelectedDrawerBed] = useState<Bed | null>(null);
   const [assignModalOrigin, setAssignModalOrigin] = useState<'PICKER' | 'BED_TILE'>('PICKER');
   const [bedTypeFilter, setBedTypeFilter] = useState<RoomTypeFilter>('ALL');
   const [bedFloorFilter, setBedFloorFilter] = useState<FloorFilter>('ALL');
@@ -318,19 +321,20 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     : null;
 
   return (
-    <div className="flex flex-col gap-4 pb-28">
-      {/* Page Title */}
-      <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+    <div className="flex flex-col gap-4 pb-28 @4xl:pb-6">
+      {/* Page Title & View Toggle */}
+      <div className="mt-5 flex items-center justify-between">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Occupancy Dashboard
         </h1>
+        <ViewToggle view={viewType} onToggle={setViewType} />
       </div>
 
       {/* Pure Occupancy KPI Card (Static Outer Container) */}
-      <div className="rounded-3xl bg-white p-4 shadow-sm">
+      <div className="rounded-2xl bg-white p-4 shadow-sm">
         {/* Top Row: Stacked Occupancy Metric */}
         <div>
-          <p className="font-display tabular-nums text-[28px] font-bold leading-none tracking-[-0.02em] text-[#1C1917]">
+          <p className="font-display tabular-nums text-[28px] font-semibold leading-none tracking-[-0.02em] text-[#1C1917]">
             {occupancyPct}%
           </p>
           <p className="tabular-nums mt-1.5 text-[13px] font-normal text-[#57534E]">
@@ -339,9 +343,9 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
         </div>
 
         {/* Occupancy Progress Bar */}
-        <div className="my-3 h-1.5 w-full overflow-hidden rounded-full bg-[#FEF8CC]">
+        <div className="my-3 h-1.5 w-full overflow-hidden rounded-full bg-[#EFE9DA]">
           <div
-            className="h-full rounded-full bg-[#15803D] transition-all"
+            className="h-full rounded-full bg-[#15803D] transition-[background-color,color,transform]"
             style={{ width: `${occupancyPct}%` }}
           />
         </div>
@@ -355,13 +359,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 prev === BedStatus.OCCUPIED ? 'ALL' : BedStatus.OCCUPIED
               )
             }
-            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-2xl border bg-[#DCFCE7] px-2 py-2.5 transition-transform active:scale-[0.98] ${
+            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-[#DCFCE7] px-2 py-2.5 transition-transform active:scale-[0.98] ${
               statusFilter === BedStatus.OCCUPIED
                 ? 'border-[#1C1917]'
                 : 'border-transparent'
             }`}
           >
-            <span className="tabular-nums text-[14px] font-bold leading-none text-[#15803D]">
+            <span className="tabular-nums text-[14px] font-semibold leading-none text-[#15803D]">
               {occupiedCount}
             </span>
             <span
@@ -380,13 +384,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 prev === BedStatus.VACANT ? 'ALL' : BedStatus.VACANT
               )
             }
-            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-2xl border bg-[#DBEAFE] px-2 py-2.5 transition-transform active:scale-[0.98] ${
+            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-[#DBEAFE] px-2 py-2.5 transition-transform active:scale-[0.98] ${
               statusFilter === BedStatus.VACANT
                 ? 'border-[#1C1917]'
                 : 'border-transparent'
             }`}
           >
-            <span className="tabular-nums text-[14px] font-bold leading-none text-[#1D63DC]">
+            <span className="tabular-nums text-[14px] font-semibold leading-none text-[#1D63DC]">
               {vacantCount}
             </span>
             <span
@@ -405,13 +409,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 prev === BedStatus.OVERDUE ? 'ALL' : BedStatus.OVERDUE
               )
             }
-            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-2xl border bg-[#FEE2E2] px-2 py-2.5 transition-transform active:scale-[0.98] ${
+            className={`inline-flex w-full min-w-0 items-center justify-center gap-1.5 rounded-xl border bg-[#FEE2E2] px-2 py-2.5 transition-transform active:scale-[0.98] ${
               statusFilter === BedStatus.OVERDUE
                 ? 'border-[#1C1917]'
                 : 'border-transparent'
             }`}
           >
-            <span className="tabular-nums text-[14px] font-bold leading-none text-[#DC2626]">
+            <span className="tabular-nums text-[14px] font-semibold leading-none text-[#DC2626]">
               {overdueCount}
             </span>
             <span
@@ -425,7 +429,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
         </div>
       </div>
 
-      {/* #FEF8CC Search Bar (16px input, h-11) */}
+      {/* #EFE9DA Search Bar (16px input, h-11) */}
       <div className="relative flex items-center">
         <Search className="pointer-events-none absolute left-4 h-4 w-4 text-[#57534E]" />
         <input
@@ -434,7 +438,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search tenant, room, or bed..."
           aria-label="Search tenant, room, or bed"
-          className="h-11 w-full rounded-2xl bg-[#FEF8CC] pl-11 pr-11 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+          className="h-11 w-full rounded-xl bg-[#EFE9DA] pl-11 pr-11 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
         />
         {searchQuery && (
           <button
@@ -465,8 +469,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               onClick={() => setFloorFilter(item.value)}
               className={`h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] transition-colors ${
                 active
-                  ? 'bg-[#FEEC83] font-bold text-[#1C1917]'
-                  : 'bg-white font-medium text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)] hover:text-[#1C1917]'
+                  ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
+                  : 'bg-white font-medium text-[#57534E] shadow-xs hover:text-[#1C1917]'
               }`}
             >
               {item.label}
@@ -475,15 +479,72 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
         })}
       </div>
 
-      {/* Room Cards */}
+      {/* Room Display (Grid or High-Density Table) */}
       {filteredRooms.length === 0 ? (
-        <div className="rounded-3xl bg-[#FFFFFF] p-6 text-center shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="rounded-2xl bg-[#FFFFFF] p-6 text-center shadow-xs">
           <p className="text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
             No matching rooms or beds
           </p>
           <p className="mt-2 text-[14px] font-normal text-[#57534E]">
             Try clearing your search or adjusting floor and status filters.
           </p>
+        </div>
+      ) : viewType === 'table' ? (
+        <div className="overflow-x-auto rounded-2xl bg-white shadow-xs">
+          <table className="w-full border-collapse text-left">
+            <thead>
+              <tr className="border-b border-[#1C1917]/10 text-[12px] font-semibold text-[#57534E]">
+                <th className="p-3.5">Room</th>
+                <th className="p-3.5">Bed</th>
+                <th className="p-3.5">Status</th>
+                <th className="p-3.5">Occupant</th>
+                <th className="p-3.5">Rate</th>
+                <th className="p-3.5 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#1C1917]/5 text-[13px]">
+              {filteredRooms.flatMap(({ room, visibleBeds }) =>
+                visibleBeds.map((bed) => {
+                  const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
+                  return (
+                    <tr key={bed.id} className="hover:bg-[#F6F3EA]/50">
+                      <td className="p-3.5 font-medium text-[#1C1917]">Rm {room.room_number}</td>
+                      <td className="p-3.5 font-semibold">{bed.bed_code}</td>
+                      <td className="p-3.5">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            bed.status === BedStatus.OCCUPIED
+                              ? 'bg-[#DCFCE7] text-[#15803D]'
+                              : bed.status === BedStatus.VACANT
+                              ? 'bg-[#DBEAFE] text-[#1D63DC]'
+                              : 'bg-[#FEE2E2] text-[#DC2626]'
+                          }`}
+                        >
+                          {bed.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-[#57534E]">
+                        {occupant ? `${occupant.first_name} ${occupant.last_name}` : '—'}
+                      </td>
+                      <td className="p-3.5 tabular-nums">{formatPeso(room.monthly_rate)}</td>
+                      <td className="p-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedBed(bed);
+                            setAssignModalOrigin('BED_TILE');
+                          }}
+                          className="text-[12px] font-semibold text-[#1D63DC] hover:underline"
+                        >
+                          Manage
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
         </div>
       ) : (
         <div className="flex flex-col gap-4">
@@ -492,13 +553,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
             return (
               <section
                 key={room.id}
-                className={`rounded-3xl bg-[#FFFFFF] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)] ${
+                className={`rounded-2xl bg-[#FFFFFF] p-4 shadow-xs ${
                   !isRoomActive ? 'border border-[#E7E5E4]' : ''
                 }`}
               >
                 {/* Room Card Header Row 1 */}
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="tabular-nums whitespace-nowrap text-[17px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                  <h2 className="tabular-nums whitespace-nowrap text-[17px] font-semibold tracking-[-0.01em] text-[#1C1917]">
                     Room {room.room_number}
                   </h2>
 
@@ -510,7 +571,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       type="button"
                       onClick={() => setRoomControlTarget(room)}
                       aria-label={`Manage Room ${room.room_number} status`}
-                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFFCE9] text-[#57534E] transition-colors hover:bg-[#FEEC83] hover:text-[#1C1917]"
+                      className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F6F3EA] text-[#57534E] transition-colors hover:bg-[#EBDDB8] hover:text-[#1C1917]"
                     >
                       <Settings className="h-4 w-4" />
                     </button>
@@ -530,8 +591,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   )}
                 </div>
 
-                {/* 2-Column Grid of Pastel Square Bed Tiles */}
-                <div className="grid grid-cols-2 gap-2">
+                {/* 2-Column Grid of Pastel Square Bed Tiles (wider frames get more columns) */}
+                <div className="grid grid-cols-2 gap-2 @4xl:grid-cols-4">
                   {visibleBeds.map((bed) => {
                     const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
 
@@ -560,7 +621,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         key={bed.id}
                         type="button"
                         onClick={() => openBedModal(bed)}
-                        className={`relative flex h-24 flex-col justify-between rounded-2xl p-3 text-left transition-transform active:scale-[0.98] ${tileStyles}`}
+                        className={`relative flex h-24 flex-col justify-between rounded-xl p-3 text-left transition-transform active:scale-[0.98] ${tileStyles}`}
                       >
                         <div className="flex w-full items-start justify-end">
                           <span
@@ -579,7 +640,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         </div>
 
                         <div className="min-w-0">
-                          <p className="font-display tabular-nums text-[15px] font-bold leading-tight text-[#1C1917]">
+                          <p className="font-display tabular-nums text-[15px] font-semibold leading-tight text-[#1C1917]">
                             {bed.bed_code}
                           </p>
                           <p
@@ -609,7 +670,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       {/* Room Status Control Modal */}
       {roomControlTarget && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[12px] font-normal text-[#57534E]">
@@ -617,7 +678,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   {roomControlTarget.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
                   {roomControlTarget.floor_level}
                 </p>
-                <h3 className="font-display tabular-nums text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                <h3 className="font-display tabular-nums text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
                   Room {roomControlTarget.room_number} Status
                 </h3>
               </div>
@@ -625,7 +686,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 type="button"
                 onClick={() => setRoomControlTarget(null)}
                 aria-label="Close room status controls"
-                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -672,10 +733,10 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       updateRoomStatus(roomControlTarget.id, opt.status);
                       setRoomControlTarget(null);
                     }}
-                    className={`flex min-h-[56px] w-full items-center justify-between rounded-2xl px-4 py-3 text-left transition-colors ${
+                    className={`flex min-h-[56px] w-full items-center justify-between rounded-xl px-4 py-3 text-left transition-colors ${
                       selected
-                        ? 'bg-[#FEEC83]'
-                        : 'bg-[#FFFCE9] hover:bg-[#FEF8CC]'
+                        ? 'bg-[#EBDDB8]'
+                        : 'bg-[#F6F3EA] hover:bg-[#EFE9DA]'
                     }`}
                   >
                     <div>
@@ -694,7 +755,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       {/* Unified ERD-Compliant Assign Bed Modal */}
       {assignModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-3xl">
+          <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl">
             {/* Fixed Modal Header */}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/[0.06] px-5 pt-5 pb-3.5">
               <div className="min-w-0">
@@ -703,7 +764,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                     ? `Room ${pickerRoom.room_number} · ${pickerRoom.type} (${pickerRoom.capacity} ${pickerRoom.capacity === 1 ? 'bed' : 'beds'}) · Floor ${pickerRoom.floor_level}`
                     : 'New Boarder Check-In'}
                 </p>
-                <h3 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+                <h3 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
                   Assign Bed
                 </h3>
               </div>
@@ -711,7 +772,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 type="button"
                 onClick={() => setAssignModalOpen(false)}
                 aria-label="Close modal"
-                className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917] transition-colors hover:bg-[#FEEC83]"
+                className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917] transition-colors hover:bg-[#EBDDB8]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -723,18 +784,18 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 {assignError && (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+                    className="flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
                   >
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                     <span>{assignError}</span>
                   </div>
                 )}
 
-                {/* Section 1 — BED ASSIGNMENT */}
+                {/* Section 1 — Bed assignment */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
-                      BED ASSIGNMENT
+                    <p className="text-[12px] font-medium text-[#57534E]">
+                      Bed assignment
                     </p>
                     {assignModalOrigin === 'PICKER' && (
                       <span className="tabular-nums text-[12px] font-medium text-[#57534E]">
@@ -774,8 +835,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                                   aria-pressed={active}
                                   className={`h-10 min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors ${
                                     active
-                                      ? 'bg-[#FEEC83] font-bold text-[#1C1917] ring-1 ring-[#1C1917]/20'
-                                      : 'bg-[#FFFCE9] font-medium text-[#57534E] hover:bg-[#FEF8CC] hover:text-[#1C1917]'
+                                      ? 'bg-[#EBDDB8] font-semibold text-[#1C1917] ring-1 ring-[#1C1917]/20'
+                                      : 'bg-[#F6F3EA] font-medium text-[#57534E] hover:bg-[#EFE9DA] hover:text-[#1C1917]'
                                   }`}
                                 >
                                   {chip.label}
@@ -810,8 +871,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                                   aria-pressed={active}
                                   className={`h-10 min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] transition-colors ${
                                     active
-                                      ? 'bg-[#FEEC83] font-bold text-[#1C1917] ring-1 ring-[#1C1917]/20'
-                                      : 'bg-[#FFFCE9] font-medium text-[#57534E] hover:bg-[#FEF8CC] hover:text-[#1C1917]'
+                                      ? 'bg-[#EBDDB8] font-semibold text-[#1C1917] ring-1 ring-[#1C1917]/20'
+                                      : 'bg-[#F6F3EA] font-medium text-[#57534E] hover:bg-[#EFE9DA] hover:text-[#1C1917]'
                                   }`}
                                 >
                                   {chip.label}
@@ -823,7 +884,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       </div>
 
                       {/* Room-Grouped Vacant Bed Selector */}
-                      <div className="no-scrollbar max-h-[244px] space-y-2.5 overflow-y-auto rounded-2xl bg-[#FFFCE9] p-2.5">
+                      <div className="no-scrollbar max-h-[244px] space-y-2.5 overflow-y-auto rounded-xl bg-[#F6F3EA] p-2.5">
                         {vacantBedOptions.length === 0 ? (
                           <div className="rounded-xl bg-white px-4 py-5 text-center">
                             <p className="text-[14px] font-semibold text-[#1C1917]">
@@ -847,7 +908,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                                 setBedTypeFilter('ALL');
                                 setBedFloorFilter('ALL');
                               }}
-                              className="mt-3 inline-flex h-10 min-h-[40px] items-center justify-center rounded-full bg-[#FEEC83] px-4 text-[13px] font-semibold text-[#1C1917] transition-colors hover:bg-[#FDE047]"
+                              className="mt-3 inline-flex h-10 min-h-[40px] items-center justify-center rounded-full bg-[#EBDDB8] px-4 text-[13px] font-semibold text-[#1C1917] transition-colors hover:bg-[#E0CE9E]"
                             >
                               Reset Filters
                             </button>
@@ -860,14 +921,14 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                             return (
                               <div
                                 key={room.id}
-                                className={`rounded-2xl bg-white p-3 transition-shadow ${
+                                className={`rounded-xl bg-white p-3 transition-shadow ${
                                   roomHasSelected
                                     ? 'ring-1 ring-[#1C1917]/20 shadow-sm'
-                                    : 'shadow-[0_1px_6px_rgba(28,25,23,0.04)]'
+                                    : 'shadow-xs'
                                 }`}
                               >
                                 <div className="mb-2 flex items-baseline justify-between gap-2">
-                                  <p className="tabular-nums min-w-0 text-[13px] font-bold leading-snug text-[#1C1917]">
+                                  <p className="tabular-nums min-w-0 text-[13px] font-semibold leading-snug text-[#1C1917]">
                                     Room {room.room_number} · {room.type} —{' '}
                                     {formatPeso(room.monthly_rate)}/mo
                                   </p>
@@ -885,17 +946,17 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                                         type="button"
                                         onClick={() => handleSelectVacantBed(bed, room)}
                                         aria-pressed={isSelected}
-                                        className={`flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-left transition-all active:scale-[0.98] ${
+                                        className={`flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl px-3 py-2 text-left transition-[background-color,color,transform] active:scale-[0.98] ${
                                           isSelected
                                             ? 'bg-[#1C1917] text-white shadow-sm'
-                                            : 'bg-[#FEF8CC]/80 text-[#1C1917] hover:bg-[#FEEC83]'
+                                            : 'bg-[#EFE9DA]/80 text-[#1C1917] hover:bg-[#EBDDB8]'
                                         }`}
                                       >
                                         <span className="tabular-nums truncate text-[13px] font-semibold">
                                           Bed {bed.bed_code}
                                         </span>
                                         {isSelected && (
-                                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FEEC83] text-[#1C1917]">
+                                          <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EBDDB8] text-[#1C1917]">
                                             <Check className="h-3.5 w-3.5 stroke-[2.5]" />
                                           </span>
                                         )}
@@ -912,9 +973,9 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   ) : (
                     pickerRoom &&
                     pickerBed && (
-                      <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#1C1917]/15 bg-[#FEF8CC]/70 p-4">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#1C1917]/15 bg-[#EFE9DA]/70 p-4">
                         <div className="min-w-0">
-                          <p className="font-display tabular-nums text-[16px] font-bold text-[#1C1917]">
+                          <p className="font-display tabular-nums text-[16px] font-semibold text-[#1C1917]">
                             Bed {pickerBed.bed_code}
                           </p>
                           <p className="tabular-nums text-[13px] font-normal text-[#57534E]">
@@ -930,10 +991,10 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   )}
                 </div>
 
-                {/* Section 2 — TENANT PROFILE */}
+                {/* Section 2 — Tenant profile */}
                 <div className="space-y-3 border-t border-[#1C1917]/[0.06] pt-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
-                    TENANT PROFILE
+                  <p className="text-[12px] font-medium text-[#57534E]">
+                    Tenant profile
                   </p>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -953,7 +1014,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                           setAssignError(null);
                         }}
                         placeholder="First name"
-                        className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                        className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                       />
                     </div>
                     <div>
@@ -972,7 +1033,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                           setAssignError(null);
                         }}
                         placeholder="Last name"
-                        className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                        className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                       />
                     </div>
                   </div>
@@ -993,7 +1054,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         setAssignError(null);
                       }}
                       placeholder="0917-000-0000"
-                      className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                     />
                   </div>
 
@@ -1010,15 +1071,15 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       value={walkInEmergency}
                       onChange={(e) => setWalkInEmergency(e.target.value)}
                       placeholder="Guardian Name · 0917-000-0000"
-                      className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                     />
                   </div>
                 </div>
 
                 {/* Section 3 — CHECK-IN & FINANCIALS */}
                 <div className="space-y-3 border-t border-[#1C1917]/[0.06] pt-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
-                    CHECK-IN &amp; FINANCIALS
+                  <p className="text-[12px] font-medium text-[#57534E]">
+                    Check-in &amp; financials
                   </p>
 
                   <div>
@@ -1033,7 +1094,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       type="date"
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
-                      className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                     />
                   </div>
 
@@ -1050,7 +1111,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         type="number"
                         value={monthlyRate}
                         onChange={(e) => setMonthlyRate(Number(e.target.value))}
-                        className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                       />
                     </div>
                     <div>
@@ -1065,7 +1126,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         type="number"
                         value={advancePaid}
                         onChange={(e) => setAdvancePaid(Number(e.target.value))}
-                        className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                       />
                     </div>
                     <div>
@@ -1080,7 +1141,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         type="number"
                         value={depositPaid}
                         onChange={(e) => setDepositPaid(Number(e.target.value))}
-                        className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                       />
                     </div>
                   </div>
@@ -1095,10 +1156,10 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               {/* Sticky Bottom Summary Bar & Actions */}
               <div className="shrink-0 space-y-2.5 border-t border-[#1C1917]/[0.08] bg-[#FFFFFF] px-5 pt-3 pb-5">
                 {pickerRoom && pickerBed ? (
-                  <div className="rounded-2xl bg-[#FEF8CC] px-3.5 py-2.5 text-left">
+                  <div className="rounded-xl bg-[#EFE9DA] px-3.5 py-2.5 text-left">
                     <p className="tabular-nums text-[12.5px] leading-snug text-[#1C1917]">
                       <span className="font-semibold text-[#57534E]">Selected: </span>
-                      <span className="font-bold">Bed {pickerBed.bed_code}</span>
+                      <span className="font-semibold">Bed {pickerBed.bed_code}</span>
                       {' · '}
                       Room {pickerRoom.room_number} ({pickerRoom.type}) —{' '}
                       <span className="font-semibold">
@@ -1107,7 +1168,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                     </p>
                   </div>
                 ) : (
-                  <div className="rounded-2xl bg-[#FFFCE9] px-3.5 py-2.5 text-left">
+                  <div className="rounded-xl bg-[#F6F3EA] px-3.5 py-2.5 text-left">
                     <p className="text-[12.5px] font-medium text-[#57534E]">
                       No bed selected — tap a vacant bed above to continue.
                     </p>
@@ -1142,7 +1203,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       {/* Selected Occupied / Overdue / Unavailable Bed Modal */}
       {selectedBed && selectedRoom && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[12px] font-normal text-[#57534E]">
@@ -1150,7 +1211,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   {selectedRoom.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
                   {selectedRoom.floor_level}
                 </p>
-                <h3 className="font-display tabular-nums text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                <h3 className="font-display tabular-nums text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
                   Bed {selectedBed.bed_code}
                 </h3>
               </div>
@@ -1158,7 +1219,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 type="button"
                 onClick={() => setSelectedBed(null)}
                 aria-label="Close modal"
-                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1167,7 +1228,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
             {selectedBed.status === BedStatus.UNAVAILABLE ||
               (!selectedBed.tenant_id && selectedRoom.status !== RoomStatus.ACTIVE) ? (
               <div className="mt-4 space-y-4">
-                <div className="flex items-start gap-3 rounded-2xl bg-[#F3F2EE] p-4 text-left text-[#78716C]">
+                <div className="flex items-start gap-3 rounded-xl bg-[#F3F2EE] p-4 text-left text-[#78716C]">
                   <Wrench className="mt-0.5 h-5 w-5 shrink-0" />
                   <div>
                     <p className="text-[15px] font-semibold text-[#1C1917]">Bed Unavailable</p>
@@ -1185,7 +1246,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       toggleBedAvailability(selectedBed.id);
                       setSelectedBed(null);
                     }}
-                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"
+                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"
                   >
                     Restore Bed to Vacant
                   </button>
@@ -1193,7 +1254,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               </div>
             ) : (
               <div className="mt-4 space-y-4">
-                <div className="space-y-2 rounded-2xl bg-[#FFFCE9] p-4 text-left">
+                <div className="space-y-2 rounded-xl bg-[#F6F3EA] p-4 text-left">
                   <div className="flex items-center justify-between">
                     <span className="text-[12px] font-normal text-[#57534E]">Occupant</span>
                     <span
@@ -1233,14 +1294,14 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                           <img
                             src={selectedContract.signature_base64}
                             alt="Tenant contract signature"
-                            className="h-14 rounded-xl bg-[#FFFFFF] p-1 shadow-[0_2px_8px_rgba(28,25,23,0.05)]"
+                            className="h-14 rounded-xl bg-[#FFFFFF] p-1 shadow-xs"
                           />
                         </div>
                       )}
                     </div>
                   )}
                   {selectedTenant && selectedTenant.unpaid_balance > 0 && (
-                    <p className="tabular-nums pt-1 text-[14px] font-bold text-[#DC2626]">
+                    <p className="tabular-nums pt-1 text-[14px] font-semibold text-[#DC2626]">
                       Unpaid Balance: {formatPeso(selectedTenant.unpaid_balance)}
                     </p>
                   )}
@@ -1253,7 +1314,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       setSelectedBed(null);
                       setActiveTab('Billing');
                     }}
-                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"
+                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"
                   >
                     Go to Billing to Settle
                   </button>

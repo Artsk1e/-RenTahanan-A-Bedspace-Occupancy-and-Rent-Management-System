@@ -10,7 +10,7 @@ interface BrandMarkProps {
  */
 export const BrandMark: React.FC<BrandMarkProps> = ({ size = 76, variant = 'gold' }) => {
   const stroke = variant === 'gold' ? '#D4A543' : '#1C1917';
-  const fillAccent = variant === 'gold' ? '#FBD981' : '#FEEC83';
+  const fillAccent = variant === 'gold' ? '#FBD981' : '#EBDDB8';
 
   return (
     <svg

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import { ViewModeToggle } from '../components/ViewModeToggle';
 import {
   ActivityLog,
   BedStatus,
@@ -132,7 +133,7 @@ function parseAuditLogEntry(
   let filterGroup: Exclude<AuditFilter, 'ALL'> = 'ADMIN';
   let title = log.action;
   let categoryLabel = 'Admin';
-  let badgeClass = 'bg-[#FEF8CC] text-[#1C1917]';
+  let badgeClass = 'bg-[#EFE9DA] text-[#1C1917]';
   let bedRoom: string | null = null;
   let boarderName: string | null = null;
   let amount: string | null = null;
@@ -272,7 +273,7 @@ function parseAuditLogEntry(
     filterGroup = 'PAYMENTS';
     title = 'Monthly Bills Generated';
     categoryLabel = 'Billing';
-    badgeClass = 'bg-[#FEF8CC] text-[#92400E]';
+    badgeClass = 'bg-[#EFE9DA] text-[#92400E]';
 
     const billMatch = log.details.match(
       /^Generated\s+(\d+)\s+UNPAID statements for\s+([^(]+)/
@@ -650,15 +651,15 @@ export const AdminView: React.FC = () => {
 
   return (
     <>
-    <div className={`space-y-4 pb-24 ${printModalOpen ? 'print:hidden' : ''}`}>
+    <div className={`space-y-4 pb-24 @4xl:pb-6 ${printModalOpen ? 'print:hidden' : ''}`}>
       <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Settings
         </h1>
       </div>
 
-      {/* Top Segmented Pills (#FEEC83 active) */}
-      <div className="grid grid-cols-3 gap-1 rounded-2xl bg-[#FFFFFF] p-1 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+      {/* Top Segmented Pills (#EBDDB8 active) */}
+      <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#FFFFFF] p-1 shadow-xs">
         {(
           [
             { id: 'USERS', label: 'Users' },
@@ -674,7 +675,7 @@ export const AdminView: React.FC = () => {
               onClick={() => setSegment(tab.id)}
               className={`h-12 min-h-[48px] rounded-xl px-1.5 text-[12px] transition-colors ${
                 active
-                  ? 'bg-[#FEEC83] font-semibold text-[#1C1917]'
+                  ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
                   : 'font-normal text-[#57534E] hover:text-[#1C1917]'
               }`}
             >
@@ -685,7 +686,7 @@ export const AdminView: React.FC = () => {
       </div>
 
       {adminToast && (
-        <div className="flex items-center justify-between gap-2 rounded-3xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-xs">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{adminToast}</span>
@@ -721,8 +722,8 @@ export const AdminView: React.FC = () => {
                   onClick={() => setRoleFilter(chip.value)}
                   className={`h-9 shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] transition-colors ${
                     active
-                      ? 'bg-[#FEEC83] font-bold text-[#1C1917]'
-                      : 'bg-white font-medium text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)] hover:text-[#1C1917]'
+                      ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
+                      : 'bg-white font-medium text-[#57534E] shadow-xs hover:text-[#1C1917]'
                   }`}
                 >
                   {chip.label}
@@ -742,9 +743,9 @@ export const AdminView: React.FC = () => {
               return (
                 <div
                   key={u.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]"
+                  className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-xs"
                 >
-                  <p className="min-w-0 truncate text-left text-[15px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                  <p className="min-w-0 truncate text-left text-[15px] font-semibold tracking-[-0.01em] text-[#1C1917]">
                     {u.username}
                   </p>
                   <span
@@ -763,17 +764,17 @@ export const AdminView: React.FC = () => {
       {segment === 'REPORTS' && (
         <div className="space-y-4">
           {/* Month Selector Header */}
-          <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#FFFFFF] px-2 py-1.5 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#FFFFFF] px-2 py-1.5 shadow-xs">
             <button
               type="button"
               onClick={() => stepMonth(-1)}
               aria-label="Previous month"
-              className="flex h-10 min-h-[40px] w-10 min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#FFFCE9] text-[#1C1917] transition-colors hover:bg-[#FEF8CC] active:scale-95"
+              className="flex h-10 min-h-[40px] w-10 min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#1C1917] transition-colors hover:bg-[#EFE9DA] active:scale-95"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
             <p className="min-w-0 truncate text-center leading-tight">
-              <span className="font-display text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+              <span className="font-display text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
                 {selectedMonthLabel}
               </span>
               <span className="tabular-nums text-[12.5px] font-medium text-[#57534E]">
@@ -784,17 +785,17 @@ export const AdminView: React.FC = () => {
               type="button"
               onClick={() => stepMonth(1)}
               aria-label="Next month"
-              className="flex h-10 min-h-[40px] w-10 min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#FFFCE9] text-[#1C1917] transition-colors hover:bg-[#FEF8CC] active:scale-95"
+              className="flex h-10 min-h-[40px] w-10 min-w-[40px] shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#1C1917] transition-colors hover:bg-[#EFE9DA] active:scale-95"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
           {/* Monthly Summary Cards (2x2 Balanced Pastel Grid) */}
-          <div className="grid grid-cols-2 gap-2.5">
-            <div className="rounded-2xl bg-[#DBEAFE]/70 p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+          <div className="grid grid-cols-2 gap-2.5 @4xl:grid-cols-4">
+            <div className="rounded-xl bg-[#DBEAFE]/70 p-4 text-left shadow-xs">
               <p className="text-sm font-semibold text-[#1D63DC]">Bed Occupancy</p>
-              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#1C1917]">
+              <p className="font-display tabular-nums mt-1 text-[24px] font-semibold leading-tight text-[#1C1917]">
                 {monthOccupancyRate}%
               </p>
               <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#1D63DC]">
@@ -802,9 +803,9 @@ export const AdminView: React.FC = () => {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[#FEF8CC] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+            <div className="rounded-xl bg-[#EFE9DA] p-4 text-left shadow-xs">
               <p className="text-sm font-semibold text-[#9A7428]">Total Billed</p>
-              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#1C1917]">
+              <p className="font-display tabular-nums mt-1 text-[24px] font-semibold leading-tight text-[#1C1917]">
                 {formatPeso(monthTotalBilled)}
               </p>
               <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#57534E]">
@@ -813,9 +814,9 @@ export const AdminView: React.FC = () => {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[#DCFCE7] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+            <div className="rounded-xl bg-[#DCFCE7] p-4 text-left shadow-xs">
               <p className="text-sm font-semibold text-[#15803D]">Collected</p>
-              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#1C1917]">
+              <p className="font-display tabular-nums mt-1 text-[24px] font-semibold leading-tight text-[#1C1917]">
                 {formatPeso(monthTotalCollected)}
               </p>
               <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#15803D]">
@@ -824,9 +825,9 @@ export const AdminView: React.FC = () => {
               </p>
             </div>
 
-            <div className="rounded-2xl bg-[#FEE2E2] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+            <div className="rounded-xl bg-[#FEE2E2] p-4 text-left shadow-xs">
               <p className="text-sm font-semibold text-[#DC2626]">Unpaid Balance</p>
-              <p className="font-display tabular-nums mt-1 text-[24px] font-bold leading-tight text-[#DC2626]">
+              <p className="font-display tabular-nums mt-1 text-[24px] font-semibold leading-tight text-[#DC2626]">
                 {formatPeso(monthUnpaidBalance)}
               </p>
               <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#DC2626]">
@@ -841,7 +842,7 @@ export const AdminView: React.FC = () => {
             <button
               type="button"
               onClick={handleOpenPrintSummary}
-              className="flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#FFFFFF] px-3 text-[13.5px] font-semibold text-[#1C1917] shadow-[0_2px_12px_rgba(28,25,23,0.05)] transition-colors hover:bg-[#FEF8CC] active:scale-[0.98]"
+              className="flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#FFFFFF] px-3 text-[13.5px] font-semibold text-[#1C1917] shadow-xs transition-colors hover:bg-[#EFE9DA] active:scale-[0.98]"
             >
               <Printer className="h-4 w-4 shrink-0" />
               <span className="whitespace-nowrap">Print Summary</span>
@@ -849,7 +850,7 @@ export const AdminView: React.FC = () => {
             <button
               type="button"
               onClick={handleExportMonthlyLog}
-              className="flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#1C1917] px-3 text-[13.5px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
+              className="flex h-11 min-h-[44px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-[#1C1917] px-3 text-[13.5px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
             >
               <Download className="h-4 w-4 shrink-0" />
               <span className="whitespace-nowrap">Export Log</span>
@@ -857,7 +858,7 @@ export const AdminView: React.FC = () => {
           </div>
 
           {/* Monthly Audit Log Section */}
-          <section className="rounded-3xl bg-[#FFFFFF] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+          <section className="rounded-2xl bg-[#FFFFFF] p-4 shadow-xs">
             <h2 className="text-left text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
               Monthly Audit Log ({filteredMonthAuditEntries.length})
             </h2>
@@ -886,8 +887,8 @@ export const AdminView: React.FC = () => {
                     aria-pressed={active}
                     className={`h-8 min-h-[32px] shrink-0 whitespace-nowrap rounded-full px-2.5 text-[11px] transition-colors ${
                       active
-                        ? 'bg-[#FEEC83] font-bold text-[#1C1917] ring-1 ring-[#1C1917]/15'
-                        : 'bg-[#FFFCE9] font-medium text-[#57534E] hover:bg-[#FEF8CC] hover:text-[#1C1917]'
+                        ? 'bg-[#EBDDB8] font-semibold text-[#1C1917] ring-1 ring-[#1C1917]/15'
+                        : 'bg-[#F6F3EA] font-medium text-[#57534E] hover:bg-[#EFE9DA] hover:text-[#1C1917]'
                     }`}
                   >
                     {chip.label}
@@ -897,7 +898,7 @@ export const AdminView: React.FC = () => {
             </div>
 
             {filteredMonthAuditEntries.length === 0 ? (
-              <div className="mt-3 rounded-2xl bg-[#FFFCE9] px-4 py-6 text-center">
+              <div className="mt-3 rounded-xl bg-[#F6F3EA] px-4 py-6 text-center">
                 <p className="text-[14px] font-semibold text-[#1C1917]">
                   No audit log entries
                 </p>
@@ -908,7 +909,7 @@ export const AdminView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setAuditFilter('ALL')}
-                    className="mt-3 inline-flex h-9 items-center justify-center rounded-full bg-[#FEEC83] px-4 text-[12.5px] font-semibold text-[#1C1917]"
+                    className="mt-3 inline-flex h-9 items-center justify-center rounded-full bg-[#EBDDB8] px-4 text-[12.5px] font-semibold text-[#1C1917]"
                   >
                     Show All Logs
                   </button>
@@ -920,12 +921,12 @@ export const AdminView: React.FC = () => {
                   <div key={entry.id} className="py-3 text-left first:pt-1 last:pb-0">
                     {/* Line 1: Action Title + Subject (Left) | Amount + Category Pill (Right) */}
                     <div className="flex items-start justify-between gap-2">
-                      <p className="min-w-0 text-[13px] font-bold leading-snug text-[#1C1917]">
+                      <p className="min-w-0 text-[13px] font-semibold leading-snug text-[#1C1917]">
                         {entry.line1Left}
                       </p>
                       <div className="flex shrink-0 items-center gap-1.5">
                         {entry.amount && (
-                          <span className="tabular-nums text-[13px] font-bold text-[#1C1917]">
+                          <span className="tabular-nums text-[13px] font-semibold text-[#1C1917]">
                             {entry.amount}
                           </span>
                         )}
@@ -958,10 +959,10 @@ export const AdminView: React.FC = () => {
       {segment === 'RATES' && (
         <form
           onSubmit={handleSaveTierRates}
-          className="rounded-3xl border border-[#1C1917]/5 bg-white p-5 shadow-sm"
+          className="rounded-2xl border border-[#1C1917]/5 bg-white p-5 shadow-sm"
         >
           <div className="text-left">
-            <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#1C1917]">
+            <h2 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-[#1C1917]">
               Monthly Room Rates
             </h2>
             <p className="mt-0.5 text-[13px] font-normal text-[#57534E]">
@@ -972,7 +973,7 @@ export const AdminView: React.FC = () => {
           {ratesError && (
             <div
               role="alert"
-              className="mt-4 flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+              className="mt-4 flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
               <span>{ratesError}</span>
@@ -987,8 +988,8 @@ export const AdminView: React.FC = () => {
               >
                 Quad (4 Beds)
               </label>
-              <div className="flex h-14 items-center justify-between gap-2 rounded-2xl bg-[#FEF8CC] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
-                <span className="shrink-0 text-[16px] font-bold text-[#B58E3D]">₱</span>
+              <div className="flex h-14 items-center justify-between gap-2 rounded-xl bg-[#EFE9DA] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
+                <span className="shrink-0 text-[16px] font-semibold text-[#B58E3D]">₱</span>
                 <input
                   id="rate-quad"
                   type="text"
@@ -998,7 +999,7 @@ export const AdminView: React.FC = () => {
                     setQuadRate(e.target.value.replace(/[^0-9]/g, ''));
                     setRatesError(null);
                   }}
-                  className="tabular-nums w-full bg-transparent text-[16px] font-bold text-[#1C1917] focus:outline-none"
+                  className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
                   / mo
@@ -1013,8 +1014,8 @@ export const AdminView: React.FC = () => {
               >
                 Double (2 Beds)
               </label>
-              <div className="flex h-14 items-center justify-between gap-2 rounded-2xl bg-[#FEF8CC] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
-                <span className="shrink-0 text-[16px] font-bold text-[#B58E3D]">₱</span>
+              <div className="flex h-14 items-center justify-between gap-2 rounded-xl bg-[#EFE9DA] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
+                <span className="shrink-0 text-[16px] font-semibold text-[#B58E3D]">₱</span>
                 <input
                   id="rate-double"
                   type="text"
@@ -1024,7 +1025,7 @@ export const AdminView: React.FC = () => {
                     setDoubleRate(e.target.value.replace(/[^0-9]/g, ''));
                     setRatesError(null);
                   }}
-                  className="tabular-nums w-full bg-transparent text-[16px] font-bold text-[#1C1917] focus:outline-none"
+                  className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
                   / mo
@@ -1039,8 +1040,8 @@ export const AdminView: React.FC = () => {
               >
                 Single (1 Bed)
               </label>
-              <div className="flex h-14 items-center justify-between gap-2 rounded-2xl bg-[#FEF8CC] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
-                <span className="shrink-0 text-[16px] font-bold text-[#B58E3D]">₱</span>
+              <div className="flex h-14 items-center justify-between gap-2 rounded-xl bg-[#EFE9DA] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
+                <span className="shrink-0 text-[16px] font-semibold text-[#B58E3D]">₱</span>
                 <input
                   id="rate-single"
                   type="text"
@@ -1050,7 +1051,7 @@ export const AdminView: React.FC = () => {
                     setSingleRate(e.target.value.replace(/[^0-9]/g, ''));
                     setRatesError(null);
                   }}
-                  className="tabular-nums w-full bg-transparent text-[16px] font-bold text-[#1C1917] focus:outline-none"
+                  className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
                   / mo
@@ -1069,36 +1070,49 @@ export const AdminView: React.FC = () => {
       )}
 
       {/* Account Section (visible across all Settings sub-tabs) */}
-      <section className="flex items-center justify-between gap-3 rounded-3xl bg-[#FFFFFF] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+      <section className="flex items-center justify-between gap-3 rounded-2xl bg-[#FFFFFF] p-4 shadow-xs">
         <div className="min-w-0 text-left">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.04em] text-[#57534E]">
+          <p className="text-[12px] font-medium text-[#57534E]">
             Account
           </p>
           <p className="mt-0.5 text-[13px] font-medium leading-snug text-[#1C1917]">
-            <span className="font-bold">Signed in as Owner</span>
+            <span className="font-semibold">Signed in as Owner</span>
             <span className="text-[#57534E]"> · Evelyn&apos;s Lady&apos;s Dormitory</span>
           </p>
         </div>
         <button
           type="button"
           onClick={logout}
-          className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl bg-[#DC2626] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#B91C1C] active:scale-[0.98]"
+          className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#DC2626] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[#B91C1C] active:scale-[0.98]"
         >
           <LogOut className="h-4 w-4 shrink-0" />
           <span>Sign Out</span>
         </button>
       </section>
 
+      {/* Display Mode */}
+      <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+          Display
+        </h2>
+        <p className="mt-0.5 text-[12.5px] font-normal text-[#57534E]">
+          Choose how the app fills your screen
+        </p>
+        <div className="mt-3">
+          <ViewModeToggle />
+        </div>
+      </section>
+
       {/* Confirm Delete Tenant Account Modal */}
       {deleteTenantTarget && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between">
               <div className="text-left">
                 <p className="text-[12px] font-normal text-[#57534E]">
                   ID: {deleteTenantTarget.id}
                 </p>
-                <h3 className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
                   Delete tenant account?
                 </h3>
               </div>
@@ -1106,7 +1120,7 @@ export const AdminView: React.FC = () => {
                 type="button"
                 onClick={() => setDeleteTenantTarget(null)}
                 aria-label="Close delete tenant modal"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1123,7 +1137,7 @@ export const AdminView: React.FC = () => {
             {deleteTenantError && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+                className="mt-4 flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                 <span>{deleteTenantError}</span>
@@ -1154,14 +1168,14 @@ export const AdminView: React.FC = () => {
     {/* Printable Monthly Audit Report Modal */}
     {printModalOpen && (
       <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none">
-        <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-3xl print:max-h-none print:max-w-none print:w-full print:overflow-visible print:rounded-none print:shadow-none">
+        <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl print:max-h-none print:max-w-none print:w-full print:overflow-visible print:rounded-none print:shadow-none">
           {/* Modal Header */}
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/10 px-5 pt-5 pb-3.5 print:border-[#1C1917]/20 print:px-0 print:pt-0">
             <div className="min-w-0 text-left">
               <p className="text-[12px] font-medium text-[#57534E]">
                 Evelyn&apos;s Lady&apos;s Dormitory · RenTahanan
               </p>
-              <h3 className="font-display text-[22px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+              <h3 className="font-display text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
                 Monthly Audit Report
               </h3>
               <p className="tabular-nums mt-0.5 text-[13px] font-semibold text-[#1C1917]">
@@ -1175,7 +1189,7 @@ export const AdminView: React.FC = () => {
               type="button"
               onClick={() => setPrintModalOpen(false)}
               aria-label="Close print report modal"
-              className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917] transition-colors hover:bg-[#FEEC83] print:hidden"
+              className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917] transition-colors hover:bg-[#EBDDB8] print:hidden"
             >
               <X className="h-5 w-5" />
             </button>
@@ -1185,27 +1199,27 @@ export const AdminView: React.FC = () => {
           <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-5 py-4 print:overflow-visible print:px-0">
             {/* KPI Totals Summary */}
             <div className="grid grid-cols-2 gap-2 print:grid-cols-4">
-              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+              <div className="rounded-xl bg-[#F6F3EA] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
                 <p className="text-[11px] font-semibold text-[#57534E]">Bed Occupancy</p>
-                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#1C1917]">
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-semibold text-[#1C1917]">
                   {monthOccupancyRate}%
                 </p>
                 <p className="tabular-nums text-[11px] text-[#57534E]">
                   {monthOccupiedCount}/{beds.length} beds
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+              <div className="rounded-xl bg-[#F6F3EA] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
                 <p className="text-[11px] font-semibold text-[#57534E]">Total Billed</p>
-                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#1C1917]">
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-semibold text-[#1C1917]">
                   {formatPeso(monthTotalBilled)}
                 </p>
                 <p className="tabular-nums text-[11px] text-[#57534E]">
                   {monthStatements.length} {monthStatements.length === 1 ? 'bill' : 'bills'}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+              <div className="rounded-xl bg-[#F6F3EA] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
                 <p className="text-[11px] font-semibold text-[#57534E]">Collected</p>
-                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#15803D]">
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-semibold text-[#15803D]">
                   {formatPeso(monthTotalCollected)}
                 </p>
                 <p className="tabular-nums text-[11px] text-[#57534E]">
@@ -1213,9 +1227,9 @@ export const AdminView: React.FC = () => {
                   {monthPayments.length === 1 ? 'payment' : 'payments'}
                 </p>
               </div>
-              <div className="rounded-2xl bg-[#FFFCE9] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
+              <div className="rounded-xl bg-[#F6F3EA] p-3 text-left print:border print:border-[#1C1917]/15 print:bg-white">
                 <p className="text-[11px] font-semibold text-[#57534E]">Unpaid Balance</p>
-                <p className="font-display tabular-nums mt-0.5 text-[18px] font-bold text-[#DC2626]">
+                <p className="font-display tabular-nums mt-0.5 text-[18px] font-semibold text-[#DC2626]">
                   {formatPeso(monthUnpaidBalance)}
                 </p>
                 <p className="tabular-nums text-[11px] text-[#57534E]">
@@ -1227,20 +1241,20 @@ export const AdminView: React.FC = () => {
             {/* Itemized Audit Log Table */}
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <h4 className="text-[13px] font-bold text-[#1C1917]">
+                <h4 className="text-[13px] font-semibold text-[#1C1917]">
                   Itemized Audit Log ({monthAuditEntries.length})
                 </h4>
               </div>
 
               {monthAuditEntries.length === 0 ? (
-                <div className="rounded-2xl bg-[#FFFCE9] px-4 py-5 text-center text-[13px] text-[#57534E]">
+                <div className="rounded-xl bg-[#F6F3EA] px-4 py-5 text-center text-[13px] text-[#57534E]">
                   No audit log entries recorded for {selectedMonthLabel}.
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-2xl border border-[#1C1917]/10">
+                <div className="overflow-hidden rounded-xl border border-[#1C1917]/10">
                   <table className="w-full border-collapse text-left">
                     <thead>
-                      <tr className="border-b border-[#1C1917]/10 bg-[#FEF8CC]/60 text-[11px] font-semibold text-[#57534E] print:bg-stone-100">
+                      <tr className="border-b border-[#1C1917]/10 bg-[#EFE9DA]/60 text-[11px] font-semibold text-[#57534E] print:bg-stone-100">
                         <th className="px-3 py-2">Action &amp; Details</th>
                         <th className="px-2 py-2 text-right">Amount / Ref</th>
                         <th className="hidden px-3 py-2 print:table-cell">Date &amp; Actor</th>
@@ -1292,7 +1306,7 @@ export const AdminView: React.FC = () => {
             <button
               type="button"
               onClick={() => setPrintModalOpen(false)}
-              className="flex h-12 min-h-[48px] items-center justify-center rounded-full border border-[#1C1917]/15 bg-white px-4 text-[14px] font-semibold text-[#1C1917] transition-colors hover:bg-[#FFFCE9]"
+              className="flex h-12 min-h-[48px] items-center justify-center rounded-full border border-[#1C1917]/15 bg-white px-4 text-[14px] font-semibold text-[#1C1917] transition-colors hover:bg-[#F6F3EA]"
             >
               Close
             </button>

@@ -122,14 +122,14 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ value, onChange }) =
         <button
           type="button"
           onClick={handleClear}
-          className="inline-flex items-center gap-1 rounded-full bg-[#FEF8CC] px-3 py-1 text-[12px] font-semibold text-[#1C1917] transition-colors hover:bg-[#FEEC83]"
+          className="inline-flex items-center gap-1 rounded-full bg-[#EFE9DA] px-3 py-1 text-[12px] font-semibold text-[#1C1917] transition-colors hover:bg-[#EBDDB8]"
         >
           <Eraser className="h-3.5 w-3.5" />
           <span>Clear</span>
         </button>
       </div>
 
-      <div className="relative overflow-hidden rounded-2xl border border-dashed border-[#57534E]/40 bg-[#FFFCE9]">
+      <div className="relative overflow-hidden rounded-xl border border-dashed border-[#57534E]/40 bg-[#F6F3EA]">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}

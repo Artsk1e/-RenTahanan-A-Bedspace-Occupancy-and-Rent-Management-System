@@ -11,7 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { formatPeso } from '../components/BrandMark';
+import { ViewToggle } from '../components/ViewToggle';
+import { LedgerDrawer } from '../components/LedgerDrawer';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
 import { BillingStatement, BillingStatus, Payment, Tenant } from '../types/dorm';
 
@@ -96,6 +97,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
   // Payment Modal State (supports either a BillingStatement OR Walk-In Payment)
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [viewType, setViewType] = useState<'grid' | 'table'>('grid');
   const [paymentTarget, setPaymentTarget] = useState<BillingStatement | null>(null);
   const [walkInBillId, setWalkInBillId] = useState('');
   const [walkInQuery, setWalkInQuery] = useState('');
@@ -326,26 +328,27 @@ export const BillingView: React.FC<BillingViewProps> = ({
     : null;
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-28 @4xl:pb-6">
       {/* Header */}
-      <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+      <div className="mt-5 flex items-center justify-between">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Billing
         </h1>
+        <ViewToggle view={viewType} onToggle={setViewType} />
       </div>
 
       {/* Hero Collection Card + Compact Status Pills */}
-      <div className="rounded-3xl bg-[#FFFFFF] p-5 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+      <div className="rounded-2xl bg-[#FFFFFF] p-5 shadow-xs">
         <div className="flex items-end justify-between gap-4">
           <div className="text-left">
             <p className="text-[13px] font-normal text-[#57534E]">Total Collected</p>
-            <p className="font-display tabular-nums mt-1 text-2xl font-bold leading-none tracking-[-0.02em] text-[#15803D]">
+            <p className="font-display tabular-nums mt-1 text-2xl font-semibold leading-none tracking-[-0.02em] text-[#15803D]">
               {formatPeso(totalCollected)}
             </p>
           </div>
           <div className="text-right">
             <p className="text-[13px] font-normal text-[#57534E]">Outstanding</p>
-            <p className="font-display tabular-nums mt-1 text-2xl font-bold leading-none tracking-[-0.02em] text-[#DC2626]">
+            <p className="font-display tabular-nums mt-1 text-2xl font-semibold leading-none tracking-[-0.02em] text-[#DC2626]">
               {formatPeso(totalUnpaidBalances)}
             </p>
           </div>
@@ -358,7 +361,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               {
                 label: 'Unpaid',
                 status: BillingStatus.UNPAID,
-                bg: 'bg-[#FEEC83]/60 text-[#1C1917]',
+                bg: 'bg-[#EBDDB8]/60 text-[#1C1917]',
                 count: billingStatements.filter((b) => b.status === BillingStatus.UNPAID).length,
               },
               {
@@ -381,11 +384,11 @@ export const BillingView: React.FC<BillingViewProps> = ({
               onClick={() =>
                 setStatusFilter((prev) => (prev === item.status ? 'ALL' : item.status))
               }
-              className={`flex h-12 min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl px-2 text-[12px] font-semibold transition-transform active:scale-[0.98] ${item.bg} ${
+              className={`flex h-12 min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl px-2 text-[12px] font-semibold transition-transform active:scale-[0.98] ${item.bg} ${
                 statusFilter === item.status ? 'ring-2 ring-[#1C1917]' : ''
               }`}
             >
-              <span className="tabular-nums font-bold">{item.count}</span>
+              <span className="tabular-nums font-semibold">{item.count}</span>
               <span>{item.label}</span>
             </button>
           ))}
@@ -397,7 +400,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
         <button
           type="button"
           onClick={handleGenerateBills}
-          className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#1C1917] px-3 text-[14px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
+          className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#1C1917] px-3 text-[14px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
         >
           <FilePlus2 className="h-4 w-4 shrink-0" />
           <span className="whitespace-nowrap">Generate Bills</span>
@@ -406,7 +409,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
         <button
           type="button"
           onClick={handleCheckOverdue}
-          className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#FFFFFF] px-3 text-[14px] font-semibold text-[#1C1917] shadow-[0_2px_12px_rgba(28,25,23,0.05)] transition-colors hover:bg-[#FEEC83]/60 active:scale-[0.98]"
+          className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#FFFFFF] px-3 text-[14px] font-semibold text-[#1C1917] shadow-xs transition-colors hover:bg-[#EBDDB8]/60 active:scale-[0.98]"
         >
           <CalendarClock className="h-4 w-4 shrink-0 text-[#DC2626]" />
           <span className="whitespace-nowrap">Check Overdue</span>
@@ -414,7 +417,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       </div>
 
       {actionBanner && (
-        <div className="flex items-start justify-between gap-2 rounded-3xl bg-[#FEEC83]/75 px-4 py-3 text-left text-[13px] font-medium text-[#1C1917] shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#EBDDB8]/75 px-4 py-3 text-left text-[13px] font-medium text-[#1C1917] shadow-xs">
           <span>{actionBanner}</span>
           <button
             type="button"
@@ -445,8 +448,8 @@ export const BillingView: React.FC<BillingViewProps> = ({
               onClick={() => setStatusFilter(chip.value)}
               className={`h-12 min-h-[48px] shrink-0 whitespace-nowrap rounded-full px-4 text-[13px] transition-colors ${
                 active
-                  ? 'bg-[#FEEC83] font-semibold text-[#1C1917]'
-                  : 'bg-[#FFFFFF] font-normal text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)]'
+                  ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
+                  : 'bg-[#FFFFFF] font-normal text-[#57534E] shadow-xs'
               }`}
             >
               {chip.label}
@@ -455,30 +458,95 @@ export const BillingView: React.FC<BillingViewProps> = ({
         })}
       </div>
 
-      {/* Ledger List */}
+      {/* Ledger List (Grid Cards or High-Density Table) */}
       <div className="space-y-4">
-        {filteredStatements.map((stmt) => {
-          const tenant = tenants.find((t) => t.id === stmt.tenant_id);
-          const isPaid = stmt.status === BillingStatus.PAID;
-          const isOverdue = stmt.status === BillingStatus.OVERDUE;
+        {filteredStatements.length === 0 ? (
+          <div className="rounded-2xl bg-[#FFFFFF] p-6 text-center shadow-xs">
+            <p className="text-[16px] font-semibold text-[#1C1917]">No billing statements found</p>
+            <p className="mt-1 text-[13px] text-[#57534E]">Try adjusting the status filter above.</p>
+          </div>
+        ) : viewType === 'table' ? (
+          <div className="overflow-x-auto rounded-2xl bg-white shadow-xs">
+            <table className="w-full border-collapse text-left">
+              <thead>
+                <tr className="border-b border-[#1C1917]/10 text-[12px] font-semibold text-[#57534E]">
+                  <th className="p-3.5">Month</th>
+                  <th className="p-3.5">Tenant</th>
+                  <th className="p-3.5">Due Date</th>
+                  <th className="p-3.5">Amount Due</th>
+                  <th className="p-3.5">Status</th>
+                  <th className="p-3.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1C1917]/5 text-[13px]">
+                {filteredStatements.map((stmt) => {
+                  const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+                  const isPaid = stmt.status === BillingStatus.PAID;
+                  const isOverdue = stmt.status === BillingStatus.OVERDUE;
+                  return (
+                    <tr key={stmt.id} className="hover:bg-[#F6F3EA]/50">
+                      <td className="p-3.5 font-medium text-[#1C1917]">{stmt.billing_month}</td>
+                      <td className="p-3.5 font-semibold">
+                        {tenant ? `${tenant.first_name} ${tenant.last_name}` : 'Unknown'}
+                      </td>
+                      <td className="p-3.5 tabular-nums text-[#57534E]">{formatShortDate(stmt.due_date)}</td>
+                      <td className="p-3.5 tabular-nums font-semibold">{formatPeso(stmt.amount_due)}</td>
+                      <td className="p-3.5">
+                        <span
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                            isPaid
+                              ? 'bg-[#DCFCE7] text-[#15803D]'
+                              : isOverdue
+                              ? 'bg-[#FEE2E2] text-[#DC2626]'
+                              : 'bg-[#EBDDB8] text-[#1C1917]'
+                          }`}
+                        >
+                          {stmt.status}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-right">
+                        {!isPaid && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPaymentTarget(stmt);
+                              setPaymentModalOpen(true);
+                            }}
+                            className="text-[12px] font-semibold text-[#1D63DC] hover:underline"
+                          >
+                            Record Payment
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          filteredStatements.map((stmt) => {
+            const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+            const isPaid = stmt.status === BillingStatus.PAID;
+            const isOverdue = stmt.status === BillingStatus.OVERDUE;
 
-          const pillStyles = isPaid
-            ? 'bg-[#DCFCE7] text-[#15803D]'
-            : isOverdue
-            ? 'bg-[#FEE2E2] text-[#DC2626]'
-            : 'bg-[#FEEC83] text-[#1C1917]';
+            const pillStyles = isPaid
+              ? 'bg-[#DCFCE7] text-[#15803D]'
+              : isOverdue
+              ? 'bg-[#FEE2E2] text-[#DC2626]'
+              : 'bg-[#EBDDB8] text-[#1C1917]';
 
-          return (
+            return (
             <button
               key={stmt.id}
               type="button"
               onClick={() => openStatement(stmt)}
-              className="w-full rounded-3xl bg-[#FFFFFF] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)] transition-transform active:scale-[0.99]"
+              className="w-full rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs transition-transform active:scale-[0.99]"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="tabular-nums text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                    <span className="tabular-nums text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
                       {stmt.bed_code}
                     </span>
                     <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${pillStyles}`}>
@@ -520,7 +588,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {/* Record Cash Payment Modal (Bill OR Walk-In) */}
       {paymentModalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between">
               <div>
                 <p className="tabular-nums text-[13px] font-normal text-[#57534E]">
@@ -528,7 +596,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     ? `Bed ${paymentTarget.bed_code} · ${paymentTarget.billing_month}`
                     : 'Desk Cash Entry'}
                 </p>
-                <h3 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+                <h3 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
                   {paymentTarget ? 'Record Cash Payment' : 'Walk-In Payment'}
                 </h3>
                 {paymentTarget && (
@@ -542,7 +610,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                       className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                         paymentTarget.status === BillingStatus.OVERDUE
                           ? 'bg-[#FEE2E2] text-[#DC2626]'
-                          : 'bg-[#FEEC83] text-[#1C1917]'
+                          : 'bg-[#EBDDB8] text-[#1C1917]'
                       }`}
                     >
                       {paymentTarget.status === BillingStatus.OVERDUE ? 'Overdue' : 'Unpaid'}
@@ -557,14 +625,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   setPaymentTarget(null);
                 }}
                 aria-label="Close payment modal"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {paymentTarget && (
-              <div className="mt-4 rounded-2xl bg-[#FFFCE9] p-4">
+              <div className="mt-4 rounded-xl bg-[#F6F3EA] p-4">
                 <div className="flex items-center justify-between text-[14px]">
                   <span className="text-[#57534E]">Base Rent</span>
                   <span className="tabular-nums text-right font-semibold text-[#1C1917]">
@@ -581,7 +649,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <span className="text-[15px] font-semibold text-[#1C1917]">
                     Total Due
                   </span>
-                  <span className="font-display tabular-nums text-right text-[20px] font-bold text-[#1C1917]">
+                  <span className="font-display tabular-nums text-right text-[20px] font-semibold text-[#1C1917]">
                     {formatPeso(paymentTarget.amount_due)}
                   </span>
                 </div>
@@ -591,7 +659,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
             {paymentError && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+                className="mt-4 flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                 <span>{paymentError}</span>
@@ -608,9 +676,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     Boarder
                   </label>
                   {selectedWalkInEntry ? (
-                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#1C1917]/15 bg-[#FEF8CC] p-4">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#1C1917]/15 bg-[#EFE9DA] p-4">
                       <div className="min-w-0 text-left">
-                        <p className="truncate text-[16px] font-bold text-[#1C1917]">
+                        <p className="truncate text-[16px] font-semibold text-[#1C1917]">
                           {selectedWalkInEntry.fullName}
                         </p>
                         <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#57534E]">
@@ -623,7 +691,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           className={`rounded-full px-3 py-1 text-[12px] font-semibold ${
                             selectedWalkInEntry.bill.status === BillingStatus.OVERDUE
                               ? 'bg-[#FEE2E2] text-[#DC2626]'
-                              : 'bg-[#FEEC83] text-[#1C1917]'
+                              : 'bg-[#EBDDB8] text-[#1C1917]'
                           }`}
                         >
                           {selectedWalkInEntry.bill.status === BillingStatus.OVERDUE
@@ -664,7 +732,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           placeholder="Search boarder or bed"
                           aria-label="Search boarder or bed"
                           aria-expanded={walkInDropdownOpen}
-                          className="h-12 w-full rounded-2xl bg-[#FEF8CC] pl-11 pr-10 text-[14px] font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/75 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                          className="h-12 w-full rounded-xl bg-[#EFE9DA] pl-11 pr-10 text-[14px] font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/75 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                         />
                         {walkInQuery ? (
                           <button
@@ -692,7 +760,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                         <div
                           role="listbox"
                           aria-label="Unpaid and overdue bills"
-                          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-56 overflow-y-auto rounded-2xl border border-[#1C1917]/15 bg-white shadow-lg"
+                          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-[#1C1917]/15 bg-white shadow-lg"
                         >
                           {filteredWalkInBills.length === 0 ? (
                             <div className="px-4 py-4 text-center text-[13px] font-normal text-[#57534E]">
@@ -714,7 +782,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                     setWalkInDropdownOpen(false);
                                     setPaymentError(null);
                                   }}
-                                  className="flex w-full items-center justify-between gap-3 border-b border-[#1C1917]/[0.06] px-4 py-3 text-left last:border-b-0 hover:bg-[#FFFCE9] active:bg-[#FEF8CC]"
+                                  className="flex w-full items-center justify-between gap-3 border-b border-[#1C1917]/[0.06] px-4 py-3 text-left last:border-b-0 hover:bg-[#F6F3EA] active:bg-[#EFE9DA]"
                                 >
                                   <div className="min-w-0">
                                     <p className="truncate text-[14px] font-semibold text-[#1C1917]">
@@ -725,14 +793,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                                     </p>
                                   </div>
                                   <div className="flex shrink-0 items-center gap-2">
-                                    <span className="tabular-nums text-[14px] font-bold text-[#1C1917]">
+                                    <span className="tabular-nums text-[14px] font-semibold text-[#1C1917]">
                                       {formatPeso(bill.amount_due)}
                                     </span>
                                     <span
                                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                                         isOverdue
                                           ? 'bg-[#FEE2E2] text-[#DC2626]'
-                                          : 'bg-[#FEEC83] text-[#1C1917]'
+                                          : 'bg-[#EBDDB8] text-[#1C1917]'
                                       }`}
                                     >
                                       {isOverdue ? 'Overdue' : 'Unpaid'}
@@ -762,7 +830,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     type="text"
                     readOnly
                     value={formatPeso(paymentTarget.amount_due)}
-                    className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base font-bold text-[#1C1917] opacity-90 focus:outline-none"
+                    className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-semibold text-[#1C1917] opacity-90 focus:outline-none"
                   />
                 ) : (
                   <input
@@ -770,7 +838,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     type="number"
                     value={walkInAmount}
                     onChange={(e) => setWalkInAmount(e.target.value)}
-                    className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base font-bold text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                    className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-semibold text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                   />
                 )}
               </div>
@@ -791,7 +859,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     setPaymentError(null);
                   }}
                   placeholder="OR-2026-0155"
-                  className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                  className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                 />
               </div>
 
@@ -803,7 +871,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   Payment Date
                 </label>
                 {paymentTarget ? (
-                  <div className="relative flex h-12 min-h-[48px] w-full items-center rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus-within:ring-2 focus-within:ring-[#1C1917]">
+                  <div className="relative flex h-12 min-h-[48px] w-full items-center rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus-within:ring-2 focus-within:ring-[#1C1917]">
                     <span className="tabular-nums">{formatFullShortDate(paymentDate)}</span>
                     <input
                       id="pay-date"
@@ -819,7 +887,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     type="date"
                     value={paymentDate}
                     onChange={(e) => setPaymentDate(e.target.value)}
-                    className="tabular-nums h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                    className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                   />
                 )}
               </div>
@@ -837,12 +905,12 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
                   placeholder={paymentTarget ? 'Add optional note' : 'Full cash payment received at desk'}
-                  className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base text-[#1C1917] placeholder:text-[#57534E]/60 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] placeholder:text-[#57534E]/60 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                 />
               </div>
 
               {/* Mandatory Acknowledgement Checkbox (NO signature canvas on payments) */}
-              <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-2xl bg-[#FFFCE9] p-4 text-left">
+              <label className="flex min-h-[48px] cursor-pointer items-start gap-3 rounded-xl bg-[#F6F3EA] p-4 text-left">
                 <input
                   type="checkbox"
                   checked={signatureVerified}
@@ -871,17 +939,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
       {/* Printable / Downloadable Digital Receipt Modal (No staff names) */}
       {receiptData && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-6 shadow-2xl sm:rounded-3xl">
+          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-6 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#DCFCE7] text-[#15803D]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#DCFCE7] text-[#15803D]">
                   <Receipt className="h-5 w-5" />
                 </div>
                 <div className="text-left">
                   <p className="text-[12px] font-normal text-[#57534E]">
                     Evelyn&apos;s Lady&apos;s Dormitory
                   </p>
-                  <h3 className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                  <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
                     Digital Receipt
                   </h3>
                 </div>
@@ -890,13 +958,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 type="button"
                 onClick={() => setReceiptData(null)}
                 aria-label="Close digital receipt"
-                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <div className="mt-4 rounded-2xl bg-[#FFFCE9] p-4">
+            <div className="mt-4 rounded-xl bg-[#F6F3EA] p-4">
               <div className="flex items-center justify-between border-b border-dashed border-[#1C1917]/15 pb-3">
                 <span className="text-[12px] font-medium text-[#57534E]">OR Number</span>
                 <span className="tabular-nums text-[16px] font-semibold text-[#1C1917]">
@@ -933,20 +1001,20 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 </div>
                 <div className="flex justify-between gap-3 border-t border-dashed border-[#1C1917]/15 pt-3">
                   <dt className="font-semibold text-[#1C1917]">Amount Paid (Cash)</dt>
-                  <dd className="tabular-nums text-right text-[17px] font-bold text-[#15803D]">
+                  <dd className="tabular-nums text-right text-[17px] font-semibold text-[#15803D]">
                     {formatPeso(receiptData.payment.amount_paid)}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-3">
                   <dt className="text-[#57534E]">Remaining Balance</dt>
-                  <dd className="tabular-nums text-right font-bold text-[#1C1917]">
+                  <dd className="tabular-nums text-right font-semibold text-[#1C1917]">
                     ₱0
                   </dd>
                 </div>
               </dl>
             </div>
 
-            <div className="mt-4 flex items-center rounded-2xl bg-[#DCFCE7] px-4 py-3 text-[13px] font-semibold text-[#15803D]">
+            <div className="mt-4 flex items-center rounded-xl bg-[#DCFCE7] px-4 py-3 text-[13px] font-semibold text-[#15803D]">
               <span className="inline-flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 Cash Payment Verified
@@ -957,7 +1025,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#FEF8CC] px-4 text-[14px] font-semibold text-[#1C1917]"
+                className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#EFE9DA] px-4 text-[14px] font-semibold text-[#1C1917]"
               >
                 <Printer className="h-4 w-4" />
                 <span>Print</span>
@@ -965,7 +1033,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadReceipt}
-                className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#1C1917] px-4 text-[14px] font-semibold text-[#FFFFFF]"
+                className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#1C1917] px-4 text-[14px] font-semibold text-[#FFFFFF]"
               >
                 <Download className="h-4 w-4" />
                 <span>Download</span>

@@ -25,14 +25,33 @@ const ScreenRouter: React.FC = () => {
   return <LoginScreen />;
 };
 
+/**
+ * Display frame. Both modes fill the window; the mobile mode keeps a
+ * phone-width column (centered on large screens) so the mobile layout
+ * stays intact. The mode is chosen in Settings.
+ */
+const AppFrame: React.FC = () => {
+  const { viewMode } = useApp();
+
+  if (viewMode === 'mobile') {
+    return (
+      <div className="@container mx-auto h-dvh w-full overflow-hidden bg-[#F6F3EA] text-[#1C1917] shadow-xs sm:max-w-[430px] sm:border-x sm:border-[#1C1917]/10 print:h-auto print:w-full print:overflow-visible print:border-0 print:bg-white print:shadow-none">
+        <ScreenRouter />
+      </div>
+    );
+  }
+
+  return (
+    <div className="@container h-dvh w-full overflow-hidden bg-[#F6F3EA] text-[#1C1917] print:h-auto print:w-full print:overflow-visible print:bg-white">
+      <ScreenRouter />
+    </div>
+  );
+};
+
 export default function App() {
   return (
     <AppProvider>
-      <div className="flex min-h-dvh w-full items-center justify-center bg-[#F4EED4] sm:p-4 print:block print:min-h-0 print:bg-white print:p-0">
-        <div className="relative h-dvh w-full overflow-hidden bg-[#FFFCE9] sm:h-[844px] sm:w-[390px] sm:rounded-[38px] sm:shadow-[0_24px_60px_rgba(28,25,23,0.16)] sm:ring-8 sm:ring-[#1C1917]/90 print:h-auto print:w-full print:overflow-visible print:rounded-none print:bg-white print:shadow-none print:ring-0">
-          <ScreenRouter />
-        </div>
-      </div>
+      <AppFrame />
     </AppProvider>
   );
 }

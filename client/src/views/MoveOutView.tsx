@@ -173,15 +173,15 @@ export const MoveOutView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-28 @4xl:pb-6">
       <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Move-Out
         </h1>
       </div>
 
       {actionBanner && (
-        <div className="flex items-start justify-between gap-2 rounded-3xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-xs">
           <div className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{actionBanner}</span>
@@ -206,7 +206,7 @@ export const MoveOutView: React.FC = () => {
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search boarder or bed"
           aria-label="Search boarder or bed"
-          className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] pl-11 pr-12 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/75 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+          className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] pl-11 pr-12 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/75 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
         />
         {searchQuery && (
           <button
@@ -227,8 +227,8 @@ export const MoveOutView: React.FC = () => {
           onClick={() => setActiveFilter('ACTIVE')}
           className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] transition-colors ${
             activeFilter === 'ACTIVE'
-              ? 'bg-[#FEEC83] font-bold text-[#1C1917]'
-              : 'bg-white font-medium text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)] hover:text-[#1C1917]'
+              ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
+              : 'bg-white font-medium text-[#57534E] shadow-xs hover:text-[#1C1917]'
           }`}
         >
           Active Boarders ({allActiveBoarders.length})
@@ -239,8 +239,8 @@ export const MoveOutView: React.FC = () => {
           onClick={() => setActiveFilter('DEBTS')}
           className={`shrink-0 whitespace-nowrap rounded-full px-4 py-2 text-[13px] transition-colors ${
             activeFilter === 'DEBTS'
-              ? 'bg-[#FEEC83] font-bold text-[#1C1917]'
-              : 'bg-white font-medium text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)] hover:text-[#1C1917]'
+              ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
+              : 'bg-white font-medium text-[#57534E] shadow-xs hover:text-[#1C1917]'
           }`}
         >
           Unpaid Debts (
@@ -258,7 +258,7 @@ export const MoveOutView: React.FC = () => {
       {activeFilter === 'ACTIVE' ? (
         <section className="space-y-4">
           {activeBoarders.length === 0 ? (
-            <div className="rounded-3xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+            <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
               No matching active boarders.
             </div>
           ) : (
@@ -272,7 +272,7 @@ export const MoveOutView: React.FC = () => {
                   key={boarder.id}
                   type="button"
                   onClick={() => openClearanceModal(boarder)}
-                  className="flex min-h-[64px] w-full items-center justify-between rounded-3xl bg-[#FFFFFF] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)] transition-transform active:scale-[0.99]"
+                  className="flex min-h-[64px] w-full items-center justify-between rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs transition-transform active:scale-[0.99]"
                 >
                   <div className="min-w-0">
                     <p className="truncate text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
@@ -300,14 +300,14 @@ export const MoveOutView: React.FC = () => {
       ) : (
         <section className="space-y-4">
           {filteredFlaggedTenants.length === 0 ? (
-            <div className="rounded-3xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+            <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
               No unpaid move-out debts
             </div>
           ) : (
             filteredFlaggedTenants.map((person) => (
               <div
                 key={person.id}
-                className="rounded-3xl bg-[#FEE2E2] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]"
+                className="rounded-2xl bg-[#FEE2E2] p-4 shadow-xs"
               >
                 <div className="flex items-start gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FFFFFF] text-[#DC2626]">
@@ -315,10 +315,10 @@ export const MoveOutView: React.FC = () => {
                   </span>
                   <div className="min-w-0 flex-1 text-left">
                     <div className="flex items-center justify-between gap-2">
-                      <p className="truncate text-[16px] font-bold tracking-[-0.01em] text-[#991B1B]">
+                      <p className="truncate text-[16px] font-semibold tracking-[-0.01em] text-[#991B1B]">
                         {person.first_name} {person.last_name}
                       </p>
-                      <p className="tabular-nums shrink-0 text-right text-[16px] font-bold text-[#DC2626]">
+                      <p className="tabular-nums shrink-0 text-right text-[16px] font-semibold text-[#DC2626]">
                         {formatPeso(person.unpaid_balance)}
                       </p>
                     </div>
@@ -348,13 +348,13 @@ export const MoveOutView: React.FC = () => {
       {/* Move-Out Clearance Modal */}
       {selectedTenant && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-3xl">
+          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
             <div className="flex items-start justify-between">
               <div>
                 <p className="tabular-nums text-[12px] font-normal text-[#57534E]">
                   Bed {selectedTenant.bed_id ? bedMap.get(selectedTenant.bed_id) : '—'}
                 </p>
-                <h3 className="font-display text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
                   Move-Out
                 </h3>
                 <p className="text-[14px] text-[#57534E]">
@@ -365,18 +365,18 @@ export const MoveOutView: React.FC = () => {
                 type="button"
                 onClick={() => setSelectedTenant(null)}
                 aria-label="Close clearance modal"
-                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FEF8CC] text-[#1C1917]"
+                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
             {/* Deposit Reconciliation Card */}
-            <div className="mt-4 space-y-2 rounded-2xl bg-[#FFFCE9] p-4">
+            <div className="mt-4 space-y-2 rounded-xl bg-[#F6F3EA] p-4">
               <div className="flex items-center justify-between text-[14px]">
                 <span className="text-[#57534E]">Unpaid Balance</span>
                 <span
-                  className={`tabular-nums text-right font-bold ${
+                  className={`tabular-nums text-right font-semibold ${
                     selectedBalance > 0 ? 'text-[#DC2626]' : 'text-[#15803D]'
                   }`}
                 >
@@ -405,7 +405,7 @@ export const MoveOutView: React.FC = () => {
                   {netDelta >= 0 ? 'Deposit Refund' : 'Remaining Debt'}
                 </span>
                 <span
-                  className={`font-display tabular-nums text-right text-[20px] font-bold ${
+                  className={`font-display tabular-nums text-right text-[20px] font-semibold ${
                     netDelta >= 0 ? 'text-[#15803D]' : 'text-[#DC2626]'
                   }`}
                 >
@@ -417,7 +417,7 @@ export const MoveOutView: React.FC = () => {
             {checkoutError && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-2xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+                className="mt-4 flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
                 <span>{checkoutError}</span>
@@ -430,7 +430,7 @@ export const MoveOutView: React.FC = () => {
                   type="button"
                   onClick={handleNormalMoveOut}
                   disabled={caretakerLockedByDebt}
-                  className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
                 >
                   Confirm Move-Out
                 </button>
@@ -443,7 +443,7 @@ export const MoveOutView: React.FC = () => {
 
               {/* Forced Move-Out Override — OWNER ONLY */}
               {isOwner && (
-                <div className="space-y-2 rounded-2xl bg-[#FEE2E2]/70 p-4">
+                <div className="space-y-2 rounded-xl bg-[#FEE2E2]/70 p-4">
                   <label
                     htmlFor="forced-reason-select"
                     className="block text-left text-[12px] font-semibold text-[#991B1B]"
@@ -454,7 +454,7 @@ export const MoveOutView: React.FC = () => {
                     id="forced-reason-select"
                     value={forcedReason}
                     onChange={(e) => setForcedReason(e.target.value)}
-                    className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FFFFFF] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
+                    className="h-12 min-h-[48px] w-full rounded-xl bg-[#FFFFFF] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#DC2626]"
                   >
                     {FORCED_REASONS.map((r) => (
                       <option key={r} value={r}>
@@ -465,7 +465,7 @@ export const MoveOutView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleForcedMoveOut}
-                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#DC2626] px-5 text-[14px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
+                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#DC2626] px-5 text-[14px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
                   >
                     Confirm Forced Move-Out
                   </button>

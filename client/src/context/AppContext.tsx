@@ -33,6 +33,20 @@ import {
 
 export const CURRENT_DEMO_DATE = '2026-11-26';
 
+export type ViewMode = 'mobile' | 'desktop';
+
+const VIEW_MODE_STORAGE_KEY = 'rentahanan_view_mode';
+
+function loadViewMode(): ViewMode {
+  try {
+    return window.localStorage.getItem(VIEW_MODE_STORAGE_KEY) === 'mobile'
+      ? 'mobile'
+      : 'desktop';
+  } catch {
+    return 'desktop';
+  }
+}
+
 export interface SignupPayload {
   first_name: string;
   last_name: string;
@@ -121,6 +135,8 @@ export interface AdminActionResult {
 interface AppContextValue {
   route: AppRoute;
   navigate: (to: AppRoute) => void;
+  viewMode: ViewMode;
+  setViewMode: (mode: ViewMode) => void;
   currentUser: User | null;
   activeTab: AppTab;
   setActiveTab: (tab: AppTab) => void;
@@ -221,6 +237,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>('Occupancy');
+  const [viewMode, setViewModeState] = useState<ViewMode>(loadViewMode);
+
+  const setViewMode = useCallback((mode: ViewMode) => {
+    setViewModeState(mode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, []);
 
   const [users, setUsers] = useState<User[]>(SEED_USERS);
   const [rooms, setRooms] = useState<Room[]>(SEED_ROOMS);
@@ -1647,6 +1673,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const value: AppContextValue = {
     route,
     navigate,
+    viewMode,
+    setViewMode,
     currentUser,
     activeTab,
     setActiveTab,

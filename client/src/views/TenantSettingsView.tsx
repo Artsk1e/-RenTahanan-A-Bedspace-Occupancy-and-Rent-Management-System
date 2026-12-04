@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { ViewModeToggle } from '../components/ViewModeToggle';
 import { UserRole } from '../types/dorm';
 
 interface TenantPreferences {
@@ -70,24 +71,24 @@ export const TenantSettingsView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-4 pb-24 @4xl:pb-6">
       <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Settings
         </h1>
       </div>
 
       {/* Compact Account Header Card */}
-      <section className="rounded-3xl bg-[#FFFFFF] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
-        <p className="text-[16px] font-bold leading-snug text-[#1C1917]">{fullName}</p>
+      <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
+        <p className="text-[16px] font-semibold leading-snug text-[#1C1917]">{fullName}</p>
         <p className="tabular-nums mt-0.5 truncate text-[12.5px] font-normal text-[#57534E]">
           Tenant · {bed ? `Bed ${bed.bed_code}` : 'Unassigned Bed'} · Evelyn&apos;s Lady&apos;s Dormitory
         </p>
       </section>
 
       {/* Dorm Contacts */}
-      <section className="rounded-3xl bg-[#FFFFFF] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
-        <h2 className="text-[14px] font-bold tracking-[-0.01em] text-[#1C1917]">
+      <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
           Dorm Contacts
         </h2>
         <dl className="mt-3 space-y-2.5">
@@ -111,8 +112,8 @@ export const TenantSettingsView: React.FC = () => {
       </section>
 
       {/* Notifications */}
-      <section className="rounded-3xl bg-[#FFFFFF] p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
-        <h2 className="text-[14px] font-bold tracking-[-0.01em] text-[#1C1917]">
+      <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
           Notifications
         </h2>
         <div className="mt-2 divide-y divide-[#1C1917]/[0.06]">
@@ -153,11 +154,24 @@ export const TenantSettingsView: React.FC = () => {
         </div>
       </section>
 
+      {/* Display Mode */}
+      <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
+        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+          Display
+        </h2>
+        <p className="mt-0.5 text-[12.5px] font-normal text-[#57534E]">
+          Choose how the app fills your screen
+        </p>
+        <div className="mt-3">
+          <ViewModeToggle />
+        </div>
+      </section>
+
       {/* Full-Width Sign Out Button */}
       <button
         type="button"
         onClick={logout}
-        className="flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[#DC2626] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#B91C1C] active:scale-[0.98]"
+        className="flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#B91C1C] active:scale-[0.98]"
       >
         <LogOut className="h-4 w-4 shrink-0" />
         <span>Sign Out</span>

@@ -47,9 +47,9 @@ export const MyRoomTab: React.FC = () => {
     : null;
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-28 @4xl:pb-6">
       <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           My Room
         </h1>
         <p className="mt-0.5 text-[13px] font-normal text-[#57534E]">
@@ -58,7 +58,7 @@ export const MyRoomTab: React.FC = () => {
       </div>
 
       {bed && room && contract ? (
-        <section className="rounded-3xl bg-[#FFFFFF] p-5 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <section className="rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs">
           <div className="flex items-center justify-between">
             <span className="rounded-full bg-[#DCFCE7] px-3 py-1 text-[12px] font-semibold text-[#15803D]">
               ACTIVE CONTRACT
@@ -66,7 +66,7 @@ export const MyRoomTab: React.FC = () => {
             <UserCheck className="h-5 w-5 text-[#15803D]" />
           </div>
 
-          <p className="font-display tabular-nums mt-4 text-[24px] font-bold leading-none tracking-[-0.02em] text-[#1C1917]">
+          <p className="font-display tabular-nums mt-4 text-[24px] font-semibold leading-none tracking-[-0.02em] text-[#1C1917]">
             Bed {bed.bed_code}
           </p>
           <p className="mt-1 text-[13px] font-normal text-[#57534E]">
@@ -76,45 +76,45 @@ export const MyRoomTab: React.FC = () => {
           <dl className="mt-4 space-y-2.5 border-t border-[#1C1917]/[0.06] pt-4">
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-[13px] font-normal text-[#57534E]">Check-In Date</dt>
-              <dd className="tabular-nums text-right text-[14px] font-bold text-[#1C1917]">
+              <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
                 {formatDisplayDate(contract.start_date)}
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-[13px] font-normal text-[#57534E]">Stay Status</dt>
-              <dd className="text-right text-[14px] font-bold text-[#1C1917]">
+              <dd className="text-right text-[14px] font-semibold text-[#1C1917]">
                 {contract.end_date ? formatDisplayDate(contract.end_date) : 'Open-Ended'}
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4 border-t border-[#1C1917]/[0.06] pt-2.5">
               <dt className="text-[13px] font-normal text-[#57534E]">Monthly Rate</dt>
-              <dd className="tabular-nums text-right text-[14px] font-bold text-[#1C1917]">
+              <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
                 {formatPeso(contract.monthly_rate)}/mo
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-[13px] font-normal text-[#57534E]">Advance Paid</dt>
-              <dd className="tabular-nums text-right text-[14px] font-bold text-[#1C1917]">
+              <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
                 {formatPeso(contract.advance_rent_paid)}
               </dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-[13px] font-normal text-[#57534E]">Deposit Paid</dt>
-              <dd className="tabular-nums text-right text-[14px] font-bold text-[#15803D]">
+              <dd className="tabular-nums text-right text-[14px] font-semibold text-[#15803D]">
                 {formatPeso(contract.deposit_paid)}
               </dd>
             </div>
           </dl>
         </section>
       ) : (
-        <div className="rounded-3xl bg-[#DBEAFE] p-5 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="rounded-2xl bg-[#DBEAFE] p-5 text-left shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-semibold text-[#1D63DC]">
-              AWAITING ON-SITE BED ASSIGNMENT
+              Awaiting on-site bed assignment
             </span>
             <Clock className="h-5 w-5 text-[#1D63DC]" />
           </div>
-          <p className="font-display mt-2 text-[22px] font-bold tracking-[-0.02em] text-[#1C1917]">
+          <p className="font-display mt-2 text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
             Awaiting On-Site Bed Assignment
           </p>
           <p className="mt-2 text-[14px] font-normal leading-snug text-[#1C1917]/85">
@@ -124,9 +124,9 @@ export const MyRoomTab: React.FC = () => {
       )}
 
       {/* Boarder Profile Card */}
-      <section className="rounded-3xl bg-[#FFFFFF] p-5 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+      <section className="rounded-2xl bg-[#FFFFFF] p-5 shadow-xs">
         <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
             Boarder Details
           </h2>
           <FileText className="h-4 w-4 text-[#57534E]" />
@@ -134,13 +134,13 @@ export const MyRoomTab: React.FC = () => {
         <dl className="mt-4 space-y-2.5 text-left">
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-[13px] font-normal text-[#57534E]">Full Name</dt>
-            <dd className="text-right text-[14px] font-bold text-[#1C1917]">
+            <dd className="text-right text-[14px] font-semibold text-[#1C1917]">
               {currentUser?.first_name} {currentUser?.last_name}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-4">
             <dt className="text-[13px] font-normal text-[#57534E]">Mobile</dt>
-            <dd className="tabular-nums whitespace-nowrap text-[14px] font-bold text-[#1C1917]">
+            <dd className="tabular-nums whitespace-nowrap text-[14px] font-semibold text-[#1C1917]">
               {tenant?.contact_number ?? currentUser?.contact_number}
             </dd>
           </div>
@@ -148,7 +148,7 @@ export const MyRoomTab: React.FC = () => {
             <dt className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
               Emergency
             </dt>
-            <dd className="text-right text-[14px] font-bold text-[#1C1917]">
+            <dd className="text-right text-[14px] font-semibold text-[#1C1917]">
               {tenant?.emergency_contact ?? 'On file'}
             </dd>
           </div>
@@ -168,9 +168,9 @@ export const MyBillsTab: React.FC = () => {
   const isSettled = outstandingBalance === 0;
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-28 @4xl:pb-6">
       <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           My Bills
         </h1>
         <p className="mt-0.5 text-[13px] font-normal text-[#57534E]">
@@ -180,7 +180,7 @@ export const MyBillsTab: React.FC = () => {
 
       {/* Semantic Current Balance Card */}
       <div
-        className={`flex items-center justify-between rounded-2xl p-4 ${
+        className={`flex items-center justify-between rounded-xl p-4 ${
           isSettled ? 'bg-[#DCFCE7]' : 'bg-[#FEE2E2]'
         }`}
       >
@@ -201,7 +201,7 @@ export const MyBillsTab: React.FC = () => {
           </p>
         </div>
         <p
-          className={`font-display tabular-nums text-right text-[24px] font-bold tracking-[-0.02em] ${
+          className={`font-display tabular-nums text-right text-[24px] font-semibold tracking-[-0.02em] ${
             isSettled ? 'text-[#15803D]' : 'text-[#DC2626]'
           }`}
         >
@@ -210,9 +210,9 @@ export const MyBillsTab: React.FC = () => {
       </div>
 
       {myStatements.length === 0 ? (
-        <div className="rounded-3xl bg-[#FFFFFF] p-5 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs">
           <CreditCard className="h-6 w-6 text-[#57534E]" />
-          <p className="mt-2 text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+          <p className="mt-2 text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
             No Billing Statements Yet
           </p>
           <p className="mt-1 text-[13px] font-normal text-[#57534E]">
@@ -228,16 +228,16 @@ export const MyBillsTab: React.FC = () => {
               ? 'bg-[#DCFCE7] text-[#15803D]'
               : isOverdue
               ? 'bg-[#FEE2E2] text-[#DC2626]'
-              : 'bg-[#FEEC83] text-[#1C1917]';
+              : 'bg-[#EBDDB8] text-[#1C1917]';
 
             return (
               <div
                 key={bill.id}
-                className="rounded-3xl bg-[#FFFFFF] p-5 shadow-[0_2px_12px_rgba(28,25,23,0.05)]"
+                className="rounded-2xl bg-[#FFFFFF] p-5 shadow-xs"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="text-left">
-                    <p className="text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                    <p className="text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
                       {bill.billing_month}
                     </p>
                     <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#57534E]">
@@ -254,7 +254,7 @@ export const MyBillsTab: React.FC = () => {
                 <div className="mt-4 space-y-2 border-t border-[#1C1917]/[0.06] pt-3">
                   <div className="flex items-baseline justify-between gap-4">
                     <span className="text-[13px] font-normal text-[#57534E]">Base Rent</span>
-                    <span className="tabular-nums text-right text-[14px] font-bold text-[#1C1917]">
+                    <span className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
                       {formatPeso(bill.base_rent)}
                     </span>
                   </div>
@@ -262,7 +262,7 @@ export const MyBillsTab: React.FC = () => {
                     <span className="text-[13px] font-normal text-[#57534E]">
                       Bundled Utilities
                     </span>
-                    <span className="tabular-nums shrink-0 text-right text-[14px] font-bold text-[#1C1917]">
+                    <span className="tabular-nums shrink-0 text-right text-[14px] font-semibold text-[#1C1917]">
                       {formatPeso(bill.bundled_utilities)}
                     </span>
                   </div>
@@ -279,7 +279,7 @@ export const MyBillsTab: React.FC = () => {
                     )}
                     Total Due
                   </span>
-                  <span className="font-display tabular-nums text-right text-[20px] font-bold text-[#1C1917]">
+                  <span className="font-display tabular-nums text-right text-[20px] font-semibold text-[#1C1917]">
                     {formatPeso(bill.amount_due)}
                   </span>
                 </div>
@@ -303,9 +303,9 @@ export const HistoryTab: React.FC = () => {
     : [];
 
   return (
-    <div className="space-y-4 pb-28">
+    <div className="space-y-4 pb-28 @4xl:pb-6">
       <div className="mt-5">
-        <h1 className="font-display text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Payment History
         </h1>
         <p className="mt-0.5 text-[13px] font-normal text-[#57534E]">
@@ -314,9 +314,9 @@ export const HistoryTab: React.FC = () => {
       </div>
 
       {/* Security Deposit Card */}
-      <section className="rounded-3xl bg-[#FFFFFF] p-5 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+      <section className="rounded-2xl bg-[#FFFFFF] p-5 shadow-xs">
         <div className="flex items-center justify-between">
-          <h2 className="text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+          <h2 className="text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
             Security Deposit
           </h2>
           <ShieldCheck className="h-4 w-4 text-[#15803D]" />
@@ -324,13 +324,13 @@ export const HistoryTab: React.FC = () => {
         <div className="mt-4 space-y-2.5">
           <div className="flex items-baseline justify-between gap-4">
             <span className="text-[13px] font-normal text-[#57534E]">Security Deposit</span>
-            <span className="tabular-nums text-right text-[14px] font-bold text-[#15803D]">
+            <span className="tabular-nums text-right text-[14px] font-semibold text-[#15803D]">
               {formatPeso(activeContract?.deposit_paid ?? 0)}
             </span>
           </div>
           <div className="flex items-baseline justify-between gap-4">
             <span className="text-[13px] font-normal text-[#57534E]">Advance Rent</span>
-            <span className="tabular-nums text-right text-[14px] font-bold text-[#1C1917]">
+            <span className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
               {formatPeso(activeContract?.advance_rent_paid ?? 0)}
             </span>
           </div>
@@ -342,9 +342,9 @@ export const HistoryTab: React.FC = () => {
 
       {/* Verified Cash Payments */}
       {myPayments.length === 0 ? (
-        <div className="rounded-3xl bg-[#FFFFFF] p-5 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <div className="rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs">
           <Receipt className="h-6 w-6 text-[#57534E]" />
-          <p className="mt-2 text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+          <p className="mt-2 text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
             No Payments Recorded
           </p>
           <p className="mt-1 text-[13px] font-normal text-[#57534E]">
@@ -356,18 +356,18 @@ export const HistoryTab: React.FC = () => {
           {myPayments.map((pay) => (
             <div
               key={pay.id}
-              className="rounded-3xl bg-[#FFFFFF] p-5 shadow-[0_2px_12px_rgba(28,25,23,0.05)]"
+              className="rounded-2xl bg-[#FFFFFF] p-5 shadow-xs"
             >
               <div className="flex items-center justify-between gap-3">
                 <div className="text-left">
-                  <p className="tabular-nums text-[16px] font-bold tracking-[-0.01em] text-[#1C1917]">
+                  <p className="tabular-nums text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
                     {pay.or_number}
                   </p>
                   <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#57534E]">
                     {formatDisplayDate(pay.payment_date)} · {pay.payment_method}
                   </p>
                 </div>
-                <p className="tabular-nums text-right text-[18px] font-bold text-[#15803D]">
+                <p className="tabular-nums text-right text-[18px] font-semibold text-[#15803D]">
                   {formatPeso(pay.amount_paid)}
                 </p>
               </div>

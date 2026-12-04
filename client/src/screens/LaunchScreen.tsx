@@ -17,7 +17,7 @@ export const LaunchScreen: React.FC = () => {
     <button
       type="button"
       onClick={() => navigate('/login')}
-      className="relative flex h-full w-full flex-col items-center justify-center bg-[#FFFCE9] px-6 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]"
+      className="relative flex h-full w-full flex-col items-center justify-center bg-[#F6F3EA] px-6 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]"
       aria-label="Tap anywhere to enter Log In"
     >
       <motion.div
@@ -85,7 +85,7 @@ export const LaunchScreen: React.FC = () => {
           />
         </svg>
 
-        <h1 className="font-display mt-4 text-[32px] font-bold leading-none tracking-[-0.02em]">
+        <h1 className="font-display mt-4 text-[32px] font-semibold leading-none tracking-[-0.02em]">
           <span className="text-[#C59B27]">Ren</span>
           <span className="text-[#1C1917]">Tahanan</span>
         </h1>

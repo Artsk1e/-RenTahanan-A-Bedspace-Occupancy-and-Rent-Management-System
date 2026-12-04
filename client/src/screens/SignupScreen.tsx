@@ -59,14 +59,14 @@ export const SignupScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#FFFCE9]">
+    <div className="flex h-full w-full flex-col bg-[#F6F3EA]">
       {/* Sticky Top Bar */}
       <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-2">
         <button
           type="button"
           onClick={() => navigate('/login')}
           aria-label="Back to Log In"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFFFFF] text-[#1C1917] shadow-[0_2px_12px_rgba(28,25,23,0.05)] transition-transform active:scale-95"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFFFFF] text-[#1C1917] shadow-xs transition-transform active:scale-95"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
@@ -74,20 +74,20 @@ export const SignupScreen: React.FC = () => {
 
       {/* Scrollable Form Body */}
       <div className="no-scrollbar flex-1 overflow-y-auto px-4 pb-8 pt-2">
-        <h1 className="font-display text-left text-[24px] font-bold leading-tight tracking-[-0.02em] text-[#1C1917]">
+        <h1 className="font-display text-left text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Create Account
         </h1>
 
         {formError && (
           <div
             role="alert"
-            className="mt-4 rounded-2xl bg-[#FEE2E2] px-4 py-3 text-left text-[13px] font-medium text-[#991B1B]"
+            className="mt-4 rounded-xl bg-[#FEE2E2] px-4 py-3 text-left text-[13px] font-medium text-[#991B1B]"
           >
             {formError}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 rounded-3xl bg-[#FFFFFF] p-4 shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+        <form onSubmit={handleSubmit} className="mt-4 rounded-2xl bg-[#FFFFFF] p-4 shadow-xs">
           <div className="space-y-[18px]">
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -104,7 +104,7 @@ export const SignupScreen: React.FC = () => {
                   value={firstName}
                   onChange={(e) => setFirstName(e.target.value)}
                   placeholder="Angela"
-                  className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                 />
               </div>
 
@@ -122,7 +122,7 @@ export const SignupScreen: React.FC = () => {
                   value={lastName}
                   onChange={(e) => setLastName(e.target.value)}
                   placeholder="Santos"
-                  className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                 />
               </div>
             </div>
@@ -142,7 +142,7 @@ export const SignupScreen: React.FC = () => {
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="angela.santos"
-                className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />
             </div>
 
@@ -160,7 +160,7 @@ export const SignupScreen: React.FC = () => {
                 value={contactNumber}
                 onChange={(e) => setContactNumber(e.target.value)}
                 placeholder="0917-234-5678"
-                className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />
             </div>
 
@@ -178,7 +178,7 @@ export const SignupScreen: React.FC = () => {
                 value={emergencyContact}
                 onChange={(e) => setEmergencyContact(e.target.value)}
                 placeholder="Guardian Name · 0917-000-0000"
-                className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />
             </div>
 
@@ -198,7 +198,7 @@ export const SignupScreen: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] pl-4 pr-12 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] pl-4 pr-12 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                 />
                 <button
                   type="button"
@@ -227,7 +227,7 @@ export const SignupScreen: React.FC = () => {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter password"
-                  className="h-12 min-h-[48px] w-full rounded-2xl bg-[#FEF8CC] pl-4 pr-12 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] pl-4 pr-12 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
                 />
                 <button
                   type="button"
@@ -243,7 +243,7 @@ export const SignupScreen: React.FC = () => {
 
           <button
             type="submit"
-            className="mt-6 flex h-12 min-h-[48px] w-full items-center justify-center rounded-2xl bg-[#1C1917] px-6 text-[15px] font-semibold text-[#FFFFFF] transition-all hover:bg-[#292524] active:scale-[0.98]"
+            className="mt-6 flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-6 text-[15px] font-semibold text-[#FFFFFF] transition-[background-color,color,transform] hover:bg-[#292524] active:scale-[0.98]"
           >
             Create Account
           </button>

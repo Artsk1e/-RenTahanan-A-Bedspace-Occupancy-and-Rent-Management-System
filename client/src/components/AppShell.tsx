@@ -110,12 +110,91 @@ export const AppShell: React.FC = () => {
     }
   };
 
+  const roleLabel =
+    currentUser.role === UserRole.OWNER
+      ? 'Owner'
+      : currentUser.role === UserRole.CARETAKER
+      ? 'Caretaker'
+      : 'Tenant';
+
   return (
-    <div className="relative flex h-full w-full flex-col bg-[#FFFCE9] print:block print:h-auto print:bg-white">
+    <div className="relative flex h-full w-full bg-[#F6F3EA] print:block print:h-auto print:bg-white">
+      {/* Desktop Sidebar Navigation (container query: only when the frame is wide) */}
+      <aside
+        aria-label="Primary Navigation"
+        className="hidden @4xl:flex @4xl:w-64 @4xl:shrink-0 @4xl:flex-col @4xl:border-r @4xl:border-[#1C1917]/10 @4xl:bg-white print:hidden"
+      >
+        <div className="px-5 pt-5 pb-4">
+          <span className="font-display block whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em]">
+            <span className="text-[#C59B27]">Ren</span>
+            <span className="text-[#1C1917]">Tahanan</span>
+          </span>
+          <p className="mt-1.5 text-[13px] font-normal text-[#57534E]">
+            {roleLabel} · {currentUser.first_name}
+          </p>
+        </div>
+
+        <nav aria-label="Sections" className="flex-1 px-3">
+          <ul className="space-y-1">
+            {roleTabs.map((tab) => {
+              const Icon = getTabIcon(tab);
+              const isActive = activeTab === tab;
+              return (
+                <li key={tab}>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(tab)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={`flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors ${
+                      isActive
+                        ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
+                        : 'font-medium text-[#57534E] hover:bg-[#EFE9DA] hover:text-[#1C1917]'
+                    }`}
+                  >
+                    <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                    <span className="whitespace-nowrap">{tab}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        {isStaff && (
+          <div className="border-t border-[#1C1917]/10 px-3 py-3">
+            <p className="px-3 pb-2 text-[12px] font-medium text-[#57534E]">Quick actions</p>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('Occupancy');
+                setPendingAssignPicker(true);
+              }}
+              className="flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] font-medium text-[#1C1917] transition-colors hover:bg-[#EFE9DA]"
+            >
+              <UserCheck className="h-[18px] w-[18px] shrink-0 text-[#1D63DC]" aria-hidden="true" />
+              Assign Bed
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('Billing');
+                setPendingWalkInPayment(true);
+              }}
+              className="mt-1 flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] font-medium text-[#1C1917] transition-colors hover:bg-[#EFE9DA]"
+            >
+              <Receipt className="h-[18px] w-[18px] shrink-0 text-[#15803D]" aria-hidden="true" />
+              Walk-In Payment
+            </button>
+          </div>
+        )}
+      </aside>
+
+      {/* App column: header, content, mobile bottom nav */}
+      <div className="relative flex h-full min-w-0 flex-1 flex-col">
       {/* Global Top Header (consistent across all roles & tabs) */}
-      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between bg-gradient-to-b from-[#FEEC83] to-[#FFFCE9] px-4 pt-2 print:hidden">
+      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-[#1C1917]/10 bg-[#F6F3EA] px-4 pt-2 print:hidden">
         {/* Left side: Clean Two-Tone Wordmark (identical for all 3 roles) */}
-        <span className="font-display shrink-0 whitespace-nowrap text-[22px] font-bold leading-none tracking-[-0.02em]">
+        <span className="font-display shrink-0 whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em] @4xl:hidden">
           <span className="text-[#C59B27]">Ren</span>
           <span className="text-[#1C1917]">Tahanan</span>
         </span>
@@ -130,7 +209,7 @@ export const AppShell: React.FC = () => {
           >
             <Bell className="h-4 w-4" />
             {unreadNotificationCount > 0 && (
-              <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-bold leading-none text-white">
+              <span className="tabular-nums absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#DC2626] px-1 text-[10px] font-semibold leading-none text-white">
                 {unreadNotificationCount}
               </span>
             )}
@@ -139,17 +218,17 @@ export const AppShell: React.FC = () => {
       </header>
 
       {/* Main Scrollable Content */}
-      <main className="no-scrollbar flex-1 overflow-y-auto px-4 pt-2 pb-28 print:overflow-visible print:p-0">
+      <main className="no-scrollbar flex-1 overflow-y-auto px-4 pt-2 pb-28 @4xl:mx-auto @4xl:w-full @4xl:max-w-5xl @4xl:px-8 @4xl:pt-6 @4xl:pb-12 print:overflow-visible print:p-0">
         {renderTabContent()}
       </main>
 
-      {/* Floating #FFFFFF Bottom Pill Navigation */}
+      {/* Floating #FFFFFF Bottom Pill Navigation (mobile only) */}
       <nav
         aria-label="Primary Navigation"
-        className="pointer-events-none absolute inset-x-0 bottom-4 z-30 px-4 print:hidden"
+        className="pointer-events-none absolute inset-x-0 bottom-4 z-30 px-4 @4xl:hidden print:hidden"
       >
         {currentUser.role === UserRole.OWNER || currentUser.role === UserRole.CARETAKER ? (
-          <div className="pointer-events-auto relative z-30 mx-auto flex h-16 items-center justify-between rounded-full border border-[#1C1917]/5 bg-white px-2 shadow-[0_8px_24px_rgba(28,25,23,0.08)]">
+          <div className="pointer-events-auto relative z-30 mx-auto flex h-16 items-center justify-between rounded-full border border-[#1C1917]/5 bg-white px-2 shadow-md">
             {roleTabs.slice(0, 2).map((tab) => {
               const Icon = getTabIcon(tab);
               const isActive = activeTab === tab;
@@ -161,7 +240,7 @@ export const AppShell: React.FC = () => {
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
                     isActive
-                      ? 'rounded-full bg-[#FEEC83] px-2.5 py-1.5 font-bold text-[#1C1917]'
+                      ? 'rounded-full bg-[#EBDDB8] px-2.5 py-1.5 font-semibold text-[#1C1917]'
                       : 'px-2 py-1.5 font-medium text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
@@ -178,7 +257,7 @@ export const AppShell: React.FC = () => {
               onClick={() => setCenterMenuOpen((prev) => !prev)}
               aria-expanded={centerMenuOpen}
               aria-label="Quick Actions"
-              className="mx-1 -mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1C1917] text-white shadow-md ring-4 ring-[#FFFCE9] transition-transform active:scale-95"
+              className="mx-1 -mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1C1917] text-white shadow-md ring-4 ring-[#F6F3EA] transition-transform active:scale-95"
             >
               <Plus className="h-5 w-5" />
             </button>
@@ -194,7 +273,7 @@ export const AppShell: React.FC = () => {
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
                     isActive
-                      ? 'rounded-full bg-[#FEEC83] px-2.5 py-1.5 font-bold text-[#1C1917]'
+                      ? 'rounded-full bg-[#EBDDB8] px-2.5 py-1.5 font-semibold text-[#1C1917]'
                       : 'px-2 py-1.5 font-medium text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
@@ -208,7 +287,7 @@ export const AppShell: React.FC = () => {
           </div>
         ) : (
           <div
-            className="pointer-events-auto mx-auto grid items-center gap-1 rounded-full border border-[#1C1917]/5 bg-[#FFFFFF] p-1.5 shadow-[0_8px_24px_rgba(28,25,23,0.08)]"
+            className="pointer-events-auto mx-auto grid items-center gap-1 rounded-full border border-[#1C1917]/5 bg-[#FFFFFF] p-1.5 shadow-md"
             style={{
               gridTemplateColumns: `repeat(${roleTabs.length}, minmax(0, 1fr))`,
             }}
@@ -226,8 +305,8 @@ export const AppShell: React.FC = () => {
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex h-12 min-h-[48px] flex-col items-center justify-center rounded-full px-1 py-1 transition-colors ${
                     isActive
-                      ? 'bg-[#FEEC83] font-bold text-[#1C1917]'
-                      : 'font-medium text-[#57534E] hover:bg-[#FEF8CC]/60 hover:text-[#1C1917]'
+                      ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
+                      : 'font-medium text-[#57534E] hover:bg-[#EFE9DA]/60 hover:text-[#1C1917]'
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" />
@@ -249,7 +328,7 @@ export const AppShell: React.FC = () => {
             onClick={() => setCenterMenuOpen(false)}
             aria-hidden="true"
           />
-          <div className="absolute inset-x-4 bottom-24 z-50 rounded-3xl border border-[#1C1917]/5 bg-[#FFFFFF] p-2 shadow-[0_16px_40px_rgba(28,25,23,0.16)]">
+          <div className="absolute inset-x-4 bottom-24 z-50 rounded-2xl border border-[#1C1917]/5 bg-[#FFFFFF] p-2 shadow-xl">
             <button
               type="button"
               onClick={() => {
@@ -257,7 +336,7 @@ export const AppShell: React.FC = () => {
                 setActiveTab('Occupancy');
                 setPendingAssignPicker(true);
               }}
-              className="flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors hover:bg-[#FFFCE9] active:scale-[0.99]"
+              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-[#F6F3EA] active:scale-[0.99]"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-[#1D63DC]">
                 <UserCheck className="h-5 w-5" />
@@ -279,7 +358,7 @@ export const AppShell: React.FC = () => {
                 setActiveTab('Billing');
                 setPendingWalkInPayment(true);
               }}
-              className="mt-1 flex w-full items-center gap-3 rounded-2xl px-3.5 py-3 text-left transition-colors hover:bg-[#FFFCE9] active:scale-[0.99]"
+              className="mt-1 flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-[#F6F3EA] active:scale-[0.99]"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
                 <Receipt className="h-5 w-5" />
@@ -300,10 +379,10 @@ export const AppShell: React.FC = () => {
       {/* Slide-Over Notification Drawer */}
       {notifOpen && (
         <div className="absolute inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]">
-          <div className="flex h-full w-[88%] max-w-[340px] flex-col bg-[#FFFCE9] shadow-2xl">
-            <div className="flex items-center justify-between bg-gradient-to-b from-[#FEEC83] to-[#FFFCE9] px-4 py-3">
+          <div className="flex h-full w-[88%] max-w-[340px] flex-col bg-[#F6F3EA] shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#1C1917]/10 bg-[#F6F3EA] px-4 py-3">
               <div>
-                <h2 className="font-display text-[20px] font-bold tracking-[-0.02em] text-[#1C1917]">
+                <h2 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-[#1C1917]">
                   Notifications
                 </h2>
                 <p className="tabular-nums text-[12px] font-normal text-[#57534E]">
@@ -316,7 +395,7 @@ export const AppShell: React.FC = () => {
                     type="button"
                     onClick={markAllNotificationsRead}
                     aria-label="Mark all notifications as read"
-                    className="flex h-12 min-h-[48px] items-center gap-1 rounded-full bg-[#FFFFFF] px-3 text-[12px] font-semibold text-[#1C1917] shadow-[0_2px_12px_rgba(28,25,23,0.05)]"
+                    className="flex h-12 min-h-[48px] items-center gap-1 rounded-full bg-[#FFFFFF] px-3 text-[12px] font-semibold text-[#1C1917] shadow-xs"
                   >
                     <CheckCheck className="h-4 w-4" />
                     <span>Clear</span>
@@ -326,7 +405,7 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => setNotifOpen(false)}
                   aria-label="Close notifications"
-                  className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FFFFFF] text-[#1C1917] shadow-[0_2px_12px_rgba(28,25,23,0.05)]"
+                  className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FFFFFF] text-[#1C1917] shadow-xs"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -335,7 +414,7 @@ export const AppShell: React.FC = () => {
 
             <div className="no-scrollbar flex-1 space-y-2 overflow-y-auto p-4">
               {visibleNotifications.length === 0 ? (
-                <div className="rounded-3xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-[0_2px_12px_rgba(28,25,23,0.05)]">
+                <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
                   You have no notifications right now.
                 </div>
               ) : (
@@ -344,7 +423,7 @@ export const AppShell: React.FC = () => {
                     key={notif.id}
                     type="button"
                     onClick={() => markNotificationRead(notif.id)}
-                    className={`w-full rounded-3xl p-4 text-left shadow-[0_2px_12px_rgba(28,25,23,0.05)] transition-colors ${
+                    className={`w-full rounded-2xl p-4 text-left shadow-xs transition-colors ${
                       notif.is_read ? 'bg-[#FFFFFF]/75' : 'bg-[#FFFFFF]'
                     }`}
                   >
@@ -371,6 +450,7 @@ export const AppShell: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };
