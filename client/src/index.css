@@ -3,7 +3,7 @@
 /* RenTahanan design tokens — refined warm ledger.
    Serif display for headings/figures, quiet sans for the interface. */
 @theme {
-  --font-display: "Lora", Georgia, "Times New Roman", serif;
+  --font-display: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 

@@ -125,7 +125,7 @@ export const AppShell: React.FC = () => {
         className="hidden @4xl:flex @4xl:w-64 @4xl:shrink-0 @4xl:flex-col @4xl:border-r @4xl:border-[#1C1917]/10 @4xl:bg-white print:hidden"
       >
         <div className="px-5 pt-5 pb-4">
-          <span className="font-display block whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em]">
+          <span className="block whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em]">
             <span className="text-[#C59B27]">Ren</span>
             <span className="text-[#1C1917]">Tahanan</span>
           </span>
