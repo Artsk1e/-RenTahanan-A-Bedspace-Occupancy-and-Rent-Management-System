@@ -11,8 +11,10 @@ import {
   X,
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
-import { ViewToggle } from '../components/ViewToggle';
+import { PageDots } from '../components/PageDots';
+import { ViewSelect } from '../components/ViewSelect';
 import { SignaturePad } from '../components/SignaturePad';
+import { useSwipePages } from '../hooks/useSwipePages';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
 import {
   Bed,
@@ -65,12 +67,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [floorFilter, setFloorFilter] = useState<FloorFilter>('ALL');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('ALL');
+  const [roomPage, setRoomPage] = useState(1);
 
   const [roomControlTarget, setRoomControlTarget] = useState<Room | null>(null);
   const [selectedBed, setSelectedBed] = useState<Bed | null>(null);
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [viewType, setViewType] = useState<'grid' | 'table'>('grid');
+  const [viewType, setViewType] = useState<'cards' | 'table' | 'grid'>('cards');
   const [selectedDrawerBed, setSelectedDrawerBed] = useState<Bed | null>(null);
   const [assignModalOrigin, setAssignModalOrigin] = useState<'PICKER' | 'BED_TILE'>('PICKER');
   const [bedTypeFilter, setBedTypeFilter] = useState<RoomTypeFilter>('ALL');
@@ -156,35 +159,55 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       .filter((r) => (floorFilter === 'ALL' ? true : r.floor_level === floorFilter))
       .map((room) => {
         const roomBeds = beds.filter((b) => b.room_id === room.id);
-
-        const matchingBeds = roomBeds.filter((bed) => {
-          const matchesStatus =
-            statusFilter === 'ALL' ? true : bed.status === statusFilter;
-          if (!matchesStatus) return false;
-
-          if (!q) return true;
-          const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
-          const occupantName = occupant
-            ? `${occupant.first_name} ${occupant.last_name}`.toLowerCase()
-            : '';
-          return (
-            room.room_number.toLowerCase().includes(q) ||
-            bed.bed_code.toLowerCase().includes(q) ||
-            occupantName.includes(q)
-          );
+        
+        // Always show all beds in the room. 
+        // We will style them differently if they don't match search/status filters.
+        const bedsWithMatchStatus = roomBeds.map(bed => {
+            const matchesStatus = statusFilter === 'ALL' ? true : bed.status === statusFilter;
+            const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
+            const occupantName = occupant ? `${occupant.first_name} ${occupant.last_name}`.toLowerCase() : '';
+            const matchesSearch = !q || room.room_number.toLowerCase().includes(q) || bed.bed_code.toLowerCase().includes(q) || occupantName.includes(q);
+            return { bed, isVisible: matchesStatus && matchesSearch };
         });
+
+        // Room is visible if search query is empty, or if room matches, or if any bed inside matches.
+        const isRoomVisible = !q || room.room_number.toLowerCase().includes(q) || bedsWithMatchStatus.some(b => b.isVisible);
 
         return {
           room,
-          visibleBeds: matchingBeds,
+          bedsWithMatchStatus,
+          isRoomVisible
         };
       })
-      .filter((entry) => entry.visibleBeds.length > 0);
+      .filter(e => e.isRoomVisible);
 
     entries.sort((a, b) => Number(a.room.room_number) - Number(b.room.room_number));
-
     return entries;
   }, [rooms, beds, tenantMap, searchQuery, floorFilter, statusFilter]);
+
+  // Swipe paging: 4 rooms per page, shared by grid, table and cards views.
+  const ROOMS_PER_PAGE = 4;
+  const totalRoomPages = Math.max(1, Math.ceil(filteredRooms.length / ROOMS_PER_PAGE));
+  const safeRoomPage = Math.min(roomPage, totalRoomPages);
+  const pagedRooms = filteredRooms.slice(
+    (safeRoomPage - 1) * ROOMS_PER_PAGE,
+    safeRoomPage * ROOMS_PER_PAGE
+  );
+
+  // Jump back to page 1 whenever the filters change.
+  useEffect(() => {
+    setRoomPage(1);
+  }, [searchQuery, floorFilter, statusFilter]);
+
+  const goRoomPage = (next: number) => {
+    setRoomPage(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const swipeRoomPages = useSwipePages(
+    () => safeRoomPage < totalRoomPages && goRoomPage(safeRoomPage + 1),
+    () => safeRoomPage > 1 && goRoomPage(safeRoomPage - 1)
+  );
 
   const openPickerAssignModal = useCallback(() => {
     setSelectedBed(null);
@@ -322,12 +345,18 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
 
   return (
     <div className="flex flex-col gap-4 pb-28 @4xl:pb-6">
-      {/* Page Title & View Toggle */}
-      <div className="mt-5 flex items-center justify-between">
-        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
-          Occupancy Dashboard
-        </h1>
-        <ViewToggle view={viewType} onToggle={setViewType} />
+      {/* Page Header: title + live counts + view select */}
+      <div className="mt-5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
+            Occupancy
+          </h1>
+          <p className="mt-1 text-[13px] tabular-nums text-[#57534E]">
+            {rooms.length} rooms · {beds.filter((b) => b.status === BedStatus.OCCUPIED).length}{' '}
+            occupied · {beds.filter((b) => b.status === BedStatus.VACANT).length} vacant
+          </p>
+        </div>
+        <ViewSelect view={viewType} onChange={setViewType} />
       </div>
 
       {/* Pure Occupancy KPI Card (Static Outer Container) */}
@@ -479,7 +508,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
         })}
       </div>
 
-      {/* Room Display (Grid or High-Density Table) */}
+      {/* Room Display (Cards, Grid, or High-Density Table) */}
       {filteredRooms.length === 0 ? (
         <div className="rounded-2xl bg-[#FFFFFF] p-6 text-center shadow-xs">
           <p className="text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
@@ -490,29 +519,43 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
           </p>
         </div>
       ) : viewType === 'table' ? (
-        <div className="overflow-x-auto rounded-2xl bg-white shadow-xs">
+        <div className="overflow-x-auto rounded-2xl bg-white border border-[#1C1917]/[0.06]">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-[#1C1917]/10 text-[12px] font-semibold text-[#57534E]">
-                <th className="p-3.5">Room</th>
-                <th className="p-3.5">Bed</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5">Occupant</th>
-                <th className="p-3.5">Rate</th>
-                <th className="p-3.5 text-right">Action</th>
+              <tr className="border-b border-[#1C1917]/10 text-[11px] font-semibold text-[#57534E] uppercase tracking-wider">
+                <th className="px-4 py-3">Room</th>
+                <th className="px-4 py-3">Bed</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Occupant</th>
+                <th className="px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1C1917]/5 text-[13px]">
-              {filteredRooms.flatMap(({ room, visibleBeds }) =>
-                visibleBeds.map((bed) => {
+            <tbody className="text-[13px]">
+              {pagedRooms.map(({ room, bedsWithMatchStatus }, roomIdx) =>
+                bedsWithMatchStatus.map(({ bed, isVisible }, bedIdx) => {
                   const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
                   return (
-                    <tr key={bed.id} className="hover:bg-[#F6F3EA]/50">
-                      <td className="p-3.5 font-medium text-[#1C1917]">Rm {room.room_number}</td>
-                      <td className="p-3.5 font-semibold">{bed.bed_code}</td>
-                      <td className="p-3.5">
+                    <tr
+                      key={bed.id}
+                      className={`hover:bg-[#F6F3EA]/50 ${!isVisible ? 'opacity-40' : ''} ${
+                        bedIdx > 0 ? 'border-t border-[#1C1917]/[0.06]' : ''
+                      } ${bedIdx === 0 && roomIdx > 0 ? 'border-t-2 border-[#1C1917]/[0.12]' : ''}`}
+                    >
+                      {bedIdx === 0 && (
+                        <td
+                          rowSpan={bedsWithMatchStatus.length}
+                          className="px-4 py-2.5 align-top bg-[#F6F3EA]/40"
+                        >
+                          <p className="font-semibold text-[#1C1917]">Rm {room.room_number}</p>
+                          <p className="mt-0.5 whitespace-nowrap text-[11px] tabular-nums text-[#57534E]">
+                            Floor {room.floor_level} · {formatPeso(room.monthly_rate)}/mo
+                          </p>
+                        </td>
+                      )}
+                      <td className="px-4 py-2.5 font-semibold">Bed {bed.bed_code}</td>
+                      <td className="px-4 py-2.5">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                             bed.status === BedStatus.OCCUPIED
                               ? 'bg-[#DCFCE7] text-[#15803D]'
                               : bed.status === BedStatus.VACANT
@@ -523,17 +566,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                           {bed.status}
                         </span>
                       </td>
-                      <td className="p-3.5 text-[#57534E]">
-                        {occupant ? `${occupant.first_name} ${occupant.last_name}` : '—'}
+                      <td className="px-4 py-2.5 text-[#1C1917]">
+                        {occupant ? `${occupant.first_name} ${occupant.last_name}` : <span className="text-[#57534E] italic">Vacant slot</span>}
                       </td>
-                      <td className="p-3.5 tabular-nums">{formatPeso(room.monthly_rate)}</td>
-                      <td className="p-3.5 text-right">
+                      <td className="px-4 py-2.5 text-right">
                         <button
                           type="button"
-                          onClick={() => {
-                            setSelectedBed(bed);
-                            setAssignModalOrigin('BED_TILE');
-                          }}
+                          onClick={() => openBedModal(bed)}
                           className="text-[12px] font-semibold text-[#1D63DC] hover:underline"
                         >
                           Manage
@@ -546,9 +585,9 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
             </tbody>
           </table>
         </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {filteredRooms.map(({ room, visibleBeds }) => {
+      ) : viewType === 'cards' ? (
+        <div className="flex flex-col gap-4" {...swipeRoomPages}>
+          {pagedRooms.map(({ room, bedsWithMatchStatus }) => {
             const isRoomActive = room.status === RoomStatus.ACTIVE;
             return (
               <section
@@ -593,7 +632,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
 
                 {/* 2-Column Grid of Pastel Square Bed Tiles (wider frames get more columns) */}
                 <div className="grid grid-cols-2 gap-2 @4xl:grid-cols-4">
-                  {visibleBeds.map((bed) => {
+                  {bedsWithMatchStatus.map(({ bed, isVisible }) => {
                     const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
 
                     const effectiveUnavailable =
@@ -621,7 +660,9 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         key={bed.id}
                         type="button"
                         onClick={() => openBedModal(bed)}
-                        className={`relative flex h-24 flex-col justify-between rounded-xl p-3 text-left transition-transform active:scale-[0.98] ${tileStyles}`}
+                        className={`relative flex h-24 flex-col justify-between rounded-xl p-3 text-left transition-transform active:scale-[0.98] ${tileStyles} ${
+                          !isVisible ? 'opacity-40' : ''
+                        }`}
                       >
                         <div className="flex w-full items-start justify-end">
                           <span
@@ -640,7 +681,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                         </div>
 
                         <div className="min-w-0">
-                          <p className="font-display tabular-nums text-[15px] font-semibold leading-tight text-[#1C1917]">
+                          <p className="tabular-nums text-[15px] font-semibold leading-tight text-[#1C1917]">
                             {bed.bed_code}
                           </p>
                           <p
@@ -665,7 +706,65 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
             );
           })}
         </div>
+      ) : (
+        <div className="flex flex-col gap-2" {...swipeRoomPages}>
+          {pagedRooms.map(({ room, bedsWithMatchStatus }) => (
+            <section
+              key={room.id}
+              className="rounded-2xl bg-[#FFFFFF] border border-[#1C1917]/[0.06] overflow-hidden"
+            >
+              {/* Room Header */}
+              <div className="px-4 py-3 flex items-center justify-between bg-[#F6F3EA]/30 border-b border-[#1C1917]/[0.06]">
+                <h2 className="text-[14px] font-semibold text-[#1C1917]">
+                  Room {room.room_number} <span className="text-[12px] font-normal text-[#57534E]">· Floor {room.floor_level} · {formatPeso(room.monthly_rate)}/mo</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setRoomControlTarget(room)}
+                  aria-label={`Manage Room ${room.room_number}`}
+                  className="text-[12px] font-medium text-[#1D63DC] hover:underline"
+                >
+                  Manage
+                </button>
+              </div>
+
+              {/* Bed Slots */}
+              <div className="divide-y divide-[#1C1917]/[0.06]">
+                {bedsWithMatchStatus.map(({ bed, isVisible }) => {
+                  const occupant = bed.tenant_id ? tenantMap.get(bed.tenant_id) : null;
+
+                  return (
+                    <button
+                      key={bed.id}
+                      type="button"
+                      onClick={() => openBedModal(bed)}
+                      className={`flex w-full items-center justify-between gap-4 px-4 py-2.5 text-left hover:bg-[#F6F3EA]/50 ${!isVisible ? 'opacity-40' : ''}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="w-12 text-[13px] font-semibold text-[#1C1917]">Bed {bed.bed_code}</span>
+                        {occupant ? (
+                          <span className="text-[13px] text-[#1C1917]">{occupant.first_name} {occupant.last_name}</span>
+                        ) : (
+                          <span className="text-[13px] text-[#57534E] italic">— Blank slot —</span>
+                        )}
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
+                        bed.status === BedStatus.OCCUPIED ? 'bg-[#DCFCE7] text-[#15803D]' :
+                        bed.status === BedStatus.VACANT ? 'bg-[#DBEAFE] text-[#1D63DC]' :
+                        'bg-[#FEE2E2] text-[#DC2626]'
+                      }`}>
+                        {bed.status}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
       )}
+
+      <PageDots page={safeRoomPage} totalPages={totalRoomPages} onPageChange={goRoomPage} />
 
       {/* Room Status Control Modal */}
       {roomControlTarget && (

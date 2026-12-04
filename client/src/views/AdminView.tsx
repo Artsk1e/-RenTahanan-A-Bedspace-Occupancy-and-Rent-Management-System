@@ -342,6 +342,22 @@ function parseAuditLogEntry(
     categoryLabel = 'Admin';
   }
 
+  // Structured fields (new logs) beat regex guesses (legacy prose logs).
+  const structuredBed = log.bed_code ? deriveBedRoomLabel(log.bed_code) : null;
+  const structuredTenant = log.tenant_id ? tenantById.get(log.tenant_id) : undefined;
+  const structuredName = structuredTenant
+    ? `${structuredTenant.first_name} ${structuredTenant.last_name}`
+    : null;
+  const structuredAmount = log.amount != null ? formatPeso(log.amount) : null;
+
+  if (structuredBed) bedRoom = structuredBed;
+  if (structuredName) boarderName = structuredName;
+  if (structuredAmount) amount = structuredAmount;
+  if (log.or_number) reference = log.or_number;
+  if (structuredName || structuredBed) {
+    summaryText = [boarderName, bedRoom, amount].filter(Boolean).join(' · ');
+  }
+
   const subjectPart =
     boarderName && bedRoom
       ? `${boarderName} (${bedRoom})`
@@ -471,6 +487,21 @@ export const AdminView: React.FC = () => {
     () => payments.filter((p) => p.payment_date.startsWith(selectedMonthKey)),
     [payments, selectedMonthKey]
   );
+
+  // Audit purpose (d): surface days with no cash logged, so gaps can't hide.
+  const monthGapDays = useMemo(() => {
+    const paidDays = new Set(monthPayments.map((p) => p.payment_date.slice(0, 10)));
+    const [year, month] = selectedMonthKey.split('-').map(Number);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const gaps: string[] = [];
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${selectedMonthKey}-${String(day).padStart(2, '0')}`;
+      if (iso > CURRENT_DEMO_DATE || paidDays.has(iso)) continue;
+      gaps.push(`${shortMonths[(month ?? 1) - 1]} ${day}`);
+    }
+    return gaps;
+  }, [monthPayments, selectedMonthKey]);
 
   const monthOccupiedCount = useMemo(() => {
     const currentDemoMonthKey = CURRENT_DEMO_DATE.slice(0, 7);
@@ -856,6 +887,22 @@ export const AdminView: React.FC = () => {
               <span className="whitespace-nowrap">Export Log</span>
             </button>
           </div>
+
+          {/* Cash Log Gaps — days in the month with no payment recorded */}
+          {monthPayments.length > 0 && monthGapDays.length > 0 && (
+            <div className="rounded-2xl bg-[#FEF3C7] p-4 shadow-xs">
+              <p className="text-left text-[13px] font-semibold text-[#92400E]">
+                Days with no cash logged ({monthGapDays.length})
+              </p>
+              <p className="tabular-nums mt-1 text-left text-[12.5px] leading-snug text-[#92400E]">
+                {monthGapDays.slice(0, 10).join(', ')}
+                {monthGapDays.length > 10 && ` · +${monthGapDays.length - 10} more`}
+              </p>
+              <p className="mt-1 text-left text-[12px] font-normal text-[#92400E]/80">
+                Check the paper ledger — days without an entry may mean missed collections or a day off.
+              </p>
+            </div>
+          )}
 
           {/* Monthly Audit Log Section */}
           <section className="rounded-2xl bg-[#FFFFFF] p-4 shadow-xs">

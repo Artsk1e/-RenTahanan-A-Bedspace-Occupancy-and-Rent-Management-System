@@ -12,7 +12,9 @@ import {
   X,
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
-import { ViewToggle } from '../components/ViewToggle';
+import { PageDots } from '../components/PageDots';
+import { ViewSelect } from '../components/ViewSelect';
+import { useSwipePages } from '../hooks/useSwipePages';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
 import { BillingStatement, BillingStatus, Payment, Tenant } from '../types/dorm';
 
@@ -76,6 +78,14 @@ interface BillingViewProps {
   onConsumeWalkInPayment?: () => void;
 }
 
+interface StartMonthPreview {
+  billingMonth: string;
+  dueDate: string;
+  pendingCount: number;
+  totalAmount: number;
+  complete: boolean;
+}
+
 export const BillingView: React.FC<BillingViewProps> = ({
   pendingWalkInPayment = false,
   onConsumeWalkInPayment,
@@ -87,17 +97,21 @@ export const BillingView: React.FC<BillingViewProps> = ({
     totalUnpaidBalances,
     getTenantUnpaidTotal,
     generateMonthlyBills,
+    previewNextBillingCycle,
     checkOverdueBills,
     recordCashPayment,
     nextSuggestedOrNumber,
   } = useApp();
 
   const [statusFilter, setStatusFilter] = useState<BillingFilter>('ALL');
+  const [tableMonth, setTableMonth] = useState<string | null>(null);
+  const [rowPage, setRowPage] = useState(1);
+  const [startMonthPreview, setStartMonthPreview] = useState<StartMonthPreview | null>(null);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
 
   // Payment Modal State (supports either a BillingStatement OR Walk-In Payment)
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
-  const [viewType, setViewType] = useState<'grid' | 'table'>('grid');
+  const [viewType, setViewType] = useState<'grid' | 'table' | 'cards'>('cards');
   const [paymentTarget, setPaymentTarget] = useState<BillingStatement | null>(null);
   const [walkInBillId, setWalkInBillId] = useState('');
   const [walkInQuery, setWalkInQuery] = useState('');
@@ -160,14 +174,56 @@ export const BillingView: React.FC<BillingViewProps> = ({
     return billingStatements.filter((b) => b.status === statusFilter);
   }, [billingStatements, statusFilter]);
 
+  // One month "page" at a time, newest first — shared by grid and table views.
+  const billingMonths = useMemo(() => {
+    return [...new Set(billingStatements.map((b) => b.billing_month))].sort((a, b) =>
+      b.localeCompare(a)
+    );
+  }, [billingStatements]);
+
+  const activeTableMonth =
+    tableMonth && billingMonths.includes(tableMonth) ? tableMonth : billingMonths[0] ?? null;
+
+  const monthStatements = useMemo(
+    () => filteredStatements.filter((b) => b.billing_month === activeTableMonth),
+    [filteredStatements, activeTableMonth]
+  );
+
+  // Swipe paging: 10 statements per page, shared by grid, table and cards views.
+  const ROWS_PER_PAGE = 10;
+  const totalRowPages = Math.max(1, Math.ceil(monthStatements.length / ROWS_PER_PAGE));
+  const safeRowPage = Math.min(rowPage, totalRowPages);
+  const pagedStatements = monthStatements.slice(
+    (safeRowPage - 1) * ROWS_PER_PAGE,
+    safeRowPage * ROWS_PER_PAGE
+  );
+
+  // Jump back to page 1 whenever the month or status filter changes.
+  useEffect(() => {
+    setRowPage(1);
+  }, [tableMonth, statusFilter]);
+
+  const goRowPage = (next: number) => {
+    setRowPage(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const swipeRowPages = useSwipePages(
+    () => safeRowPage < totalRowPages && goRowPage(safeRowPage + 1),
+    () => safeRowPage > 1 && goRowPage(safeRowPage - 1)
+  );
+
   const handleGenerateBills = () => {
     const res = generateMonthlyBills();
+    setStartMonthPreview(null);
     if (res.createdCount > 0) {
       setActionBanner(
-        `Created ${res.createdCount} ${res.createdCount === 1 ? 'bill' : 'bills'} for ${formatBillingMonthShort(res.billingMonth)} and notified boarders.`
+        `Started ${formatBillingMonthShort(res.billingMonth)}: created ${res.createdCount} ${res.createdCount === 1 ? 'bill' : 'bills'} and notified boarders.`
       );
     } else {
-      setActionBanner(`All active contracts already have statements for ${formatBillingMonthShort(res.billingMonth)}.`);
+      setActionBanner(
+        `You've already started ${formatBillingMonthShort(res.billingMonth)} — every active boarder already has a bill. Nothing was created.`
+      );
     }
   };
 
@@ -329,12 +385,37 @@ export const BillingView: React.FC<BillingViewProps> = ({
 
   return (
     <div className="space-y-4 pb-28 @4xl:pb-6">
-      {/* Header */}
-      <div className="mt-5 flex items-center justify-between">
-        <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
-          Billing
-        </h1>
-        <ViewToggle view={viewType} onToggle={setViewType} />
+      {/* Page Header: title + month summary + month select + view select */}
+      <div className="mt-5 flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
+            Billing
+          </h1>
+          <p className="mt-1 text-[13px] tabular-nums text-[#57534E]">
+            {activeTableMonth
+              ? `${formatBillingMonthShort(activeTableMonth)} · ${monthStatements.length} ${
+                  monthStatements.length === 1 ? 'entry' : 'entries'
+                } · ${
+                  monthStatements.filter((b) => b.status !== BillingStatus.PAID).length
+                } unpaid`
+              : 'No billing months yet'}
+          </p>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          <select
+            aria-label="Billing month"
+            value={activeTableMonth ?? ''}
+            onChange={(e) => setTableMonth(e.target.value)}
+            className="h-11 min-h-[44px] max-w-[140px] rounded-xl border border-[#1C1917]/10 bg-[#FFFFFF] px-3 text-[13px] font-semibold text-[#1C1917] shadow-xs"
+          >
+            {billingMonths.map((m) => (
+              <option key={m} value={m}>
+                {formatBillingMonthShort(m)}
+              </option>
+            ))}
+          </select>
+          <ViewSelect view={viewType} onChange={setViewType} />
+        </div>
       </div>
 
       {/* Hero Collection Card + Compact Status Pills */}
@@ -342,13 +423,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
         <div className="flex items-end justify-between gap-4">
           <div className="text-left">
             <p className="text-[13px] font-normal text-[#57534E]">Total Collected</p>
-            <p className="font-display tabular-nums mt-1 text-2xl font-semibold leading-none tracking-[-0.02em] text-[#15803D]">
+            <p className="tabular-nums mt-1 text-2xl font-semibold leading-none tracking-[-0.02em] text-[#15803D]">
               {formatPeso(totalCollected)}
             </p>
           </div>
           <div className="text-right">
             <p className="text-[13px] font-normal text-[#57534E]">Outstanding</p>
-            <p className="font-display tabular-nums mt-1 text-2xl font-semibold leading-none tracking-[-0.02em] text-[#DC2626]">
+            <p className="tabular-nums mt-1 text-2xl font-semibold leading-none tracking-[-0.02em] text-[#DC2626]">
               {formatPeso(totalUnpaidBalances)}
             </p>
           </div>
@@ -395,15 +476,15 @@ export const BillingView: React.FC<BillingViewProps> = ({
         </div>
       </div>
 
-      {/* Top Action Buttons: Generate Bills & Check Overdue */}
+      {/* Top Action Buttons: Start New Month & Check Overdue */}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={handleGenerateBills}
+          onClick={() => setStartMonthPreview(previewNextBillingCycle())}
           className="flex h-12 min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#1C1917] px-3 text-[14px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
         >
           <FilePlus2 className="h-4 w-4 shrink-0" />
-          <span className="whitespace-nowrap">Generate Bills</span>
+          <span className="whitespace-nowrap">Start New Month</span>
         </button>
 
         <button
@@ -458,42 +539,49 @@ export const BillingView: React.FC<BillingViewProps> = ({
         })}
       </div>
 
-      {/* Ledger List (Grid Cards or High-Density Table) */}
+      {/* Ledger List (Grid Cards or High-Density Table) — one month at a time */}
       <div className="space-y-4">
-        {filteredStatements.length === 0 ? (
+        {monthStatements.length === 0 ? (
           <div className="rounded-2xl bg-[#FFFFFF] p-6 text-center shadow-xs">
             <p className="text-[16px] font-semibold text-[#1C1917]">No billing statements found</p>
-            <p className="mt-1 text-[13px] text-[#57534E]">Try adjusting the status filter above.</p>
+            <p className="mt-1 text-[13px] text-[#57534E]">
+              {activeTableMonth
+                ? `Nothing to show for ${formatBillingMonthShort(activeTableMonth)} with the current status filter.`
+                : 'Try adjusting the status filter above.'}
+            </p>
           </div>
         ) : viewType === 'table' ? (
-          <div className="overflow-x-auto rounded-2xl bg-white shadow-xs">
+          <div className="overflow-x-auto rounded-2xl bg-white border border-[#1C1917]/[0.06]">
             <table className="w-full border-collapse text-left">
               <thead>
-                <tr className="border-b border-[#1C1917]/10 text-[12px] font-semibold text-[#57534E]">
-                  <th className="p-3.5">Month</th>
-                  <th className="p-3.5">Tenant</th>
-                  <th className="p-3.5">Due Date</th>
-                  <th className="p-3.5">Amount Due</th>
-                  <th className="p-3.5">Status</th>
-                  <th className="p-3.5 text-right">Action</th>
+                <tr className="border-b border-[#1C1917]/10 text-[11px] font-semibold text-[#57534E] uppercase tracking-wider">
+                  <th className="px-4 py-3">Tenant</th>
+                  <th className="px-4 py-3">Bed</th>
+                  <th className="px-4 py-3">Due</th>
+                  <th className="px-4 py-3 text-right">Amount</th>
+                  <th className="px-4 py-3">OR#</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#1C1917]/5 text-[13px]">
-                {filteredStatements.map((stmt) => {
+              <tbody className="divide-y divide-[#1C1917]/[0.06] text-[13px]">
+                {pagedStatements.map((stmt) => {
                   const tenant = tenants.find((t) => t.id === stmt.tenant_id);
                   const isPaid = stmt.status === BillingStatus.PAID;
                   const isOverdue = stmt.status === BillingStatus.OVERDUE;
+                  const paidOr = payments.find((p) => p.billing_statement_id === stmt.id)?.or_number;
                   return (
                     <tr key={stmt.id} className="hover:bg-[#F6F3EA]/50">
-                      <td className="p-3.5 font-medium text-[#1C1917]">{stmt.billing_month}</td>
-                      <td className="p-3.5 font-semibold">
-                        {tenant ? `${tenant.first_name} ${tenant.last_name}` : 'Unknown'}
+                      <td className="px-4 py-2.5 font-semibold text-[#1C1917]">
+                        {tenant ? `${tenant.first_name} ${tenant.last_name}` : 'Boarder'}
                       </td>
-                      <td className="p-3.5 tabular-nums text-[#57534E]">{formatShortDate(stmt.due_date)}</td>
-                      <td className="p-3.5 tabular-nums font-semibold">{formatPeso(stmt.amount_due)}</td>
-                      <td className="p-3.5">
+                      <td className="px-4 py-2.5 text-[#1C1917]">{stmt.bed_code}</td>
+                      <td className="px-4 py-2.5 tabular-nums text-[#57534E]">{formatShortDate(stmt.due_date)}</td>
+                      <td className="px-4 py-2.5 tabular-nums text-right font-semibold text-[#1C1917]">{formatPeso(stmt.amount_due)}</td>
+                      <td className="px-4 py-2.5 tabular-nums text-[#57534E]">{paidOr ?? '—'}</td>
+                      <td className="px-4 py-2.5">
                         <span
-                          className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
                             isPaid
                               ? 'bg-[#DCFCE7] text-[#15803D]'
                               : isOverdue
@@ -504,19 +592,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
                           {stmt.status}
                         </span>
                       </td>
-                      <td className="p-3.5 text-right">
-                        {!isPaid && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPaymentTarget(stmt);
-                              setPaymentModalOpen(true);
-                            }}
-                            className="text-[12px] font-semibold text-[#1D63DC] hover:underline"
-                          >
-                            Record Payment
-                          </button>
-                        )}
+                      <td className="px-4 py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openStatement(stmt)}
+                          className="text-[12px] font-semibold text-[#1D63DC] hover:underline"
+                        >
+                          {isPaid ? 'Receipt' : 'Record'}
+                        </button>
                       </td>
                     </tr>
                   );
@@ -524,66 +607,187 @@ export const BillingView: React.FC<BillingViewProps> = ({
               </tbody>
             </table>
           </div>
-        ) : (
-          filteredStatements.map((stmt) => {
-            const tenant = tenants.find((t) => t.id === stmt.tenant_id);
-            const isPaid = stmt.status === BillingStatus.PAID;
-            const isOverdue = stmt.status === BillingStatus.OVERDUE;
+        ) : viewType === 'cards' ? (
+          <div className="space-y-3" {...swipeRowPages}>
+            {pagedStatements.map((stmt) => {
+              const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+              const isPaid = stmt.status === BillingStatus.PAID;
+              const isOverdue = stmt.status === BillingStatus.OVERDUE;
 
-            const pillStyles = isPaid
-              ? 'bg-[#DCFCE7] text-[#15803D]'
-              : isOverdue
-              ? 'bg-[#FEE2E2] text-[#DC2626]'
-              : 'bg-[#EBDDB8] text-[#1C1917]';
+              const pillStyles = isPaid
+                ? 'bg-[#DCFCE7] text-[#15803D]'
+                : isOverdue
+                ? 'bg-[#FEE2E2] text-[#DC2626]'
+                : 'bg-[#EBDDB8] text-[#1C1917]';
 
-            return (
-            <button
-              key={stmt.id}
-              type="button"
-              onClick={() => openStatement(stmt)}
-              className="w-full rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs transition-transform active:scale-[0.99]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="tabular-nums text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-                      {stmt.bed_code}
-                    </span>
-                    <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${pillStyles}`}>
-                      {stmt.status}
-                    </span>
+              return (
+                <button
+                  key={stmt.id}
+                  type="button"
+                  onClick={() => openStatement(stmt)}
+                  className="w-full rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs transition-transform active:scale-[0.99]"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="tabular-nums text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+                          {stmt.bed_code}
+                        </span>
+                        <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-semibold ${pillStyles}`}>
+                          {stmt.status}
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-[14px] font-semibold text-[#1C1917]">
+                        {tenant ? `${tenant.first_name} ${tenant.last_name}` : 'Boarder'}
+                      </p>
+                      <p className="tabular-nums text-[12px] font-normal text-[#57534E]">
+                        {formatBillingMonthShort(stmt.billing_month)} · Due {formatShortDate(stmt.due_date)}
+                      </p>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <p className="tabular-nums text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+                        {formatPeso(stmt.amount_due)}
+                      </p>
+                      <p className="mt-1 text-[12px] font-semibold text-[#1D63DC]">
+                        {isPaid ? 'View Receipt' : 'Record Cash'}
+                      </p>
+                    </div>
                   </div>
-                  <p className="mt-1 truncate text-[14px] font-semibold text-[#1C1917]">
-                    {tenant ? `${tenant.first_name} ${tenant.last_name}` : 'Boarder'}
-                  </p>
-                  <p className="tabular-nums text-[12px] font-normal text-[#57534E]">
-                    {formatBillingMonthShort(stmt.billing_month)} · Due {formatShortDate(stmt.due_date)}
-                  </p>
-                </div>
 
-                <div className="shrink-0 text-right">
-                  <p className="tabular-nums text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-                    {formatPeso(stmt.amount_due)}
-                  </p>
-                  <p className="mt-1 text-[12px] font-semibold text-[#1D63DC]">
-                    {isPaid ? 'View Receipt' : 'Record Cash'}
-                  </p>
-                </div>
-              </div>
+                  {isOverdue && stmt.eviction_eligible_date && (
+                    <div className="mt-3 border-t border-[#1C1917]/[0.06] pt-2 text-left text-[12px] font-normal text-[#DC2626]">
+                      <span className="tabular-nums">
+                        {stmt.overdue_warning_count}{' '}
+                        {stmt.overdue_warning_count === 1 ? 'warning' : 'warnings'} · Final deadline{' '}
+                        {formatFullShortDate(stmt.eviction_eligible_date)}
+                      </span>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-2xl bg-[#FFFFFF] border border-[#1C1917]/[0.06] overflow-hidden" {...swipeRowPages}>
+            {/* One-line ledger rows for the selected month */}
+            <div className="divide-y divide-[#1C1917]/[0.06]">
+              {pagedStatements.map((stmt) => {
+                const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+                const isPaid = stmt.status === BillingStatus.PAID;
+                const isOverdue = stmt.status === BillingStatus.OVERDUE;
+                const paidOr = payments.find((p) => p.billing_statement_id === stmt.id)?.or_number;
 
-              {isOverdue && stmt.eviction_eligible_date && (
-                <div className="mt-3 border-t border-[#1C1917]/[0.06] pt-2 text-left text-[12px] font-normal text-[#DC2626]">
-                  <span className="tabular-nums">
-                    {stmt.overdue_warning_count}{' '}
-                    {stmt.overdue_warning_count === 1 ? 'warning' : 'warnings'} · Final deadline{' '}
-                    {formatFullShortDate(stmt.eviction_eligible_date)}
-                  </span>
-                </div>
-              )}
-            </button>
-          );
-        }))}
+                return (
+                  <button
+                    key={stmt.id}
+                    type="button"
+                    onClick={() => openStatement(stmt)}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-[#F6F3EA]/50"
+                  >
+                    <div className="min-w-0">
+                      <span className="text-[13px] font-semibold text-[#1C1917]">
+                        {tenant ? `${tenant.first_name} ${tenant.last_name}` : 'Boarder'}
+                      </span>
+                      <span className="ml-2 text-[12px] text-[#57534E]">Bed {stmt.bed_code}</span>
+                      {isOverdue && (
+                        <span className="ml-2 text-[11px] font-semibold uppercase tracking-wider text-[#DC2626]">
+                          Overdue
+                        </span>
+                      )}
+                      <p className="text-[11px] tabular-nums text-[#57534E]">
+                        Due {formatShortDate(stmt.due_date)}
+                        {isPaid && paidOr ? ` · OR ${paidOr}` : ''}
+                        {!isPaid && !isOverdue ? ' · Unpaid' : ''}
+                        {isOverdue && stmt.eviction_eligible_date
+                          ? ` · Final ${formatFullShortDate(stmt.eviction_eligible_date)}`
+                          : ''}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="tabular-nums text-[13px] font-semibold text-[#1C1917]">
+                        {formatPeso(stmt.amount_due)}
+                      </p>
+                      <p className="text-[11px] font-medium text-[#1D63DC]">
+                        {isPaid ? 'Receipt' : 'Record'}
+                      </p>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
+
+      <PageDots page={safeRowPage} totalPages={totalRowPages} onPageChange={goRowPage} />
+
+      {/* Start New Month: preview + failsafe before generating */}
+      {startMonthPreview && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
+          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
+            {startMonthPreview.complete ? (
+              <>
+                <h3 className="text-[20px] font-semibold text-[#1C1917]">Already started</h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-[#57534E]">
+                  You've already generated bills for{' '}
+                  <span className="font-semibold text-[#1C1917]">
+                    {formatBillingMonthShort(startMonthPreview.billingMonth)}
+                  </span>
+                  . Every active boarder already has a statement for it — nothing was created.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setStartMonthPreview(null)}
+                  className="mt-5 h-12 min-h-[48px] w-full rounded-xl bg-[#F6F3EA] text-[14px] font-semibold text-[#1C1917] transition-transform active:scale-[0.98]"
+                >
+                  Close
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="text-[13px] font-normal text-[#57534E]">Start New Month</p>
+                <h3 className="text-[24px] font-semibold leading-tight text-[#1C1917]">
+                  {startMonthPreview.billingMonth}
+                </h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-[#57534E]">
+                  This creates the rent due for every active boarder and notifies them. Bundled utilities are included.
+                </p>
+                <dl className="mt-4 divide-y divide-[#1C1917]/[0.06] rounded-xl bg-[#F6F3EA]/50 px-4 text-[13px]">
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-[#57534E]">Boarders to bill</dt>
+                    <dd className="font-semibold tabular-nums text-[#1C1917]">{startMonthPreview.pendingCount}</dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-[#57534E]">Total due</dt>
+                    <dd className="font-semibold tabular-nums text-[#1C1917]">{formatPeso(startMonthPreview.totalAmount)}</dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2.5">
+                    <dt className="text-[#57534E]">Due date</dt>
+                    <dd className="font-semibold tabular-nums text-[#1C1917]">{formatFullShortDate(startMonthPreview.dueDate)}</dd>
+                  </div>
+                </dl>
+                <div className="mt-5 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setStartMonthPreview(null)}
+                    className="h-12 min-h-[48px] rounded-xl bg-[#F6F3EA] text-[14px] font-semibold text-[#1C1917] transition-transform active:scale-[0.98]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGenerateBills}
+                    className="h-12 min-h-[48px] rounded-xl bg-[#1C1917] text-[14px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
+                  >
+                    Start Month
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Record Cash Payment Modal (Bill OR Walk-In) */}
       {paymentModalOpen && (
@@ -596,7 +800,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                     ? `Bed ${paymentTarget.bed_code} · ${paymentTarget.billing_month}`
                     : 'Desk Cash Entry'}
                 </p>
-                <h3 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
+                <h3 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
                   {paymentTarget ? 'Record Cash Payment' : 'Walk-In Payment'}
                 </h3>
                 {paymentTarget && (
@@ -649,7 +853,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <span className="text-[15px] font-semibold text-[#1C1917]">
                     Total Due
                   </span>
-                  <span className="font-display tabular-nums text-right text-[20px] font-semibold text-[#1C1917]">
+                  <span className="tabular-nums text-right text-[20px] font-semibold text-[#1C1917]">
                     {formatPeso(paymentTarget.amount_due)}
                   </span>
                 </div>
@@ -949,7 +1153,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   <p className="text-[12px] font-normal text-[#57534E]">
                     Evelyn&apos;s Lady&apos;s Dormitory
                   </p>
-                  <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+                  <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
                     Digital Receipt
                   </h3>
                 </div>

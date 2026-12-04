@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,7 +7,9 @@ import {
   X,
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
+import { PageDots } from '../components/PageDots';
 import { useApp } from '../context/AppContext';
+import { useSwipePages } from '../hooks/useSwipePages';
 import { Tenant, TenantStatus, UserRole } from '../types/dorm';
 
 const FORCED_REASONS = [
@@ -44,6 +46,7 @@ export const MoveOutView: React.FC = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<'ACTIVE' | 'DEBTS'>('ACTIVE');
+  const [listPage, setListPage] = useState(1);
   const [selectedTenant, setSelectedTenant] = useState<Tenant | null>(null);
   const [forcedReason, setForcedReason] = useState<string>(FORCED_REASONS[0]);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -93,6 +96,34 @@ export const MoveOutView: React.FC = () => {
       return fullName.includes(q) || t.contact_number.toLowerCase().includes(q);
     });
   }, [flaggedTenants, searchQuery]);
+
+  // Swipe paging: 10 cards per page, whichever list is showing.
+  const LIST_PAGE_SIZE = 10;
+  const shownList =
+    activeFilter === 'ACTIVE'
+      ? activeBoarders.map((t) => ({ kind: 'boarder' as const, tenant: t }))
+      : filteredFlaggedTenants.map((t) => ({ kind: 'debt' as const, tenant: t }));
+  const totalListPages = Math.max(1, Math.ceil(shownList.length / LIST_PAGE_SIZE));
+  const safeListPage = Math.min(listPage, totalListPages);
+  const pagedList = shownList.slice(
+    (safeListPage - 1) * LIST_PAGE_SIZE,
+    safeListPage * LIST_PAGE_SIZE
+  );
+
+  // Jump back to page 1 whenever the search or filter changes.
+  useEffect(() => {
+    setListPage(1);
+  }, [searchQuery, activeFilter]);
+
+  const goListPage = (next: number) => {
+    setListPage(next);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const swipeListPages = useSwipePages(
+    () => safeListPage < totalListPages && goListPage(safeListPage + 1),
+    () => safeListPage > 1 && goListPage(safeListPage - 1)
+  );
 
   const getDebtMetaLine = (person: Tenant): string => {
     const latestBill = billingStatements.find((b) => b.tenant_id === person.id);
@@ -256,13 +287,15 @@ export const MoveOutView: React.FC = () => {
       </div>
 
       {activeFilter === 'ACTIVE' ? (
-        <section className="space-y-4">
+        <section className="space-y-4" {...swipeListPages}>
           {activeBoarders.length === 0 ? (
             <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
               No matching active boarders.
             </div>
           ) : (
-            activeBoarders.map((boarder) => {
+            pagedList
+              .filter((item) => item.kind === 'boarder')
+              .map(({ tenant: boarder }) => {
               const bedCode = boarder.bed_id ? bedMap.get(boarder.bed_id) ?? '—' : '—';
               const depositPaid = activeContractMap.get(boarder.id)?.deposit_paid ?? 0;
               const unpaidTotal = getTenantUnpaidTotal(boarder.id);
@@ -298,13 +331,15 @@ export const MoveOutView: React.FC = () => {
           )}
         </section>
       ) : (
-        <section className="space-y-4">
+        <section className="space-y-4" {...swipeListPages}>
           {filteredFlaggedTenants.length === 0 ? (
             <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
               No unpaid move-out debts
             </div>
           ) : (
-            filteredFlaggedTenants.map((person) => (
+            pagedList
+              .filter((item) => item.kind === 'debt')
+              .map(({ tenant: person }) => (
               <div
                 key={person.id}
                 className="rounded-2xl bg-[#FEE2E2] p-4 shadow-xs"
@@ -344,6 +379,8 @@ export const MoveOutView: React.FC = () => {
           )}
         </section>
       )}
+
+      <PageDots page={safeListPage} totalPages={totalListPages} onPageChange={goListPage} />
 
       {/* Move-Out Clearance Modal */}
       {selectedTenant && (
