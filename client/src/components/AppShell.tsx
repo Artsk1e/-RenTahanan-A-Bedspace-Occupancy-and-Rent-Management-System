@@ -1,8 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BedDouble,
   Bell,
-  CheckCheck,
   CreditCard,
   DoorOpen,
   History,
@@ -10,9 +9,9 @@ import {
   Receipt,
   Settings,
   UserCheck,
-  X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { NotificationPanel } from './NotificationPanel';
 import { AppTab, UserRole } from '../types/dorm';
 import { AdminView } from '../views/AdminView';
 import { BillingView } from '../views/BillingView';
@@ -54,12 +53,33 @@ export const AppShell: React.FC = () => {
     unreadNotificationCount,
     markNotificationRead,
     markAllNotificationsRead,
+    viewMode,
   } = useApp();
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [centerMenuOpen, setCenterMenuOpen] = useState(false);
   const [pendingAssignPicker, setPendingAssignPicker] = useState(false);
   const [pendingWalkInPayment, setPendingWalkInPayment] = useState(false);
+
+  // Desktop popover: close on outside click or Escape (mobile sheet uses backdrop + X).
+  const notifAreaRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!notifOpen || viewMode !== 'desktop') return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (notifAreaRef.current && !notifAreaRef.current.contains(event.target as Node)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [notifOpen, viewMode]);
 
   if (!currentUser) return null;
 
@@ -199,12 +219,14 @@ export const AppShell: React.FC = () => {
           <span className="text-[#1C1917]">Tahanan</span>
         </span>
 
-        {/* Right side: Notification Bell Button Only */}
-        <div className="relative flex shrink-0 items-center">
+        {/* Right side: Notification Bell anchored top-right */}
+        <div ref={notifAreaRef} className="relative ml-auto flex shrink-0 items-center">
           <button
             type="button"
-            onClick={() => setNotifOpen(true)}
+            onClick={() => setNotifOpen((open) => !open)}
             aria-label={`Notifications (${unreadNotificationCount} unread)`}
+            aria-expanded={notifOpen}
+            aria-haspopup="dialog"
             className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#1C1917] shadow-sm transition-transform active:scale-95"
           >
             <Bell className="h-4 w-4" />
@@ -214,8 +236,52 @@ export const AppShell: React.FC = () => {
               </span>
             )}
           </button>
+
+          {/* Desktop: anchored popover dropping from the bell */}
+          {notifOpen && viewMode === 'desktop' && (
+            <div
+              role="dialog"
+              aria-label="Notifications"
+              className="absolute right-0 top-full z-50 mt-2 w-[360px]"
+            >
+              <NotificationPanel
+                notifications={visibleNotifications}
+                unreadCount={unreadNotificationCount}
+                variant="popover"
+                onMarkRead={markNotificationRead}
+                onMarkAllRead={markAllNotificationsRead}
+                onClose={() => setNotifOpen(false)}
+              />
+            </div>
+          )}
         </div>
       </header>
+
+      {/* Mobile: top sheet notifications (drops from the top, familiar drawer feel) */}
+      {notifOpen && viewMode === 'mobile' && (
+        <div className="absolute inset-0 z-50 flex items-start bg-black/40 backdrop-blur-[2px]">
+          <button
+            type="button"
+            aria-label="Close notifications"
+            onClick={() => setNotifOpen(false)}
+            className="absolute inset-0 h-full w-full cursor-default"
+          />
+          <div
+            role="dialog"
+            aria-label="Notifications"
+            className="relative z-10 w-full px-3 pt-3"
+          >
+            <NotificationPanel
+              notifications={visibleNotifications}
+              unreadCount={unreadNotificationCount}
+              variant="sheet"
+              onMarkRead={markNotificationRead}
+              onMarkAllRead={markAllNotificationsRead}
+              onClose={() => setNotifOpen(false)}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Main Scrollable Content */}
       <main className="no-scrollbar flex-1 overflow-y-auto px-4 pt-2 pb-28 @4xl:mx-auto @4xl:w-full @4xl:max-w-5xl @4xl:px-8 @4xl:pt-6 @4xl:pb-12 print:overflow-visible print:p-0">
@@ -374,81 +440,6 @@ export const AppShell: React.FC = () => {
             </button>
           </div>
         </>
-      )}
-
-      {/* Slide-Over Notification Drawer */}
-      {notifOpen && (
-        <div className="absolute inset-0 z-50 flex justify-end bg-black/40 backdrop-blur-[2px]">
-          <div className="flex h-full w-[88%] max-w-[340px] flex-col bg-[#F6F3EA] shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#1C1917]/10 bg-[#F6F3EA] px-4 py-3">
-              <div>
-                <h2 className="font-display text-[20px] font-semibold tracking-[-0.02em] text-[#1C1917]">
-                  Notifications
-                </h2>
-                <p className="tabular-nums text-[12px] font-normal text-[#57534E]">
-                  {unreadNotificationCount} unread
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {unreadNotificationCount > 0 && (
-                  <button
-                    type="button"
-                    onClick={markAllNotificationsRead}
-                    aria-label="Mark all notifications as read"
-                    className="flex h-12 min-h-[48px] items-center gap-1 rounded-full bg-[#FFFFFF] px-3 text-[12px] font-semibold text-[#1C1917] shadow-xs"
-                  >
-                    <CheckCheck className="h-4 w-4" />
-                    <span>Clear</span>
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setNotifOpen(false)}
-                  aria-label="Close notifications"
-                  className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#FFFFFF] text-[#1C1917] shadow-xs"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="no-scrollbar flex-1 space-y-2 overflow-y-auto p-4">
-              {visibleNotifications.length === 0 ? (
-                <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
-                  You have no notifications right now.
-                </div>
-              ) : (
-                visibleNotifications.map((notif) => (
-                  <button
-                    key={notif.id}
-                    type="button"
-                    onClick={() => markNotificationRead(notif.id)}
-                    className={`w-full rounded-2xl p-4 text-left shadow-xs transition-colors ${
-                      notif.is_read ? 'bg-[#FFFFFF]/75' : 'bg-[#FFFFFF]'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="text-[15px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-                        {notif.title}
-                      </p>
-                      {!notif.is_read && (
-                        <span className="shrink-0 text-[12px] font-semibold text-[#DC2626]">
-                          New
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-1 text-[14px] leading-snug text-[#57534E]">
-                      {notif.message}
-                    </p>
-                    <p className="tabular-nums mt-2 text-[12px] font-normal text-[#57534E]/80">
-                      {notif.created_at.slice(0, 10)}
-                    </p>
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
       )}
       </div>
     </div>
