@@ -61,7 +61,7 @@ export const SignupScreen: React.FC = () => {
   return (
     <div className="flex h-full w-full flex-col bg-[#F6F3EA]">
       {/* Sticky Top Bar */}
-      <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-2">
+      <div className="mx-auto flex w-full max-w-[560px] shrink-0 items-center justify-between px-4 pt-3 pb-2 @4xl:pt-8">
         <button
           type="button"
           onClick={() => navigate('/login')}
@@ -72,11 +72,14 @@ export const SignupScreen: React.FC = () => {
         </button>
       </div>
 
-      {/* Scrollable Form Body */}
-      <div className="no-scrollbar flex-1 overflow-y-auto px-4 pb-8 pt-2">
-        <h1 className="font-display text-left text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
+      {/* Scrollable Form Body (centered column on desktop) */}
+      <div className="no-scrollbar mx-auto w-full max-w-[560px] flex-1 overflow-y-auto px-4 pb-8 pt-2 @4xl:pb-12 @4xl:pt-4">
+        <h1 className="font-display text-left text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917] @4xl:text-[28px]">
           Create Account
         </h1>
+        <p className="mt-1 text-left text-[13px] font-normal text-[#57534E] @4xl:text-[14px]">
+          Register as a boarder — the caretaker will assign your bed after approval.
+        </p>
 
         {formError && (
           <div
@@ -87,44 +90,42 @@ export const SignupScreen: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-4 rounded-2xl bg-[#FFFFFF] p-4 shadow-xs">
-          <div className="space-y-[18px]">
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label
-                  htmlFor="first_name"
-                  className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
-                >
-                  First Name
-                </label>
-                <input
-                  id="first_name"
-                  name="first_name"
-                  type="text"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                  placeholder="Angela"
-                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                />
-              </div>
+        <form onSubmit={handleSubmit} className="mt-4 rounded-2xl bg-[#FFFFFF] p-4 shadow-xs @4xl:p-6">
+          <div className="space-y-[18px] @4xl:grid @4xl:grid-cols-2 @4xl:gap-x-4 @4xl:space-y-0">
+            <div>
+              <label
+                htmlFor="first_name"
+                className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+              >
+                First Name
+              </label>
+              <input
+                id="first_name"
+                name="first_name"
+                type="text"
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                placeholder="Angela"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
+            </div>
 
-              <div>
-                <label
-                  htmlFor="last_name"
-                  className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
-                >
-                  Last Name
-                </label>
-                <input
-                  id="last_name"
-                  name="last_name"
-                  type="text"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                  placeholder="Santos"
-                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                />
-              </div>
+            <div>
+              <label
+                htmlFor="last_name"
+                className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+              >
+                Last Name
+              </label>
+              <input
+                id="last_name"
+                name="last_name"
+                type="text"
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                placeholder="Santos"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
             </div>
 
             <div>

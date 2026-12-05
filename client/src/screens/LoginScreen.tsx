@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, AlertCircle, Building2 } from 'lucide-react';
+import { BrandMark } from '../components/BrandMark';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types/dorm';
 
@@ -21,9 +22,9 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#FFFFFF]">
-      {/* Unobstructed Top Dorm Exterior Photo */}
-      <div className="relative h-[38%] min-h-[240px] w-full shrink-0 overflow-hidden bg-[#292524]">
+    <div className="relative flex h-full w-full flex-col bg-[#FFFFFF] @4xl:items-center @4xl:justify-center @4xl:bg-[#292524]">
+      {/* Unobstructed Top Dorm Exterior Photo (mobile top band / desktop full-bleed backdrop) */}
+      <div className="relative h-[38%] min-h-[240px] w-full shrink-0 overflow-hidden bg-[#292524] @4xl:absolute @4xl:inset-0 @4xl:h-full @4xl:min-h-0">
         {!imgError ? (
           <img
             src="/assets/dorm-exterior.png"
@@ -37,11 +38,22 @@ export const LoginScreen: React.FC = () => {
             <Building2 className="h-12 w-12" />
           </div>
         )}
+        {/* Soft scrim so the floating card reads clearly over the photo */}
+        <div className="hidden @4xl:absolute @4xl:inset-0 @4xl:block @4xl:bg-[#1C1917]/30" />
       </div>
 
-      {/* Overlapping #FFFFFF rounded-t-[32px] card */}
-      <div className="relative z-10 -mt-7 flex flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-[#FFFFFF] px-5 pt-6 pb-6 shadow-md">
-        <h1 className="font-display text-left text-2xl font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
+      {/* Overlapping bottom-sheet card (mobile) / centered floating panel (desktop) */}
+      <div className="relative z-10 -mt-7 flex flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-[#FFFFFF] px-5 pt-6 pb-6 shadow-md @4xl:mt-0 @4xl:max-h-[92%] @4xl:w-[420px] @4xl:flex-none @4xl:rounded-[24px] @4xl:px-8 @4xl:pt-8 @4xl:pb-8 @4xl:shadow-2xl">
+        {/* Desktop-only brand moment above the form */}
+        <div className="hidden @4xl:flex @4xl:items-center @4xl:gap-3">
+          <BrandMark size={40} variant="charcoal" />
+          <span className="text-[18px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+            <span className="text-[#C59B27]">Ren</span>
+            <span>Tahanan</span>
+          </span>
+        </div>
+
+        <h1 className="font-display text-left text-2xl font-semibold leading-tight tracking-[-0.02em] text-[#1C1917] @4xl:mt-4">
           Log In
         </h1>
 
