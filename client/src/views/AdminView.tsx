@@ -12,6 +12,7 @@ import {
 import { formatPeso } from '../components/BrandMark';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
 import { ViewModeToggle } from '../components/ViewModeToggle';
+import { Modal } from '../components/Modal';
 import {
   ActivityLog,
   BedStatus,
@@ -717,7 +718,7 @@ export const AdminView: React.FC = () => {
       </div>
 
       {adminToast && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-xs">
+        <div className="flex items-center justify-between gap-2 rounded-2xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-xs anim-slide-down">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{adminToast}</span>
@@ -1151,9 +1152,13 @@ export const AdminView: React.FC = () => {
       </section>
 
       {/* Confirm Delete Tenant Account Modal */}
-      {deleteTenantTarget && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={Boolean(deleteTenantTarget)}
+        onClose={() => setDeleteTenantTarget(null)}
+        panelClass="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl"
+      >
+        {deleteTenantTarget && (
+          <>
             <div className="flex items-start justify-between">
               <div className="text-left">
                 <p className="text-[12px] font-normal text-[#57534E]">
@@ -1207,15 +1212,18 @@ export const AdminView: React.FC = () => {
                 Delete Tenant
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
 
     {/* Printable Monthly Audit Report Modal */}
-    {printModalOpen && (
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none">
-        <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl print:max-h-none print:max-w-none print:w-full print:overflow-visible print:rounded-none print:shadow-none">
+    <Modal
+      isOpen={printModalOpen}
+      onClose={() => setPrintModalOpen(false)}
+      backdropClass="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4 anim-fade-in print:static print:block print:bg-white print:p-0 print:backdrop-blur-none"
+      panelClass="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl print:max-h-none print:max-w-none print:w-full print:overflow-visible print:rounded-none print:shadow-none"
+    >
           {/* Modal Header */}
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/10 px-5 pt-5 pb-3.5 print:border-[#1C1917]/20 print:px-0 print:pt-0">
             <div className="min-w-0 text-left">
@@ -1366,9 +1374,7 @@ export const AdminView: React.FC = () => {
               <span>Print Now</span>
             </button>
           </div>
-        </div>
-      </div>
-    )}
+    </Modal>
     </>
   );
 };
