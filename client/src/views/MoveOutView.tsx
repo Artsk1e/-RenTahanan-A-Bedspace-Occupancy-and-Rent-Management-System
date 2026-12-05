@@ -51,6 +51,8 @@ export const MoveOutView: React.FC = () => {
   const [forcedReason, setForcedReason] = useState<string>(FORCED_REASONS[0]);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
+  // Two-step confirmation: first tap arms the button, second tap executes.
+  const [confirmArmed, setConfirmArmed] = useState(false);
 
   const isOwner = currentUser?.role === UserRole.OWNER;
 
@@ -156,6 +158,7 @@ export const MoveOutView: React.FC = () => {
       tenant.eviction_eligible_date ? FORCED_REASONS[0] : FORCED_REASONS[2]
     );
     setCheckoutError(null);
+    setConfirmArmed(false);
   };
 
   const selectedDeposit = selectedTenant
@@ -170,6 +173,11 @@ export const MoveOutView: React.FC = () => {
 
   const handleNormalMoveOut = () => {
     if (!selectedTenant) return;
+    if (!confirmArmed) {
+      setConfirmArmed(true);
+      return;
+    }
+    setConfirmArmed(false);
     setCheckoutError(null);
     const res = processNormalMoveOut(selectedTenant.id);
     if (!res.ok) {
@@ -184,6 +192,11 @@ export const MoveOutView: React.FC = () => {
 
   const handleForcedMoveOut = () => {
     if (!selectedTenant || !isOwner) return;
+    if (!confirmArmed) {
+      setConfirmArmed(true);
+      return;
+    }
+    setConfirmArmed(false);
     setCheckoutError(null);
     const res = processForcedMoveOut(selectedTenant.id, forcedReason);
     if (!res.ok) {
@@ -400,7 +413,10 @@ export const MoveOutView: React.FC = () => {
               </div>
               <button
                 type="button"
-                onClick={() => setSelectedTenant(null)}
+                onClick={() => {
+                  setSelectedTenant(null);
+                  setConfirmArmed(false);
+                }}
                 aria-label="Close clearance modal"
                 className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
@@ -467,10 +483,19 @@ export const MoveOutView: React.FC = () => {
                   type="button"
                   onClick={handleNormalMoveOut}
                   disabled={caretakerLockedByDebt}
-                  className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                  className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl px-5 text-[15px] font-semibold text-white transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 bg-[#1C1917] data-[armed=true]:bg-[#B45309]"
+                  data-armed={confirmArmed}
                 >
-                  Confirm Move-Out
+                  {confirmArmed
+                    ? `Yes, Move Out ${selectedTenant.first_name}`
+                    : 'Confirm Move-Out'}
                 </button>
+                {!caretakerLockedByDebt && confirmArmed && (
+                  <p className="text-center text-[12px] font-medium text-[#B45309]">
+                    Final check — tapping again moves {selectedTenant.first_name} out and
+                    vacates the bed. This cannot be undone.
+                  </p>
+                )}
                 {caretakerLockedByDebt && (
                   <p className="mt-2 text-center text-[12px] font-normal text-[#DC2626]">
                     Owner approval needed — boarder still owes {formatPeso(remainingDebt)}.
@@ -502,10 +527,19 @@ export const MoveOutView: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleForcedMoveOut}
-                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#DC2626] px-5 text-[14px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98]"
+                    className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl px-5 text-[14px] font-semibold text-white transition-transform active:scale-[0.98] bg-[#DC2626] data-[armed=true]:bg-[#991B1B]"
+                    data-armed={confirmArmed}
                   >
-                    Confirm Forced Move-Out
+                    {confirmArmed
+                      ? `Yes, Force Move Out ${selectedTenant.first_name}`
+                      : 'Confirm Forced Move-Out'}
                   </button>
+                  {confirmArmed && (
+                    <p className="text-center text-[12px] font-medium text-[#991B1B]">
+                      Final check — tapping again terminates the contract and applies the
+                      deposit to unpaid bills. This cannot be undone.
+                    </p>
+                  )}
                 </div>
               )}
             </div>
