@@ -18,8 +18,8 @@ export const LedgerDrawer: React.FC<LedgerDrawerProps> = ({ isOpen, onClose, tit
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/20 backdrop-blur-[2px]">
-      <div className="flex h-full w-full max-w-[480px] flex-col bg-[#F6F3EA] shadow-xl animate-in slide-in-from-right">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[#1C1917]/20 backdrop-blur-[2px] anim-fade-in">
+      <div className="anim-drawer-in flex h-full w-full max-w-[480px] flex-col bg-[#F6F3EA] shadow-xl">
         <header className="flex h-16 shrink-0 items-center justify-between border-b border-[#1C1917]/10 px-6">
           <h2 className="font-display text-[18px] font-semibold text-[#1C1917]">{title}</h2>
           <button
