@@ -242,7 +242,7 @@ export const AppShell: React.FC = () => {
             <div
               role="dialog"
               aria-label="Notifications"
-              className="absolute right-0 top-full z-50 mt-2 w-[360px]"
+              className="anim-slide-down absolute right-0 top-full z-50 mt-2 w-[360px]"
             >
               <NotificationPanel
                 notifications={visibleNotifications}
@@ -259,7 +259,7 @@ export const AppShell: React.FC = () => {
 
       {/* Mobile: top sheet notifications (drops from the top, familiar drawer feel) */}
       {notifOpen && viewMode === 'mobile' && (
-        <div className="absolute inset-0 z-50 flex items-start bg-black/40 backdrop-blur-[2px]">
+        <div className="absolute inset-0 z-50 flex items-start bg-black/40 backdrop-blur-[2px] anim-fade-in">
           <button
             type="button"
             aria-label="Close notifications"
@@ -269,7 +269,7 @@ export const AppShell: React.FC = () => {
           <div
             role="dialog"
             aria-label="Notifications"
-            className="relative z-10 w-full px-3 pt-3"
+            className="anim-slide-down relative z-10 w-full px-3 pt-3"
           >
             <NotificationPanel
               notifications={visibleNotifications}
@@ -284,8 +284,10 @@ export const AppShell: React.FC = () => {
       )}
 
       {/* Main Scrollable Content */}
-      <main className="no-scrollbar flex-1 overflow-y-auto px-4 pt-2 pb-28 @4xl:mx-auto @4xl:w-full @4xl:max-w-5xl @4xl:px-8 @4xl:pt-6 @4xl:pb-12 print:overflow-visible print:p-0">
-        {renderTabContent()}
+      <main className="no-scrollbar flex-1 overflow-y-auto px-4 pt-2 pb-28 @4xl:mx-auto @4xl:w-full @4xl:max-w-5xl @4xl:px-14 @4xl:pt-6 @4xl:pb-12 print:overflow-visible print:p-0">
+        <div key={activeTab} className="anim-fade-up h-full">
+          {renderTabContent()}
+        </div>
       </main>
 
       {/* Floating #FFFFFF Bottom Pill Navigation (mobile only) */}

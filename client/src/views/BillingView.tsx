@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
 import { PageDots } from '../components/PageDots';
+import { SidePagers } from '../components/SidePagers';
+import { Modal } from '../components/Modal';
 import { ViewSelect } from '../components/ViewSelect';
 import { useSwipePages } from '../hooks/useSwipePages';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
@@ -608,7 +610,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </table>
           </div>
         ) : viewType === 'cards' ? (
-          <div className="space-y-3" {...swipeRowPages}>
+          <div className="relative space-y-3" {...swipeRowPages}>
+            <SidePagers
+              onPrev={() => goRowPage(safeRowPage - 1)}
+              onNext={() => goRowPage(safeRowPage + 1)}
+              canPrev={safeRowPage > 1}
+              canNext={safeRowPage < totalRowPages}
+            />
             {pagedStatements.map((stmt) => {
               const tenant = tenants.find((t) => t.id === stmt.tenant_id);
               const isPaid = stmt.status === BillingStatus.PAID;
@@ -669,7 +677,14 @@ export const BillingView: React.FC<BillingViewProps> = ({
             })}
           </div>
         ) : (
-          <div className="rounded-2xl bg-[#FFFFFF] border border-[#1C1917]/[0.06] overflow-hidden" {...swipeRowPages}>
+          <div className="relative" {...swipeRowPages}>
+            <SidePagers
+              onPrev={() => goRowPage(safeRowPage - 1)}
+              onNext={() => goRowPage(safeRowPage + 1)}
+              canPrev={safeRowPage > 1}
+              canNext={safeRowPage < totalRowPages}
+            />
+            <div className="rounded-2xl bg-[#FFFFFF] border border-[#1C1917]/[0.06] overflow-hidden">
             {/* One-line ledger rows for the selected month */}
             <div className="divide-y divide-[#1C1917]/[0.06]">
               {pagedStatements.map((stmt) => {
@@ -716,6 +731,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 );
               })}
             </div>
+            </div>
           </div>
         )}
       </div>
@@ -723,9 +739,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
       <PageDots page={safeRowPage} totalPages={totalRowPages} onPageChange={goRowPage} />
 
       {/* Start New Month: preview + failsafe before generating */}
-      {startMonthPreview && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={Boolean(startMonthPreview)}
+        onClose={() => setStartMonthPreview(null)}
+        panelClass="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl"
+      >
+        {startMonthPreview && (
+          <>
             {startMonthPreview.complete ? (
               <>
                 <h3 className="text-[20px] font-semibold text-[#1C1917]">Already started</h3>
@@ -785,14 +805,19 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 </div>
               </>
             )}
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
 
       {/* Record Cash Payment Modal (Bill OR Walk-In) */}
-      {paymentModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={paymentModalOpen}
+        onClose={() => {
+          setPaymentModalOpen(false);
+          setPaymentTarget(null);
+        }}
+      >
+        <>
             <div className="flex items-start justify-between">
               <div>
                 <p className="tabular-nums text-[13px] font-normal text-[#57534E]">
@@ -1136,14 +1161,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 Confirm Cash Payment
               </button>
             </form>
-          </div>
-        </div>
-      )}
+        </>
+      </Modal>
 
       {/* Printable / Downloadable Digital Receipt Modal (No staff names) */}
-      {receiptData && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-6 shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={Boolean(receiptData)}
+        onClose={() => setReceiptData(null)}
+        panelClass="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-6 shadow-2xl sm:rounded-2xl"
+      >
+        {receiptData && (
+          <>
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#DCFCE7] text-[#15803D]">
@@ -1243,9 +1271,9 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 <span>Download</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 };

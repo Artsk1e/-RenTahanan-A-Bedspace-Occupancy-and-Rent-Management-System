@@ -12,6 +12,8 @@ import {
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
 import { PageDots } from '../components/PageDots';
+import { SidePagers } from '../components/SidePagers';
+import { Modal } from '../components/Modal';
 import { ViewSelect } from '../components/ViewSelect';
 import { SignaturePad } from '../components/SignaturePad';
 import { useSwipePages } from '../hooks/useSwipePages';
@@ -586,7 +588,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
           </table>
         </div>
       ) : viewType === 'cards' ? (
-        <div className="flex flex-col gap-4" {...swipeRoomPages}>
+        <div className="relative flex flex-col gap-4" {...swipeRoomPages}>
+          <SidePagers
+            onPrev={() => goRoomPage(safeRoomPage - 1)}
+            onNext={() => goRoomPage(safeRoomPage + 1)}
+            canPrev={safeRoomPage > 1}
+            canNext={safeRoomPage < totalRoomPages}
+          />
           {pagedRooms.map(({ room, bedsWithMatchStatus }) => {
             const isRoomActive = room.status === RoomStatus.ACTIVE;
             return (
@@ -707,7 +715,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
           })}
         </div>
       ) : (
-        <div className="flex flex-col gap-2" {...swipeRoomPages}>
+        <div className="relative flex flex-col gap-2" {...swipeRoomPages}>
+          <SidePagers
+            onPrev={() => goRoomPage(safeRoomPage - 1)}
+            onNext={() => goRoomPage(safeRoomPage + 1)}
+            canPrev={safeRoomPage > 1}
+            canNext={safeRoomPage < totalRoomPages}
+          />
           {pagedRooms.map(({ room, bedsWithMatchStatus }) => (
             <section
               key={room.id}
@@ -767,9 +781,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       <PageDots page={safeRoomPage} totalPages={totalRoomPages} onPageChange={goRoomPage} />
 
       {/* Room Status Control Modal */}
-      {roomControlTarget && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={Boolean(roomControlTarget)}
+        onClose={() => setRoomControlTarget(null)}
+        panelClass="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl"
+      >
+        {roomControlTarget && (
+          <>
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[12px] font-normal text-[#57534E]">
@@ -847,14 +865,16 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 );
               })}
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
 
       {/* Unified ERD-Compliant Assign Bed Modal */}
-      {assignModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={assignModalOpen}
+        onClose={() => setAssignModalOpen(false)}
+        panelClass="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl"
+      >
             {/* Fixed Modal Header */}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/[0.06] px-5 pt-5 pb-3.5">
               <div className="min-w-0">
@@ -1295,14 +1315,15 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 )}
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Selected Occupied / Overdue / Unavailable Bed Modal */}
-      {selectedBed && selectedRoom && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={Boolean(selectedBed && selectedRoom)}
+        onClose={() => setSelectedBed(null)}
+      >
+          {selectedBed && selectedRoom && (
+          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl anim-scale-in">
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[12px] font-normal text-[#57534E]">
@@ -1421,8 +1442,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               </div>
             )}
           </div>
-        </div>
-      )}
+          )}
+      </Modal>
     </div>
   );
 };

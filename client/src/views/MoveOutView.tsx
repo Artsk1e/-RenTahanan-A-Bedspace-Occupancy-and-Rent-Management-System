@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
 import { PageDots } from '../components/PageDots';
+import { SidePagers } from '../components/SidePagers';
+import { Modal } from '../components/Modal';
 import { useApp } from '../context/AppContext';
 import { useSwipePages } from '../hooks/useSwipePages';
 import { Tenant, TenantStatus, UserRole } from '../types/dorm';
@@ -225,7 +227,7 @@ export const MoveOutView: React.FC = () => {
       </div>
 
       {actionBanner && (
-        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-xs">
+        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#DCFCE7] px-4 py-3 text-left text-[13px] font-medium text-[#15803D] shadow-xs anim-slide-down">
           <div className="flex items-start gap-2">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{actionBanner}</span>
@@ -300,7 +302,13 @@ export const MoveOutView: React.FC = () => {
       </div>
 
       {activeFilter === 'ACTIVE' ? (
-        <section className="space-y-4" {...swipeListPages}>
+        <section className="relative space-y-4" {...swipeListPages}>
+          <SidePagers
+            onPrev={() => goListPage(safeListPage - 1)}
+            onNext={() => goListPage(safeListPage + 1)}
+            canPrev={safeListPage > 1}
+            canNext={safeListPage < totalListPages}
+          />
           {activeBoarders.length === 0 ? (
             <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
               No matching active boarders.
@@ -344,7 +352,13 @@ export const MoveOutView: React.FC = () => {
           )}
         </section>
       ) : (
-        <section className="space-y-4" {...swipeListPages}>
+        <section className="relative space-y-4" {...swipeListPages}>
+          <SidePagers
+            onPrev={() => goListPage(safeListPage - 1)}
+            onNext={() => goListPage(safeListPage + 1)}
+            canPrev={safeListPage > 1}
+            canNext={safeListPage < totalListPages}
+          />
           {filteredFlaggedTenants.length === 0 ? (
             <div className="rounded-2xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
               No unpaid move-out debts
@@ -396,9 +410,15 @@ export const MoveOutView: React.FC = () => {
       <PageDots page={safeListPage} totalPages={totalListPages} onPageChange={goListPage} />
 
       {/* Move-Out Clearance Modal */}
-      {selectedTenant && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4">
-          <div className="no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl">
+      <Modal
+        isOpen={Boolean(selectedTenant)}
+        onClose={() => {
+          setSelectedTenant(null);
+          setConfirmArmed(false);
+        }}
+      >
+        {selectedTenant && (
+          <>
             <div className="flex items-start justify-between">
               <div>
                 <p className="tabular-nums text-[12px] font-normal text-[#57534E]">
@@ -543,9 +563,9 @@ export const MoveOutView: React.FC = () => {
                 </div>
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </Modal>
     </div>
   );
 };
