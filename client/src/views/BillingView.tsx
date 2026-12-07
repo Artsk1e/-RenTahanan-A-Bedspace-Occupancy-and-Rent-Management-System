@@ -610,7 +610,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
             </table>
           </div>
         ) : viewType === 'cards' ? (
-          <div className="relative space-y-3" {...swipeRowPages}>
+          <div
+            key={safeRowPage}
+            className={`relative space-y-3 ${
+              swipeRowPages.direction === 'prev' ? 'anim-page-prev' : 'anim-page-next'
+            }`}
+            {...swipeRowPages.handlers}
+          >
             <SidePagers
               onPrev={() => goRowPage(safeRowPage - 1)}
               onNext={() => goRowPage(safeRowPage + 1)}
@@ -677,7 +683,13 @@ export const BillingView: React.FC<BillingViewProps> = ({
             })}
           </div>
         ) : (
-          <div className="relative" {...swipeRowPages}>
+          <div
+            key={safeRowPage}
+            className={`relative ${
+              swipeRowPages.direction === 'prev' ? 'anim-page-prev' : 'anim-page-next'
+            }`}
+            {...swipeRowPages.handlers}
+          >
             <SidePagers
               onPrev={() => goRowPage(safeRowPage - 1)}
               onNext={() => goRowPage(safeRowPage + 1)}

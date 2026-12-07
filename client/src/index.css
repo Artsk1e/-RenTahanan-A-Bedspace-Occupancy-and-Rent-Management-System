@@ -78,12 +78,28 @@
 }
 .anim-drawer-in { animation: anim-drawer-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 
+/* Page swipe: new page slides in from the direction of the swipe
+   (swipe left = next page enters from the right, like a phone home screen).
+   Replay by remounting the container with key={page}. */
+@keyframes anim-page-next {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes anim-page-prev {
+  from { opacity: 0; transform: translateX(-24px); }
+  to { opacity: 1; transform: none; }
+}
+.anim-page-next { animation: anim-page-next 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.anim-page-prev { animation: anim-page-prev 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+
 @media (prefers-reduced-motion: reduce) {
   .anim-fade-up,
   .anim-scale-in,
   .anim-slide-down,
   .anim-fade-in,
-  .anim-drawer-in {
+  .anim-drawer-in,
+  .anim-page-next,
+  .anim-page-prev {
     animation: none;
   }
 }

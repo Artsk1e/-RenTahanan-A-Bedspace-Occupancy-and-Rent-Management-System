@@ -588,7 +588,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
           </table>
         </div>
       ) : viewType === 'cards' ? (
-        <div className="relative flex flex-col gap-4" {...swipeRoomPages}>
+        <div
+          key={safeRoomPage}
+          className={`relative flex flex-col gap-4 ${
+            swipeRoomPages.direction === 'prev' ? 'anim-page-prev' : 'anim-page-next'
+          }`}
+          {...swipeRoomPages.handlers}
+        >
           <SidePagers
             onPrev={() => goRoomPage(safeRoomPage - 1)}
             onNext={() => goRoomPage(safeRoomPage + 1)}
@@ -715,7 +721,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
           })}
         </div>
       ) : (
-        <div className="relative flex flex-col gap-2" {...swipeRoomPages}>
+        <div
+          key={safeRoomPage}
+          className={`relative flex flex-col gap-2 ${
+            swipeRoomPages.direction === 'prev' ? 'anim-page-prev' : 'anim-page-next'
+          }`}
+          {...swipeRoomPages.handlers}
+        >
           <SidePagers
             onPrev={() => goRoomPage(safeRoomPage - 1)}
             onNext={() => goRoomPage(safeRoomPage + 1)}

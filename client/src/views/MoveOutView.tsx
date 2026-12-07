@@ -302,7 +302,13 @@ export const MoveOutView: React.FC = () => {
       </div>
 
       {activeFilter === 'ACTIVE' ? (
-        <section className="relative space-y-4" {...swipeListPages}>
+        <section
+          key={safeListPage}
+          className={`relative space-y-4 ${
+            swipeListPages.direction === 'prev' ? 'anim-page-prev' : 'anim-page-next'
+          }`}
+          {...swipeListPages.handlers}
+        >
           <SidePagers
             onPrev={() => goListPage(safeListPage - 1)}
             onNext={() => goListPage(safeListPage + 1)}
@@ -352,7 +358,13 @@ export const MoveOutView: React.FC = () => {
           )}
         </section>
       ) : (
-        <section className="relative space-y-4" {...swipeListPages}>
+        <section
+          key={safeListPage}
+          className={`relative space-y-4 ${
+            swipeListPages.direction === 'prev' ? 'anim-page-prev' : 'anim-page-next'
+          }`}
+          {...swipeListPages.handlers}
+        >
           <SidePagers
             onPrev={() => goListPage(safeListPage - 1)}
             onNext={() => goListPage(safeListPage + 1)}
