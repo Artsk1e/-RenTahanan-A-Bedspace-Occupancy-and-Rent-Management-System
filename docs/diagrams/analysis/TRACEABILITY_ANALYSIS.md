@@ -69,7 +69,7 @@
 | FR-03.2 | OR number uniqueness (DB + API) | ✅ `payments.or_number` UNIQUE constraint | ✅ `Payment.orNumber` field, `IPayable.processPayment(orNumber)` |
 | FR-03.3 | No partial payments — exact full amount required | ✅ API validates `amount_paid == amount_due` | ✅ `Payment.validateExactPayment()`, `IPayable.processPayment()` |
 | FR-03.4 | On full payment: billing → PAID, balance = 0 | ✅ `billing_statements.status` updated to PAID | ✅ `BillingStatement.markPaid()`, `IPayable.getBalance()` |
-| FR-03.5 | Walk-in payments allowed (nullable billing_id) | ✅ `payments.billing_statement_id` nullable, SET NULL | ✅ `Payment -- BillingStatement` 0..1 association |
+| FR-03.5 | All payments must link to billing statement | ✅ `payments.billing_statement_id` NOT NULL, RESTRICT | ✅ `Payment -- BillingStatement` required association |
 | FR-03.6 | Digital receipt: OR#, amount, balance, signature | ✅ `payments.or_number`, `amount_paid`, `remarks` | ✅ `Payment.generateReceipt()`, `Payment.remarks` |
 | FR-03.7 | Tenant signature/acknowledgement required | ✅ `payments.remarks` stores signature | ✅ `Payment.generateReceipt()` includes signature |
 
@@ -188,7 +188,7 @@
 |---------------|---------------------------|
 | `User 1 -- 0..1 Tenant` (Association, optional) | `User <|-- Tenant` (Inheritance) |
 
-**Why ERD is right:** A Tenant *has* a User account for portal login. Not all Users are Tenants (Owners/Caretakers are Users but not Tenants). A Tenant can exist without a User account (walk-in, no portal). Inheritance implies *every* Tenant *is* a User — false.
+**Why ERD is right:** A Tenant *has* a User account for portal login. Not all Users are Tenants (Owners/Caretakers are Users but not Tenants). A Tenant can exist without a User account (no portal access). Inheritance implies *every* Tenant *is* a User — false.
 
 **Fix for Class Diagram:**
 ```mermaid

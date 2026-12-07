@@ -61,7 +61,7 @@
 | Bed → Contract | RESTRICT (active) | Bed `1 -- 0..1` Contract | DF-06, DF-07 |
 | Tenant → Contract | RESTRICT (active) | Tenant `1 -- 0..*` Contract | DF-07 |
 | Contract → Billing | CASCADE | Contract `1 *-- 1..*` BillingStatement | DF-11 |
-| Billing → Payment | SET NULL (walk-in) | Billing `1 -- 0..*` Payment | DF-18, DF-19 |
+| Billing → Payment | RESTRICT (contract-based) | Billing `1 -- 1..*` Payment | DF-18, DF-19 |
 | User → Tenant | SET NULL | User `1 -- 0..1` Tenant | DF-04 |
 | User → Contract | SET NULL | Contract `1 -- 0..1` User (createdBy) | DF-05 |
 | User → Payment | SET NULL | Payment `1 -- 1` User (loggedBy) | DF-15 |

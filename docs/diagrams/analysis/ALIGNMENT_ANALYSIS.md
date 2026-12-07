@@ -41,7 +41,7 @@
 - Added `room_status` enum: `ACTIVE`, `UNDER_MAINTENANCE`, `DECOMMISSIONED`
 - Added `rooms.status room_status DEFAULT 'ACTIVE'`
 - Added `UNAVAILABLE` to `bed_status` enum
-- **Normalized Payment relationships:** Removed redundant `CONTRACTS ||--o{ PAYMENTS` link; Payments now link only to `TENANTS` and `BILLING_STATEMENTS` (nullable for walk-ins)
+- **Normalized Payment relationships:** Removed redundant `CONTRACTS ||--o{ PAYMENTS` link; Payments now link only to `TENANTS` and `BILLING_STATEMENTS` (required for contract-based billing)
 - Updated PlantUML and Mermaid diagrams
 - Updated verification checklist to 7 enums
 

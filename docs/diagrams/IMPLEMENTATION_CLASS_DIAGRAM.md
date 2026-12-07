@@ -157,7 +157,7 @@ classDiagram
 
     class Payment {
         +int paymentId
-        +int? billingStatementId
+        +int billingStatementId
         +int tenantId
         +int loggedByUserId
         +Decimal amountPaid
@@ -166,7 +166,7 @@ classDiagram
         +boolean signatureVerified
         +string? remarks
         +DateTime updatedAt
-        +billingStatement: BillingStatement?
+        +billingStatement: BillingStatement
         +tenant: Tenant
         +loggedBy: User
         +validateExactPayment(amountDue: Decimal): void
@@ -384,7 +384,7 @@ classDiagram
     }
 
     class CreatePaymentDTO {
-        +int? billingStatementId
+        +int billingStatementId
         +int tenantId
         +Decimal amountPaid
         +string orNumber
@@ -532,7 +532,7 @@ classDiagram
     BillingStatement "1" --> "*" Payment : billingStatementId
     BillingStatement "1" --> "1" Contract : contractId
     BillingStatement "1" --> "1" Tenant : tenantId
-    Payment "1" --> "0..1" BillingStatement : billingStatementId
+    Payment "1" --> "1" BillingStatement : billingStatementId
     Payment "1" --> "1" Tenant : tenantId
     Payment "1" --> "1" User : loggedByUserId
 
@@ -621,7 +621,7 @@ classDiagram
 
 **BillingStatement** — Monthly fixed-rate charge. Bundled utilities included (no submeter math). Tracks `overdueWarningCount` (weekly increment) and `evictionEligibleDate` (due + 3 months). Status flows: `UNPAID` → `PAID` (exact payment) or `OVERDUE` (weekly cron).
 
-**Payment** — Cash collection with **OR number** (unique). `amountPaid` must equal `amountDue` exactly (no partial, no overpay). Walk-in allowed (`billingStatementId` nullable). Logs `loggedByUserId` for audit trail.
+**Payment** — Cash collection with **OR number** (unique). `amountPaid` must equal `amountDue` exactly (no partial, no overpay). All payments must link to a billing statement (contract-based workflow). Logs `loggedByUserId` for audit trail.
 
 ---
 

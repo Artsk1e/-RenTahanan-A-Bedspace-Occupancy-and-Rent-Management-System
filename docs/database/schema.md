@@ -190,7 +190,7 @@ Cash collections with Official Receipt.
 **Indexes**: Primary key on `payment_id`, `idx_payments_or` on `or_number`, `idx_payments_tenant_date` on `(tenant_id, payment_date)` (recommended), `idx_payments_billing` on `billing_statement_id` (recommended)
 
 **FKs**:
-- `billing_statement_id` → `billing_statements.billing_statement_id` ON DELETE SET NULL
+- `billing_statement_id` → `billing_statements.billing_statement_id` ON DELETE RESTRICT
 - `tenant_id` → `tenants.tenant_id` ON DELETE CASCADE
 - `logged_by_user_id` → `users.user_id` ON DELETE SET NULL
 
@@ -199,7 +199,7 @@ Cash collections with Official Receipt.
 **Business Rules**:
 - OR number unique (DB + API enforced)
 - No partial payments: `amount_paid == amount_due` (exact full payment required) → billing = 'PAID'
-- Walk-in payments allowed (`billing_statement_id` nullable)
+- All payments must link to a billing statement (`billing_statement_id` NOT NULL / RESTRICT)
 - Overdue detection: weekly check sets status = 'OVERDUE', increments `overdue_warning_count`, sets `eviction_eligible_date = due_date + INTERVAL '3 months'`
 - Pay-before-leave: tenant cannot terminate contract if any billing is 'UNPAID' or 'OVERDUE'
 

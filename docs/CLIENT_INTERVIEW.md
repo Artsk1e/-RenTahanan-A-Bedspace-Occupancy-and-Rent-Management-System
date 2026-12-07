@@ -80,7 +80,7 @@
 *Let them do these tasks themselves on the demo while you watch — don't lead.*
 
 - [ ] Record a payment with an OR number
-- [ ] Assign a walk-in to a bed
+- [ ] Assign a boarder to a bed (with contract)
 - [ ] Move someone out
 - [ ] Find "who hasn't paid this month"
 

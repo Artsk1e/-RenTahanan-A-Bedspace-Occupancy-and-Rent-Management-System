@@ -47,7 +47,7 @@ The `rentahanan_db` schema defined in `server/schema/init.sql` is the canonical 
 | `tenants` | Tenant profile. Status: `ACTIVE`, `MOVED_OUT`, `FLAGGED_DEBT`. | `tenant_id` PK, `user_id` FK→users SET NULL (optional portal), `first_name`, `last_name`, `contact_number`, `emergency_contact`, `status` (`tenant_status`), `created_at`, `updated_at` |
 | `contracts` | Lease agreement. Links `tenant` + `bed`. Tracks `deposit_paid`, `advance_rent_paid`. Includes **tenant digital signature** on lease (US-02). | `contract_id` PK, `tenant_id` FK→tenants RESTRICT, `bed_id` FK→beds RESTRICT, `created_by_user_id` FK→users SET NULL, `start_date`, `end_date`, `monthly_rate`, `advance_rent_paid`, `deposit_paid`, **`signature_base64` TEXT**, `status` (`contract_status`), `created_at`, `updated_at` |
 | `billing_statements` | Fixed-rate monthly invoices. Status: `UNPAID`, `PAID`, `OVERDUE`. | `billing_statement_id` PK, `contract_id` FK→contracts CASCADE, `tenant_id` FK→tenants CASCADE, `billing_date`, `due_date`, `amount_due`, `status` (`billing_status`), `overdue_warning_count`, `eviction_eligible_date`, `created_at`, `updated_at` |
-| `payments` | Transaction record. Unique OR number enforced. Nullable `billing_statement_id` for walk-ins. Includes **tenant acknowledgement checkbox** (US-11, FR-03.7). | `payment_id` PK, `billing_statement_id` FK→billing_statements SET NULL, `tenant_id` FK→tenants CASCADE, `logged_by_user_id` FK→users SET NULL, `amount_paid`, `or_number` UK, `payment_date`, **`signature_verified` BOOLEAN DEFAULT FALSE**, `remarks`, `created_at`, `updated_at` |
+| `payments` | Transaction record. Unique OR number enforced. All payments must link to a billing statement (contract-based workflow). Includes **tenant acknowledgement checkbox** (US-11, FR-03.7). | `payment_id` PK, `billing_statement_id` FK→billing_statements RESTRICT, `tenant_id` FK→tenants CASCADE, `logged_by_user_id` FK→users SET NULL, `amount_paid`, `or_number` UK, `payment_date`, **`signature_verified` BOOLEAN DEFAULT FALSE**, `remarks`, `created_at`, `updated_at` |
 | `activity_logs` | Audit trail for sensitive actions (Owner only). | `log_id` PK, `user_id` FK→users SET NULL, `action`, `entity_type`, `entity_id`, `old_value` JSONB, `new_value` JSONB, `created_at` |
 | `notifications` | In-app alerts for overdue, system messages. | `notification_id` PK, `user_id` FK→users CASCADE, `title`, `message`, `type`, `is_read`, `linked_entity_type`, `linked_entity_id`, `created_at` |
 
@@ -74,9 +74,9 @@ The `rentahanan_db` schema defined in `server/schema/init.sql` is the canonical 
 | `tenants` | `billing_statements` | 1:N | `CASCADE` | Tenant owns billing history |
 | `tenants` | `payments` | 1:N | `CASCADE` | Tenant owns payment history |
 | `contracts` | `billing_statements` | 1:N | `CASCADE` | Contract generates bills |
-| `billing_statements` | `payments` | 1:N | `SET NULL` | **Normalized:** Payment applies to statement (nullable = walk-in) |
+| `billing_statements` | `payments` | 1:N | `RESTRICT` | **Normalized:** Payment MUST apply to statement (contract-based workflow only) |
 
-**Critical Normalization:** No direct `CONTRACTS → PAYMENTS` link. Payments link only to `TENANTS` (who paid) and `BILLING_STATEMENTS` (what was paid). This eliminates data drift risk and supports walk-in payments (nullable `billing_statement_id`).
+**Critical Normalization:** No direct `CONTRACTS → PAYMENTS` link. Payments link only to `TENANTS` (who paid) and `BILLING_STATEMENTS` (what was paid). This eliminates data drift risk. All payments must link to a billing statement (contract-based workflow only — no walk-in payments).
 
 ### 3.4. Key Database Rules
 1. **Unique OR numbers:** `payments.or_number` UNIQUE constraint.
@@ -105,7 +105,7 @@ Pure OOP domain model — classes, composition, interfaces, relationships only.
 8. **Association**: Independent objects linked by domain events (dashed or solid lines):
    - `Tenant` -- `Contract` (signs)
    - `Tenant` -- `Payment` (makes)
-   - `Payment` -- `BillingStatement` (applies to, nullable = walk-in)
+   - `Payment` -- `BillingStatement` (applies to, required — contract-based workflow)
 
 ### 4.2. Core Classes
 - **Domain Classes:** `User`, `Staff`, `Tenant`, `Room`, `Bed`, `Contract`, `BillingStatement`, `Payment`.

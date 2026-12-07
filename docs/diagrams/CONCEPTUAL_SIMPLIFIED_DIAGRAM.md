@@ -169,8 +169,8 @@ classDiagram
     %% Association: Tenant makes Payments
     Tenant "1" -- "0..*" Payment : makes
 
-    %% Association: Payment applies to BillingStatement (nullable = walk-in)
-    Payment "1" -- "0..1" BillingStatement : applies to
+    %% Association: Payment applies to BillingStatement (required - contract-based only)
+    Payment "1" -- "1" BillingStatement : applies to
 
     %% Realization: BillingStatement implements IPayable
     BillingStatement ..|> IPayable : implements
@@ -228,7 +228,7 @@ Two independent objects that know each other.
 - **`Tenant -- Contract`**: Both exist independently, linked to represent a lease agreement. A tenant signs multiple contracts over time.
 - **`Bed -- Contract`**: One bed tied to 0..1 active contract at a time (no double-booking).
 - **`Tenant -- Payment`**: A tenant makes many payments over their stay.
-- **`Payment -- BillingStatement`**: 0..1 because "walk-in" payments may not link to a digital bill yet.
+- **`Payment -- BillingStatement`**: Required — all payments must link to a digital billing statement (contract-based billing only).
 
 ---
 
@@ -272,8 +272,8 @@ Two independent objects that know each other.
 ### `Tenant "1" -- "0..*" Payment`
 **Association.** Exactly **1** Tenant makes **0..*** Payments over their stay.
 
-### `Payment "1" -- "0..1" BillingStatement`
-**Association.** **1** Payment applies to **0..1** BillingStatement. **0..1** because "walk-in" payments may not link to a digital bill yet.
+### `Payment "1" -- "1" BillingStatement`
+**Association.** **1** Payment applies to **1** BillingStatement. All payments must link to a billing statement (contract-based workflow only — no walk-in payments).
 
 ### `Staff --> [Domain Objects]` and `Tenant --> [Domain Objects]`
 **Dashed line, open arrow = Dependency / Directed Association.** Shows interaction flow. `Staff` actively manages, creates, processes. `Tenant` mainly views. Illustrates who drives the system.
@@ -294,7 +294,7 @@ Two independent objects that know each other.
 
 **Why:**
 1. **ERD has no `staff` table** — staff are `users` with role OWNER/CARETAKER
-2. **`tenants.user_id` is nullable** — walk-in tenants without portal work
+2. **`tenants.user_id` is nullable** — boarders without portal access work
 3. **RBAC is data-driven** — `User.role` determines capabilities, not class hierarchy
 4. **Single auth source** — JWT middleware reads `User.role` for all 3 roles
 5. **SRP respected** — `User` changes only for auth; `Tenant`/`Staff` change for domain logic

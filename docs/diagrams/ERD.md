@@ -23,7 +23,7 @@ erDiagram
     TENANTS ||--o{ PAYMENTS : "tenant_id (1:N) CASCADE"
 
     CONTRACTS ||--|{ BILLING_STATEMENTS : "contract_id (1:N) CASCADE"
-    BILLING_STATEMENTS ||--o{ PAYMENTS : "billing_statement_id (N:1) SET NULL"
+    BILLING_STATEMENTS ||--|{ PAYMENTS : "billing_statement_id (N:1) RESTRICT"
 
     USERS ||--o{ ACTIVITY_LOGS : "user_id (1:N) SET NULL"
     USERS ||--o{ NOTIFICATIONS : "user_id (1:N) CASCADE"
@@ -124,7 +124,7 @@ erDiagram
 
     PAYMENTS {
         integer payment_id PK
-        integer billing_statement_id FK
+        integer billing_statement_id FK, NOT NULL
         integer tenant_id FK
         integer logged_by_user_id FK
         numeric amount_paid
@@ -174,10 +174,10 @@ erDiagram
 - Contract deleted → Billings deleted
 - Billing knows its contract + tenant
 
-### 5. Billing ↔ Payment (1:N, SET NULL)
-- Payment can exist without billing (walk-in)
-- Payment can link to billing statement
+### 5. Billing ↔ Payment (1:N, RESTRICT)
+- Payment MUST link to a billing statement (contract-based workflow only)
 - Full payment (`amount_paid == amount_due`) → Billing = `PAID`
+- No walk-in payments allowed — all boarders must have signed contract
 
 ### 6. User → Tenant (1:1 optional, SET NULL)
 - User deleted → Tenant profile preserved
