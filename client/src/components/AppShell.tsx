@@ -59,7 +59,6 @@ export const AppShell: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [centerMenuOpen, setCenterMenuOpen] = useState(false);
   const [pendingAssignPicker, setPendingAssignPicker] = useState(false);
-  const [pendingWalkInPayment, setPendingWalkInPayment] = useState(false);
 
   // Desktop popover: close on outside click or Escape (mobile sheet uses backdrop + X).
   const notifAreaRef = useRef<HTMLDivElement | null>(null);
@@ -97,10 +96,7 @@ export const AppShell: React.FC = () => {
         );
       case 'Billing':
         return (
-          <BillingView
-            pendingWalkInPayment={pendingWalkInPayment}
-            onConsumeWalkInPayment={() => setPendingWalkInPayment(false)}
-          />
+          <BillingView />
         );
       case 'Move-Out':
         return <MoveOutView />;
@@ -194,17 +190,7 @@ export const AppShell: React.FC = () => {
               <UserCheck className="h-[18px] w-[18px] shrink-0 text-[#1D63DC]" aria-hidden="true" />
               Assign Bed
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('Billing');
-                setPendingWalkInPayment(true);
-              }}
-              className="mt-1 flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] font-medium text-[#1C1917] transition-colors hover:bg-[#EFE9DA]"
-            >
-              <Receipt className="h-[18px] w-[18px] shrink-0 text-[#15803D]" aria-hidden="true" />
-              Walk-In Payment
-            </button>
+
           </div>
         )}
       </aside>
@@ -419,27 +405,7 @@ export const AppShell: React.FC = () => {
               </div>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                setCenterMenuOpen(false);
-                setActiveTab('Billing');
-                setPendingWalkInPayment(true);
-              }}
-              className="mt-1 flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-[#F6F3EA] active:scale-[0.99]"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DCFCE7] text-[#15803D]">
-                <Receipt className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-[#1C1917]">
-                  Walk-In Payment
-                </p>
-                <p className="text-[13px] font-normal text-[#57534E]">
-                  Record cash payment and OR number
-                </p>
-              </div>
-            </button>
+
           </div>
         </>
       )}

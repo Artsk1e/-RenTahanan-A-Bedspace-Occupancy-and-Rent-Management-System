@@ -2,15 +2,23 @@
   "$schema": "https://opencode.ai/config.json",
   "model": "freellmapi/gemini-3.8-flash",
   "default_agent": "build",
+  "ponytail": "high",
+  "superpowers": true,
+  "ecc": true,
   "permissions": [
     { "action": "shell", "resource": "*", "effect": "ask" },
     { "action": "edit", "resource": "*", "effect": "allow" },
     { "action": "subagent", "resource": "*", "effect": "allow" },
     { "action": "skill", "resource": "*", "effect": "allow" }
   ],
+  "plugins": [
+    "ecc-universal",
+    "superpowers@git+https://github.com/obra/superpowers.git"
+  ],
   "skills": [
     ".opencode/skills",
     "~/.config/opencode/skills",
+    "~/.config/opencode/node_modules/superpowers/skills",
     "~/.agents/skills"
   ],
   "provider": {
@@ -21,16 +29,21 @@
         "baseURL": "http://localhost:3001/v1",
         "apiKey": "{env:FREELLMAPI_API_KEY}"
       },
+      "rateLimit": {
+        "requestsPerMinute": 10,
+        "tokensPerMinute": 15000,
+        "tokensPerRequest": 8000
+      },
       "models": {
-        "auto": { "name": "Auto (router picks the best available model)", "limit": { "context": 200000, "output": 8192 } },
-        "fusion": { "name": "Fusion (panel + judge)", "limit": { "context": 1000000, "output": 8192 } },
-        "gemini-3.8-flash": { "name": "Gemini 3.8 Flash", "limit": { "context": 1048576, "output": 8192 } },
-        "gemini-3.7-flash": { "name": "Gemini 3.7 Flash", "limit": { "context": 1048576, "output": 8192 } },
-        "gemini-3.5-flash": { "name": "Gemini 3.5 Flash", "limit": { "context": 1048576, "output": 8192 } },
-        "gemini-2.5-flash": { "name": "Gemini 2.5 Flash", "limit": { "context": 1048576, "output": 8192 } },
-        "glm-4.7-flash": { "name": "GLM-4.7 Flash", "limit": { "context": 131072, "output": 8192 } },
-        "glm-4.5-flash": { "name": "GLM-4.5 Flash", "limit": { "context": 131072, "output": 8192 } },
-        "gemma-4-31b-it": { "name": "Gemma 4 31B IT", "limit": { "context": 32768, "output": 8192 } }
+        "auto": { "name": "Auto (router picks the best available model)", "limit": { "context": 100000, "output": 4096 } },
+        "fusion": { "name": "Fusion (panel + judge)", "limit": { "context": 200000, "output": 4096 } },
+        "gemini-3.8-flash": { "name": "Gemini 3.8 Flash", "limit": { "context": 200000, "output": 4096 } },
+        "gemini-3.7-flash": { "name": "Gemini 3.7 Flash", "limit": { "context": 200000, "output": 4096 } },
+        "gemini-3.5-flash": { "name": "Gemini 3.5 Flash", "limit": { "context": 200000, "output": 4096 } },
+        "gemini-2.5-flash": { "name": "Gemini 2.5 Flash", "limit": { "context": 200000, "output": 4096 } },
+        "glm-4.7-flash": { "name": "GLM-4.7 Flash", "limit": { "context": 100000, "output": 4096 } },
+        "glm-4.5-flash": { "name": "GLM-4.5 Flash", "limit": { "context": 100000, "output": 4096 } },
+        "gemma-4-31b-it": { "name": "Gemma 4 31B IT", "limit": { "context": 32768, "output": 4096 } }
       }
     },
     "openai": {

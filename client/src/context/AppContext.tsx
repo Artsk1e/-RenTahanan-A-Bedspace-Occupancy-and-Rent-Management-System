@@ -637,7 +637,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!fName || !lName || !phone || !emergency) {
           return {
             ok: false,
-            error: 'Please complete all walk-in boarder details.',
+            error: 'Please complete all boarder details.',
           };
         }
 
