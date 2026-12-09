@@ -75,10 +75,7 @@ interface DigitalReceiptData {
   remainingBalance: number;
 }
 
-interface BillingViewProps {
-  pendingWalkInPayment?: boolean;
-  onConsumeWalkInPayment?: () => void;
-}
+interface BillingViewProps {}
 
 interface StartMonthPreview {
   billingMonth: string;
@@ -88,10 +85,7 @@ interface StartMonthPreview {
   complete: boolean;
 }
 
-export const BillingView: React.FC<BillingViewProps> = ({
-  pendingWalkInPayment = false,
-  onConsumeWalkInPayment,
-}) => {
+export const BillingView: React.FC<BillingViewProps> = () => {
   const {
     billingStatements,
     tenants,
@@ -111,63 +105,17 @@ export const BillingView: React.FC<BillingViewProps> = ({
   const [startMonthPreview, setStartMonthPreview] = useState<StartMonthPreview | null>(null);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
 
-  // Payment Modal State (supports either a BillingStatement OR Walk-In Payment)
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [viewType, setViewType] = useState<'grid' | 'table' | 'cards'>('cards');
   const [paymentTarget, setPaymentTarget] = useState<BillingStatement | null>(null);
-  const [walkInBillId, setWalkInBillId] = useState('');
-  const [walkInQuery, setWalkInQuery] = useState('');
-  const [walkInDropdownOpen, setWalkInDropdownOpen] = useState(false);
-  const [walkInAmount, setWalkInAmount] = useState('');
   const [orNumber, setOrNumber] = useState('');
   const [paymentDate, setPaymentDate] = useState(CURRENT_DEMO_DATE);
   const [remarks, setRemarks] = useState('');
   const [signatureVerified, setSignatureVerified] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
-  const pickerRef = useRef<HTMLDivElement | null>(null);
 
   // Printable / Downloadable Digital Receipt Modal State
   const [receiptData, setReceiptData] = useState<DigitalReceiptData | null>(null);
-
-  const unpaidOverdueBills = useMemo(() => {
-    return billingStatements
-      .filter(
-        (b) => b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE
-      )
-      .map((bill) => {
-        const tenant = tenants.find((t) => t.id === bill.tenant_id);
-        return {
-          bill,
-          tenant,
-          fullName: tenant ? `${tenant.first_name} ${tenant.last_name}` : 'Boarder',
-        };
-      });
-  }, [billingStatements, tenants]);
-
-  const filteredWalkInBills = useMemo(() => {
-    const q = walkInQuery.trim().toLowerCase();
-    if (!q) return unpaidOverdueBills;
-    return unpaidOverdueBills.filter(
-      ({ bill, fullName }) =>
-        fullName.toLowerCase().includes(q) || bill.bed_code.toLowerCase().includes(q)
-    );
-  }, [unpaidOverdueBills, walkInQuery]);
-
-  const selectedWalkInEntry = useMemo(
-    () => unpaidOverdueBills.find((item) => item.bill.id === walkInBillId) ?? null,
-    [unpaidOverdueBills, walkInBillId]
-  );
-
-  useEffect(() => {
-    if (!walkInDropdownOpen) return;
-    const handlePointerDown = (event: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(event.target as Node)) {
-        setWalkInDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
-  }, [walkInDropdownOpen]);
 
   const totalCollected = billingStatements.reduce((sum, b) => sum + b.amount_paid, 0);
 
@@ -264,27 +212,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
     setPaymentModalOpen(true);
   };
 
-  const openWalkInPayment = useCallback(() => {
-    setPaymentTarget(null);
-    setWalkInBillId('');
-    setWalkInQuery('');
-    setWalkInDropdownOpen(false);
-    setWalkInAmount('');
-    setOrNumber(nextSuggestedOrNumber);
-    setPaymentDate(CURRENT_DEMO_DATE);
-    setRemarks('Walk-in desk cash payment');
-    setSignatureVerified(false);
-    setPaymentError(null);
-    setPaymentModalOpen(true);
-  }, [nextSuggestedOrNumber]);
-
-  useEffect(() => {
-    if (pendingWalkInPayment) {
-      openWalkInPayment();
-      onConsumeWalkInPayment?.();
-    }
-  }, [pendingWalkInPayment, openWalkInPayment, onConsumeWalkInPayment]);
-
   const handlePaymentSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPaymentError(null);
@@ -316,37 +243,6 @@ export const BillingView: React.FC<BillingViewProps> = ({
       });
       return;
     }
-
-    if (!selectedWalkInEntry) {
-      setPaymentError('Please select an unpaid boarder for this walk-in payment.');
-      return;
-    }
-
-    const parsedAmount = Number(walkInAmount);
-
-    const res = recordCashPayment({
-      billing_statement_id: selectedWalkInEntry.bill.id,
-      tenant_id: selectedWalkInEntry.bill.tenant_id,
-      bed_code: selectedWalkInEntry.bill.bed_code,
-      amount_paid: parsedAmount,
-      or_number: orNumber,
-      payment_date: paymentDate,
-      remarks,
-      signature_verified: signatureVerified,
-    });
-
-    if (!res.ok || !res.payment) {
-      setPaymentError(res.error ?? 'Could not record walk-in payment.');
-      return;
-    }
-
-    setPaymentModalOpen(false);
-    setReceiptData({
-      payment: res.payment,
-      statement: res.statement ?? selectedWalkInEntry.bill,
-      tenant: res.tenant,
-      remainingBalance: res.remainingBalance ?? 0,
-    });
   };
 
   const handleDownloadReceipt = () => {
@@ -908,180 +804,20 @@ export const BillingView: React.FC<BillingViewProps> = ({
             )}
 
             <form onSubmit={handlePaymentSubmit} className="mt-4 space-y-4">
-              {!paymentTarget && (
-                <div>
-                  <label
-                    htmlFor="walkin-pay-tenant"
-                    className="mb-2 block text-left text-[13px] font-medium text-[#1C1917]"
-                  >
-                    Boarder
-                  </label>
-                  {selectedWalkInEntry ? (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#1C1917]/15 bg-[#EFE9DA] p-4">
-                      <div className="min-w-0 text-left">
-                        <p className="truncate text-[16px] font-semibold text-[#1C1917]">
-                          {selectedWalkInEntry.fullName}
-                        </p>
-                        <p className="tabular-nums mt-0.5 text-[13px] font-normal text-[#57534E]">
-                          Bed {selectedWalkInEntry.bill.bed_code} ·{' '}
-                          {selectedWalkInEntry.bill.billing_month}
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2.5">
-                        <span
-                          className={`rounded-full px-3 py-1 text-[12px] font-semibold ${
-                            selectedWalkInEntry.bill.status === BillingStatus.OVERDUE
-                              ? 'bg-[#FEE2E2] text-[#DC2626]'
-                              : 'bg-[#EBDDB8] text-[#1C1917]'
-                          }`}
-                        >
-                          {selectedWalkInEntry.bill.status === BillingStatus.OVERDUE
-                            ? 'Overdue'
-                            : 'Unpaid'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setWalkInBillId('');
-                            setWalkInQuery('');
-                            setWalkInAmount('');
-                            setWalkInDropdownOpen(true);
-                            setPaymentError(null);
-                          }}
-                          className="text-[12px] font-semibold text-[#1D63DC] hover:underline"
-                        >
-                          Change
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <div ref={pickerRef} className="relative">
-                      <div className="relative flex items-center">
-                        <Search className="pointer-events-none absolute left-4 h-4 w-4 text-[#57534E]" />
-                        <input
-                          id="walkin-pay-tenant"
-                          type="text"
-                          autoComplete="off"
-                          value={walkInQuery}
-                          onFocus={() => setWalkInDropdownOpen(true)}
-                          onClick={() => setWalkInDropdownOpen(true)}
-                          onChange={(e) => {
-                            setWalkInQuery(e.target.value);
-                            setWalkInDropdownOpen(true);
-                            setPaymentError(null);
-                          }}
-                          placeholder="Search boarder or bed"
-                          aria-label="Search boarder or bed"
-                          aria-expanded={walkInDropdownOpen}
-                          className="h-12 w-full rounded-xl bg-[#EFE9DA] pl-11 pr-10 text-[14px] font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/75 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                        />
-                        {walkInQuery ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setWalkInQuery('');
-                              setWalkInDropdownOpen(true);
-                              setPaymentError(null);
-                            }}
-                            aria-label="Clear search"
-                            className="absolute right-2 flex h-8 w-8 items-center justify-center rounded-full text-[#57534E] hover:text-[#1C1917]"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
-                        ) : (
-                          <ChevronDown
-                            className={`pointer-events-none absolute right-3.5 h-4 w-4 text-[#57534E] transition-transform ${
-                              walkInDropdownOpen ? 'rotate-180' : ''
-                            }`}
-                          />
-                        )}
-                      </div>
-
-                      {walkInDropdownOpen && (
-                        <div
-                          role="listbox"
-                          aria-label="Unpaid and overdue bills"
-                          className="absolute left-0 right-0 top-full z-40 mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-[#1C1917]/15 bg-white shadow-lg"
-                        >
-                          {filteredWalkInBills.length === 0 ? (
-                            <div className="px-4 py-4 text-center text-[13px] font-normal text-[#57534E]">
-                              No unpaid boarders found
-                            </div>
-                          ) : (
-                            filteredWalkInBills.map(({ bill, fullName }) => {
-                              const isOverdue = bill.status === BillingStatus.OVERDUE;
-                              return (
-                                <button
-                                  key={bill.id}
-                                  type="button"
-                                  role="option"
-                                  aria-selected={false}
-                                  onClick={() => {
-                                    setWalkInBillId(bill.id);
-                                    setWalkInAmount(String(bill.amount_due));
-                                    setWalkInQuery('');
-                                    setWalkInDropdownOpen(false);
-                                    setPaymentError(null);
-                                  }}
-                                  className="flex w-full items-center justify-between gap-3 border-b border-[#1C1917]/[0.06] px-4 py-3 text-left last:border-b-0 hover:bg-[#F6F3EA] active:bg-[#EFE9DA]"
-                                >
-                                  <div className="min-w-0">
-                                    <p className="truncate text-[14px] font-semibold text-[#1C1917]">
-                                      {fullName}
-                                    </p>
-                                    <p className="tabular-nums mt-0.5 text-[12px] font-normal text-[#57534E]">
-                                      Bed {bill.bed_code} · {bill.billing_month}
-                                    </p>
-                                  </div>
-                                  <div className="flex shrink-0 items-center gap-2">
-                                    <span className="tabular-nums text-[14px] font-semibold text-[#1C1917]">
-                                      {formatPeso(bill.amount_due)}
-                                    </span>
-                                    <span
-                                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                        isOverdue
-                                          ? 'bg-[#FEE2E2] text-[#DC2626]'
-                                          : 'bg-[#EBDDB8] text-[#1C1917]'
-                                      }`}
-                                    >
-                                      {isOverdue ? 'Overdue' : 'Unpaid'}
-                                    </span>
-                                  </div>
-                                </button>
-                              );
-                            })
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
-
               <div>
                 <label
                   htmlFor="pay-amount"
                   className="mb-2 block text-left text-[13px] font-medium text-[#1C1917]"
                 >
-                  {paymentTarget ? 'Amount Paid' : 'Amount Paid (₱)'}
+                  Amount Paid
                 </label>
-                {paymentTarget ? (
-                  <input
-                    id="pay-amount"
-                    type="text"
-                    readOnly
-                    value={formatPeso(paymentTarget.amount_due)}
-                    className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-semibold text-[#1C1917] opacity-90 focus:outline-none"
-                  />
-                ) : (
-                  <input
-                    id="pay-amount"
-                    type="number"
-                    value={walkInAmount}
-                    onChange={(e) => setWalkInAmount(e.target.value)}
-                    className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-semibold text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                  />
-                )}
+                <input
+                  id="pay-amount"
+                  type="text"
+                  readOnly
+                  value={paymentTarget ? formatPeso(paymentTarget.amount_due) : ''}
+                  className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-semibold text-[#1C1917] opacity-90 focus:outline-none"
+                />
               </div>
 
               <div>
@@ -1089,7 +825,7 @@ export const BillingView: React.FC<BillingViewProps> = ({
                   htmlFor="pay-or-number"
                   className="mb-2 block text-left text-[13px] font-medium text-[#1C1917]"
                 >
-                  {paymentTarget ? 'OR Number' : 'Official Receipt Number'}
+                  OR Number
                 </label>
                 <input
                   id="pay-or-number"
@@ -1111,26 +847,16 @@ export const BillingView: React.FC<BillingViewProps> = ({
                 >
                   Payment Date
                 </label>
-                {paymentTarget ? (
-                  <div className="relative flex h-12 min-h-[48px] w-full items-center rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus-within:ring-2 focus-within:ring-[#1C1917]">
-                    <span className="tabular-nums">{formatFullShortDate(paymentDate)}</span>
-                    <input
-                      id="pay-date"
-                      type="date"
-                      value={paymentDate}
-                      onChange={(e) => setPaymentDate(e.target.value)}
-                      className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    />
-                  </div>
-                ) : (
+                <div className="relative flex h-12 min-h-[48px] w-full items-center rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus-within:ring-2 focus-within:ring-[#1C1917]">
+                  <span className="tabular-nums">{formatFullShortDate(paymentDate)}</span>
                   <input
                     id="pay-date"
                     type="date"
                     value={paymentDate}
                     onChange={(e) => setPaymentDate(e.target.value)}
-                    className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                   />
-                )}
+                </div>
               </div>
 
               <div>
