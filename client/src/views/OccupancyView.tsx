@@ -1229,22 +1229,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                     />
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2.5">
-                    <div>
-                      <label
-                        htmlFor="contract-rate"
-                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
-                      >
-                        Monthly Rate
-                      </label>
-                      <input
-                        id="contract-rate"
-                        type="number"
-                        value={monthlyRate}
-                        onChange={(e) => setMonthlyRate(Number(e.target.value))}
-                        className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                      />
-                    </div>
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label
                         htmlFor="contract-advance"
