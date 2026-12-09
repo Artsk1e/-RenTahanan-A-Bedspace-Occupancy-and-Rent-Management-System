@@ -39,7 +39,7 @@ export enum BillingStatus {
 
 export type AppRoute = '/' | '/login' | '/signup' | '/app';
 
-export type StaffTab = 'Occupancy' | 'Billing' | 'Move-Out' | 'Settings';
+export type StaffTab = 'Occupancy' | 'Billing' | 'Users' | 'Settings';
 export type TenantTab = 'My Room' | 'My Bills' | 'History' | 'Settings';
 export type AppTab = StaffTab | TenantTab;
 
