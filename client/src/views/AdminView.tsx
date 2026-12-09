@@ -439,15 +439,9 @@ export const AdminView: React.FC = () => {
   const [deleteTenantError, setDeleteTenantError] = useState<string | null>(null);
 
   // 3-Tier Monthly Room Rates State
-  const [quadRate, setQuadRate] = useState(() =>
-    String(rooms.find((r) => r.type === RoomType.QUAD)?.monthly_rate ?? 2600)
-  );
-  const [doubleRate, setDoubleRate] = useState(() =>
-    String(rooms.find((r) => r.type === RoomType.DOUBLE)?.monthly_rate ?? 2800)
-  );
-  const [singleRate, setSingleRate] = useState(() =>
-    String(rooms.find((r) => r.type === RoomType.SINGLE)?.monthly_rate ?? 4200)
-  );
+  const [quadRate] = useState('2000');
+  const [doubleRate] = useState('3500');
+  const [singleRate] = useState('5000');
   const [ratesError, setRatesError] = useState<string | null>(null);
   const [adminToast, setAdminToast] = useState<string | null>(null);
 
@@ -1043,10 +1037,7 @@ export const AdminView: React.FC = () => {
                   type="text"
                   inputMode="numeric"
                   value={formatRateWithCommas(quadRate)}
-                  onChange={(e) => {
-                    setQuadRate(e.target.value.replace(/[^0-9]/g, ''));
-                    setRatesError(null);
-                  }}
+                  readOnly
                   className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
@@ -1069,10 +1060,7 @@ export const AdminView: React.FC = () => {
                   type="text"
                   inputMode="numeric"
                   value={formatRateWithCommas(doubleRate)}
-                  onChange={(e) => {
-                    setDoubleRate(e.target.value.replace(/[^0-9]/g, ''));
-                    setRatesError(null);
-                  }}
+                  readOnly
                   className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
@@ -1095,10 +1083,7 @@ export const AdminView: React.FC = () => {
                   type="text"
                   inputMode="numeric"
                   value={formatRateWithCommas(singleRate)}
-                  onChange={(e) => {
-                    setSingleRate(e.target.value.replace(/[^0-9]/g, ''));
-                    setRatesError(null);
-                  }}
+                  readOnly
                   className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
