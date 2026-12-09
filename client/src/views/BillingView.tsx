@@ -102,6 +102,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
   const [statusFilter, setStatusFilter] = useState<BillingFilter>('ALL');
   const [tableMonth, setTableMonth] = useState<string | null>(null);
   const [rowPage, setRowPage] = useState(1);
+  const [searchQuery, setSearchQuery] = useState('');
   const [startMonthPreview, setStartMonthPreview] = useState<StartMonthPreview | null>(null);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
 
@@ -120,9 +121,30 @@ export const BillingView: React.FC<BillingViewProps> = () => {
   const totalCollected = billingStatements.reduce((sum, b) => sum + b.amount_paid, 0);
 
   const filteredStatements = useMemo(() => {
-    if (statusFilter === 'ALL') return billingStatements;
-    return billingStatements.filter((b) => b.status === statusFilter);
-  }, [billingStatements, statusFilter]);
+    let result = billingStatements;
+    if (statusFilter !== 'ALL') {
+      result = result.filter((b) => b.status === statusFilter);
+    }
+    if (searchQuery.trim()) {
+      const query = searchQuery.trim().toLowerCase();
+      result = result.filter((stmt) => {
+        const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+        const tenantName = tenant
+          ? `${tenant.first_name} ${tenant.last_name}`.toLowerCase()
+          : '';
+        const paidOr = payments
+          .find((p) => p.billing_statement_id === stmt.id)
+          ?.or_number?.toLowerCase();
+        return (
+          tenantName.includes(query) ||
+          stmt.bed_code.toLowerCase().includes(query) ||
+          stmt.billing_month.toLowerCase().includes(query) ||
+          (paidOr && paidOr.includes(query))
+        );
+      });
+    }
+    return result;
+  }, [billingStatements, statusFilter, searchQuery, tenants, payments]);
 
   // One month "page" at a time, newest first — shared by grid and table views.
   const billingMonths = useMemo(() => {
@@ -148,10 +170,10 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     safeRowPage * ROWS_PER_PAGE
   );
 
-  // Jump back to page 1 whenever the month or status filter changes.
+  // Jump back to page 1 whenever the month, status filter, or search query changes.
   useEffect(() => {
     setRowPage(1);
-  }, [tableMonth, statusFilter]);
+  }, [tableMonth, statusFilter, searchQuery]);
 
   const goRowPage = (next: number) => {
     setRowPage(next);
@@ -408,6 +430,22 @@ export const BillingView: React.FC<BillingViewProps> = () => {
           </button>
         </div>
       )}
+
+      {/* Search Bar */}
+      <div className="relative">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#57534E]" aria-hidden="true" />
+        <input
+          type="search"
+          placeholder="Search tenant, bed, month, OR#..."
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setRowPage(1);
+          }}
+          className="h-12 min-h-[48px] w-full rounded-xl bg-[#FFFFFF] pl-10 pr-4 text-base text-[#1C1917] placeholder:text-[#57534E]/60 shadow-xs border border-[#1C1917]/10 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+          aria-label="Search billing statements"
+        />
+      </div>
 
       {/* Filter Chips */}
       <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
