@@ -103,7 +103,7 @@ function buildRooms(): Room[] {
         ? RoomType.SINGLE
         : RoomType.DOUBLE;
     const capacity = type === RoomType.QUAD ? 4 : type === RoomType.SINGLE ? 1 : 2;
-    const rate = type === RoomType.SINGLE ? 4200 : type === RoomType.QUAD ? 2600 : i <= 15 ? 2800 : 3200;
+    const rate = type === RoomType.SINGLE ? 5000 : type === RoomType.QUAD ? 2000 : 3500;
 
     list.push({
       id: `rm-${num}`,
@@ -125,7 +125,7 @@ function buildRooms(): Room[] {
         ? RoomType.SINGLE
         : RoomType.DOUBLE;
     const capacity = type === RoomType.QUAD ? 4 : type === RoomType.SINGLE ? 1 : 2;
-    const rate = type === RoomType.SINGLE ? 4200 : type === RoomType.QUAD ? 2600 : i <= 15 ? 2800 : 3200;
+    const rate = type === RoomType.SINGLE ? 5000 : type === RoomType.QUAD ? 2000 : 3500;
 
     list.push({
       id: `rm-${num}`,
