@@ -89,21 +89,29 @@ export const SEED_USERS: User[] = [
   },
 ];
 
-// Generate 50 Rooms (201-225 on 2nd Floor, 301-325 on 3rd Floor) totaling exact 100 beds:
-// Per floor (25 rooms = 50 beds): 2 Quad (8) + 19 Double (38) + 4 Single (4) = 50 beds
+// Generate 33 Rooms (1-15 on 2nd Floor, 16-33 on 3rd Floor):
+// Floor 2 (15 rooms): 2 Quad (2, 3) + 11 Double (1, 4-13) + 2 Single (14-15)
+// Floor 3 (18 rooms): 2 Quad (17, 29) + 12 Double (16, 18-28) + 4 Single (30-33)
 function buildRooms(): Room[] {
   const list: Room[] = [];
 
-  for (let i = 1; i <= 25; i++) {
-    const num = `2${String(i).padStart(2, '0')}`;
+  for (let i = 1; i <= 15; i++) {
+    const num = String(i);
     const type =
       i === 2 || i === 3
         ? RoomType.QUAD
-        : i >= 22
+        : i >= 14
         ? RoomType.SINGLE
         : RoomType.DOUBLE;
     const capacity = type === RoomType.QUAD ? 4 : type === RoomType.SINGLE ? 1 : 2;
-    const rate = type === RoomType.SINGLE ? 4200 : type === RoomType.QUAD ? 2600 : i <= 15 ? 2800 : 3200;
+    const rate =
+      type === RoomType.SINGLE
+        ? 4200
+        : type === RoomType.QUAD
+        ? 2600
+        : i <= 10
+        ? 2800
+        : 3200;
 
     list.push({
       id: `rm-${num}`,
@@ -116,16 +124,23 @@ function buildRooms(): Room[] {
     });
   }
 
-  for (let i = 1; i <= 25; i++) {
-    const num = `3${String(i).padStart(2, '0')}`;
+  for (let i = 16; i <= 33; i++) {
+    const num = String(i);
     const type =
-      i === 2 || i === 21
+      i === 17 || i === 29
         ? RoomType.QUAD
-        : i >= 22
+        : i >= 30
         ? RoomType.SINGLE
         : RoomType.DOUBLE;
     const capacity = type === RoomType.QUAD ? 4 : type === RoomType.SINGLE ? 1 : 2;
-    const rate = type === RoomType.SINGLE ? 4200 : type === RoomType.QUAD ? 2600 : i <= 15 ? 2800 : 3200;
+    const rate =
+      type === RoomType.SINGLE
+        ? 4200
+        : type === RoomType.QUAD
+        ? 2600
+        : i <= 24
+        ? 2800
+        : 3200;
 
     list.push({
       id: `rm-${num}`,
@@ -178,13 +193,19 @@ function buildDormDataset(): GeneratedDormState {
   const bills: BillingStatement[] = [];
   const payments: Payment[] = [];
 
-  const overdueCodes = new Set(['202-A', '207-B', '301-A', '310-B']);
-  const unpaidPastDueCodes = new Set(['202-B', '208-A', '302-A']);
-  const paidNovCodes = new Set(['201-A', '201-B', '204-A', '204-B', '205-A', '303-A', '303-B', '304-A']);
+  const overdueCodes = new Set(['2-A', '7-B', '16-A', '25-B']);
+  const unpaidPastDueCodes = new Set(['2-B', '8-A', '17-A']);
+  const paidNovCodes = new Set(['1-A', '1-B', '4-A', '4-B', '5-A', '18-A', '18-B', '19-A']);
 
   const isVacantBed = (code: string, seqIndex: number): boolean => {
-    if (['201-A', '201-B', '202-A', '202-B', '301-A', '302-A'].includes(code)) return false;
-    if (['202-D', '203-A', '203-B', '222-A', '301-B', '322-A'].includes(code)) return true;
+    if (
+      overdueCodes.has(code) ||
+      unpaidPastDueCodes.has(code) ||
+      paidNovCodes.has(code)
+    ) {
+      return false;
+    }
+    if (['2-D', '3-A', '3-B', '14-A', '16-B', '30-A'].includes(code)) return true;
     return seqIndex % 7 === 2 || seqIndex % 11 === 5;
   };
 
@@ -218,9 +239,9 @@ function buildDormDataset(): GeneratedDormState {
 
       const idx = tenantCounter - 1;
       const tenantId = `ten-${tenantCounter}`;
-      const isAngela = bedCode === '201-A';
-      const isBea = bedCode === '201-B';
-      const isCamille = bedCode === '202-A';
+      const isAngela = bedCode === '1-A';
+      const isBea = bedCode === '1-B';
+      const isCamille = bedCode === '2-A';
 
       const firstName = isAngela
         ? 'Angela'
@@ -447,7 +468,7 @@ function buildDormDataset(): GeneratedDormState {
     unpaid_balance: 3500,
     overdue_warning_count: 2,
     eviction_eligible_date: null,
-    flagged_reason: 'Unsettled October 2026 exit balance (Bed 203-A) after deposit deduction.',
+    flagged_reason: 'Unsettled October 2026 exit balance (Bed 3-A) after deposit deduction.',
     registered_at: '2026-04-01T08:00:00Z',
   });
 
@@ -476,7 +497,7 @@ export const SEED_NOTIFICATIONS: AppNotification[] = [
     id: 'notif-2',
     target_roles: [UserRole.OWNER, UserRole.CARETAKER],
     title: 'Overdue Bed Rent Alert',
-    message: 'Beds 202-A, 207-B, 301-A, and 310-B have overdue November statements.',
+    message: 'Beds 2-A, 7-B, 16-A, and 25-B have overdue November statements.',
     category: 'OVERDUE',
     is_read: false,
     created_at: '2026-11-25T09:00:00Z',
@@ -556,7 +577,7 @@ function buildSeedActivityLogs(): ActivityLog[] {
       old_value: 'ACTIVE',
       new_value: 'FLAGGED_DEBT (₱3,500)',
       details:
-        'Clarissa Reyes exited Bed 203-A with ₱3,500 remaining debt after deposit offset.',
+        'Clarissa Reyes exited Bed 3-A with ₱3,500 remaining debt after deposit offset.',
       created_at: '2026-11-10T14:40:00Z',
     },
     {
@@ -566,8 +587,8 @@ function buildSeedActivityLogs(): ActivityLog[] {
       action: 'Assigned Bed & Contract',
       entity_type: 'Contract',
       old_value: 'VACANT',
-      new_value: 'OCCUPIED (201-A)',
-      details: 'Assigned Angela Santos to Bed 201-A (₱2,800/mo).',
+      new_value: 'OCCUPIED (1-A)',
+      details: 'Assigned Angela Santos to Bed 1-A (₱2,800/mo).',
       created_at: '2026-10-02T09:00:00Z',
     },
   ];
