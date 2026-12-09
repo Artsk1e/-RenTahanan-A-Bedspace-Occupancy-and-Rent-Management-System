@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { NotificationPanel } from './NotificationPanel';
+import { TenantRulesGate } from './TenantRulesViews';
 import { AppTab, UserRole } from '../types/dorm';
 import { AdminView } from '../views/AdminView';
 import { BillingView } from '../views/BillingView';
@@ -59,6 +60,7 @@ export const AppShell: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [centerMenuOpen, setCenterMenuOpen] = useState(false);
   const [pendingAssignPicker, setPendingAssignPicker] = useState(false);
+  const [acceptedUserIdForSession, setAcceptedUserIdForSession] = useState<string | null>(null);
 
   // Desktop popover: close on outside click or Escape (mobile sheet uses backdrop + X).
   const notifAreaRef = useRef<HTMLDivElement | null>(null);
@@ -81,6 +83,18 @@ export const AppShell: React.FC = () => {
   }, [notifOpen, viewMode]);
 
   if (!currentUser) return null;
+
+  if (
+    currentUser.role === UserRole.TENANT &&
+    acceptedUserIdForSession !== currentUser.id
+  ) {
+    return (
+      <TenantRulesGate
+        tenantName={currentUser.first_name}
+        onAccept={() => setAcceptedUserIdForSession(currentUser.id)}
+      />
+    );
+  }
 
   const isStaff =
     currentUser.role === UserRole.OWNER || currentUser.role === UserRole.CARETAKER;

@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
+  ChevronRight,
   Clock,
   CreditCard,
   FileText,
@@ -10,6 +11,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
+import { TenantRulesModal } from '../components/TenantRulesViews';
 import { useApp } from '../context/AppContext';
 import { BillingStatus } from '../types/dorm';
 
@@ -39,6 +41,7 @@ function formatDisplayDate(value: string): string {
 
 export const MyRoomTab: React.FC = () => {
   const { currentUser, tenants, beds, rooms, contracts } = useApp();
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const tenant = tenants.find((t) => t.user_id === currentUser?.id);
   const bed = tenant?.bed_id ? beds.find((b) => b.id === tenant.bed_id) : null;
   const room = bed ? rooms.find((r) => r.id === bed.room_id) : null;
@@ -154,6 +157,34 @@ export const MyRoomTab: React.FC = () => {
           </div>
         </dl>
       </section>
+
+      {/* Dorm Rules and Regulations Card */}
+      <button
+        type="button"
+        onClick={() => setRulesModalOpen(true)}
+        className="flex w-full items-center justify-between gap-3 rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs transition-colors hover:bg-[#F9F8F4] active:scale-[0.99]"
+      >
+        <div className="min-w-0">
+          <p className="text-[16px] font-semibold tracking-[-0.01em] text-[#2C221E]">
+            Rules and Regulations
+          </p>
+          <p className="mt-0.5 text-[12px] font-normal text-[#57534E]">
+            Evelyn Lady&apos;s Dormitory
+          </p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[12px] font-semibold text-[#15803D]">
+            Agreed
+          </span>
+          <ChevronRight className="h-4 w-4 text-[#57534E]" aria-hidden="true" />
+        </div>
+      </button>
+
+      <TenantRulesModal
+        isOpen={rulesModalOpen}
+        onClose={() => setRulesModalOpen(false)}
+      />
     </div>
   );
 };
