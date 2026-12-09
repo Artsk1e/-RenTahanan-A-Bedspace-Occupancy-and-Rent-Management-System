@@ -637,7 +637,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!fName || !lName || !phone || !emergency) {
           return {
             ok: false,
-            error: 'Please complete all walk-in boarder details.',
+            error: 'Please complete all boarder details.',
           };
         }
 
@@ -1680,11 +1680,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const rateForType = (type: RoomType): number => {
         switch (type) {
           case RoomType.QUAD:
-            return nextQuad;
+            return 2000;
           case RoomType.DOUBLE:
-            return nextDouble;
+            return 3500;
           case RoomType.SINGLE:
-            return nextSingle;
+            return 5000;
         }
       };
 
