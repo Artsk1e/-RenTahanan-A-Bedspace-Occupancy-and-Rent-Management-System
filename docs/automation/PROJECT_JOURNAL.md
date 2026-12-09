@@ -129,3 +129,9 @@
 - **Audit:** `ActivityLog` gains structured `or_number/amount/tenant_id/bed_code`; `appendLog` meta param populated at 6 call sites; `parseAuditLogEntry` structured-first with regex fallback for seed logs; new "days with no cash logged" strip; `checkOverdueBills` auto-runs once per session (FR-05).
 - **Docs:** full detail in `docs/automation/SESSION_HANDOFF.md` (decisions, pending RBAC pass, caretaker-rate-visibility risk).
 - **Verification:** `tsc --noEmit` PASS, `npm run build` PASS after every change. No browser pass this round (user does visual checks).
+
+### 2026-12-09 — Merged `feature/fixed-room-rates-main` into main
+- **Merged 3 commits:** fixed room rates by type (QUAD ₱2,000 / DOUBLE ₱3,500 / SINGLE ₱5,000 hard-coded in AppContext + seedData + Admin), numbered pagination control replacing PageDots (prev/next chevrons, ellipsis truncation), and removal of remaining walk-in payment UI (BillingView walk-in modal state, AppShell quick actions).
+- **Conflicts:** 2 in `seedData.ts` (both sides edited seed rates) — resolved keeping main's room structure (1–15 / 16–33) with the branch's fixed rates.
+- **Extra fix:** branch itself didn't typecheck (AdminView JSX still called the removed `setQuadRate`/`setDoubleRate`/`setSingleRate` setters) — rate inputs made `readOnly`.
+- **Verification:** `tsc --noEmit` PASS, `vite build` PASS. Pushed to `origin/main` (7052266) with user approval. Branch not deleted.
