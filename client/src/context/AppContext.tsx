@@ -206,9 +206,9 @@ function parseRouteFromPath(pathname: string): AppRoute {
 function getTabsForRole(role: UserRole): AppTab[] {
   switch (role) {
     case UserRole.OWNER:
-      return ['Occupancy', 'Billing', 'Move-Out', 'Settings'];
+      return ['Occupancy', 'Billing', 'Users', 'Settings'];
     case UserRole.CARETAKER:
-      return ['Occupancy', 'Billing', 'Move-Out', 'Settings'];
+      return ['Occupancy', 'Billing', 'Users', 'Settings'];
     case UserRole.TENANT:
     default:
       return ['My Room', 'My Bills', 'History', 'Settings'];
