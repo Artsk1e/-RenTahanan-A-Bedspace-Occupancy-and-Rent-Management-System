@@ -154,6 +154,8 @@ interface AppContextValue {
   roleLabel: string;
   roleTabs: AppTab[];
   totalUnpaidBalances: number;
+  selectedTenantForHistory: Tenant | null;
+  setSelectedTenantForHistory: (tenant: Tenant | null) => void;
   login: (identifier: string, password: string) => { ok: boolean; error?: string };
   quickDemoLogin: (role: UserRole) => void;
   registerBoarder: (payload: SignupPayload) => SignupResult;
@@ -264,6 +266,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [payments, setPayments] = useState<Payment[]>(SEED_PAYMENTS);
   const [notifications, setNotifications] = useState<AppNotification[]>(SEED_NOTIFICATIONS);
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(SEED_ACTIVITY_LOGS);
+  const [selectedTenantForHistory, setSelectedTenantForHistory] = useState<Tenant | null>(null);
 
   const navigate = useCallback((to: AppRoute) => {
     setRoute(to);
@@ -1758,6 +1761,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     roleLabel,
     roleTabs,
     totalUnpaidBalances,
+    selectedTenantForHistory,
+    setSelectedTenantForHistory,
     login,
     quickDemoLogin,
     registerBoarder,
