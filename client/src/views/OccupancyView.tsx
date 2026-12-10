@@ -24,6 +24,7 @@ import {
   Room,
   RoomStatus,
   RoomType,
+  TenantStatus,
   UserRole,
 } from '../types/dorm';
 
@@ -82,10 +83,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
   const [bedFloorFilter, setBedFloorFilter] = useState<FloorFilter>('ALL');
   const [pickerRoomId, setPickerRoomId] = useState('');
   const [pickerBedId, setPickerBedId] = useState('');
-  const [walkInFirst, setWalkInFirst] = useState('');
-  const [walkInLast, setWalkInLast] = useState('');
-  const [walkInPhone, setWalkInPhone] = useState('');
-  const [walkInEmergency, setWalkInEmergency] = useState('');
+  const [pickerTenantId, setPickerTenantId] = useState('');
   const [startDate, setStartDate] = useState(CURRENT_DEMO_DATE);
   const [monthlyRate, setMonthlyRate] = useState(2800);
   const [advancePaid, setAdvancePaid] = useState(2800);
@@ -218,10 +216,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     setBedFloorFilter('ALL');
     setPickerRoomId('');
     setPickerBedId('');
-    setWalkInFirst('');
-    setWalkInLast('');
-    setWalkInPhone('');
-    setWalkInEmergency('');
+    setPickerTenantId('');
     setStartDate(CURRENT_DEMO_DATE);
     setMonthlyRate(2800);
     setAdvancePaid(2800);
@@ -257,10 +252,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       setBedFloorFilter('ALL');
       setPickerRoomId(room.id);
       setPickerBedId(bed.id);
-      setWalkInFirst('');
-      setWalkInLast('');
-      setWalkInPhone('');
-      setWalkInEmergency('');
+      setPickerTenantId('');
       setStartDate(CURRENT_DEMO_DATE);
       setMonthlyRate(rate);
       setAdvancePaid(rate);
@@ -285,14 +277,30 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     [beds, pickerBedId]
   );
 
+  // Boarders registered online, awaiting a bed — mirrors the PENDING checks in
+  // assignBedWithContract (AppContext) so the picker only lists assignable boarders.
+  const unassignedBoarders = useMemo(
+    () =>
+      tenants.filter(
+        (t) =>
+          !t.bed_id &&
+          t.status === TenantStatus.ACTIVE &&
+          !contracts.some((c) => c.tenant_id === t.id && c.status === 'ACTIVE')
+      ),
+    [tenants, contracts]
+  );
+
+  const selectedBoarder = useMemo(
+    () => unassignedBoarders.find((t) => t.id === pickerTenantId) ?? null,
+    [unassignedBoarders, pickerTenantId]
+  );
+
   const canConfirmAssignment = Boolean(
     pickerBed &&
       pickerBed.status === BedStatus.VACANT &&
       pickerRoom?.status === RoomStatus.ACTIVE &&
-      walkInFirst.trim() &&
-      walkInLast.trim() &&
-      walkInPhone.trim() &&
-      walkInEmergency.trim() &&
+      pickerTenantId &&
+      selectedBoarder &&
       startDate &&
       Number.isFinite(monthlyRate) &&
       monthlyRate > 0 &&
@@ -301,24 +309,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
 
   const handleAssignSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!pickerBed || pickerBed.status !== BedStatus.VACANT) return;
+    if (!pickerBed || pickerBed.status !== BedStatus.VACANT || !selectedBoarder) return;
     setAssignError(null);
-
-    const flagged = checkFlaggedDebt(walkInFirst, walkInLast, walkInPhone);
-    if (flagged) {
-      setAssignError(
-        `FLAGGED_DEBT: ${flagged.first_name} ${flagged.last_name} has an unsettled balance of ${formatPeso(flagged.unpaid_balance)}. Bed assignment blocked.`
-      );
-      return;
-    }
 
     const res = assignBedWithContract({
       bed_id: pickerBed.id,
-      mode: 'WALKIN',
-      first_name: walkInFirst,
-      last_name: walkInLast,
-      contact_number: walkInPhone,
-      emergency_contact: walkInEmergency,
+      mode: 'PENDING',
+      tenant_id: selectedBoarder.id,
       start_date: startDate,
       end_date: null,
       monthly_rate: Number(monthlyRate),
@@ -332,6 +329,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       return;
     }
 
+    setPickerTenantId('');
     setAssignModalOpen(false);
   };
 
@@ -1122,88 +1120,39 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   )}
                 </div>
 
-                {/* Section 2 — Tenant profile */}
+                {/* Section 2 — Boarder (registered online, awaiting a bed) */}
                 <div className="space-y-3 border-t border-[#1C1917]/[0.06] pt-4">
                   <p className="text-[12px] font-medium text-[#57534E]">
-                    Tenant profile
+                    Boarder
                   </p>
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label
-                        htmlFor="assign-first-name"
-                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
-                      >
-                        First Name
-                      </label>
-                      <input
-                        id="assign-first-name"
-                        type="text"
-                        value={walkInFirst}
-                        onChange={(e) => {
-                          setWalkInFirst(e.target.value);
-                          setAssignError(null);
-                        }}
-                        placeholder="First name"
-                        className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="assign-last-name"
-                        className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
-                      >
-                        Last Name
-                      </label>
-                      <input
-                        id="assign-last-name"
-                        type="text"
-                        value={walkInLast}
-                        onChange={(e) => {
-                          setWalkInLast(e.target.value);
-                          setAssignError(null);
-                        }}
-                        placeholder="Last name"
-                        className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                      />
-                    </div>
-                  </div>
-
                   <div>
                     <label
-                      htmlFor="assign-contact-number"
+                      htmlFor="assign-boarder"
                       className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
                     >
-                      Contact Number
+                      Registered boarder
                     </label>
-                    <input
-                      id="assign-contact-number"
-                      type="tel"
-                      value={walkInPhone}
+                    <select
+                      id="assign-boarder"
+                      value={pickerTenantId}
                       onChange={(e) => {
-                        setWalkInPhone(e.target.value);
+                        setPickerTenantId(e.target.value);
                         setAssignError(null);
                       }}
-                      placeholder="0917-000-0000"
                       className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="assign-emergency-contact"
-                      className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
                     >
-                      Emergency Contact
-                    </label>
-                    <input
-                      id="assign-emergency-contact"
-                      type="text"
-                      value={walkInEmergency}
-                      onChange={(e) => setWalkInEmergency(e.target.value)}
-                      placeholder="Guardian Name · 0917-000-0000"
-                      className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                    />
+                      <option value="">
+                        {unassignedBoarders.length
+                          ? 'Select a boarder…'
+                          : 'No registered boarders awaiting a bed'}
+                      </option>
+                      {unassignedBoarders.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.first_name} {t.last_name} · {t.contact_number}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
