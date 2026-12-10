@@ -135,3 +135,10 @@
 - **Conflicts:** 2 in `seedData.ts` (both sides edited seed rates) — resolved keeping main's room structure (1–15 / 16–33) with the branch's fixed rates.
 - **Extra fix:** branch itself didn't typecheck (AdminView JSX still called the removed `setQuadRate`/`setDoubleRate`/`setSingleRate` setters) — rate inputs made `readOnly`.
 - **Verification:** `tsc --noEmit` PASS, `vite build` PASS. Pushed to `origin/main` (7052266) with user approval. Branch not deleted.
+
+### 2026-12-10 — One-time Rules & Regulations gate (ADR-008, no schema change)
+- **Requirement:** tenant sees Rules page on first-ever login only; rules stay viewable via My Room card (already existed via `TenantRulesModal`).
+- **Decision (ADR-008):** acknowledgment stored as ONE `RULES_ACKNOWLEDGED` row in existing `activity_logs` — zero ERD/schema changes. New `POST /api/auth/acknowledge-rules` (JWT + TENANT, idempotent `WHERE NOT EXISTS`); `POST /api/auth/login` now returns `user.rulesAcknowledged` (TENANT only; staff always `true`).
+- **RLS handling:** `activity_logs` has FORCE RLS, SELECT is OWNER/CARETAKER-only. Login's boolean EXISTS runs under transaction-local `OWNER` context (`set_config(..., true)` + `BEGIN/COMMIT`, dies at commit — no pool leakage). Acknowledge INSERT runs under caller's TENANT context satisfying `audit_insert`. Alternative (tenant SELECT policy) documented in ADR as future option.
+- **Frontend interim:** `AppShell` gate now persists accepted user ids in `localStorage` (`rentahanan_rules_accepted_users`) replacing per-session state — first login shows gate, later logins skip it. Switches to backend flag once real auth is wired.
+- **Verification:** `node --check` PASS (authController, routes); `node server/test_routes.js` PASS (wiring); `tsc --noEmit` + `vite build` PASS. Live Supabase unreachable (DNS) — SQL not yet exercised against real DB; flagged as risk in ADR.

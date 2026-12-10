@@ -61,6 +61,7 @@ What did we decide? Be specific.
 | 005 | Cash-First Payments with Mandatory OR Numbers | Accepted | 2026-11-18 |
 | 006 | Single Boarding House (No Multi-Tenancy) | Accepted | 2026-11-18 |
 | 007 | Role-Based Access Control (OWNER > CARETAKER > TENANT) | Accepted | 2026-11-18 |
+| 008 | Rules Acknowledgment via Activity Logs (No Schema Change) | Accepted | 2026-12-10 |
 
 ## Creating New ADRs
 
