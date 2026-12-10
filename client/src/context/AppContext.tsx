@@ -482,6 +482,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         newTenant.first_name
       );
 
+      // Demo bridge: signup carries the rules acknowledgment (spec: signup is the
+      // contract form's front page) — mark accepted so AppShell's gate doesn't fire.
+      // shortcut: key + shape duplicated from AppShell.tsx until real auth returns rulesAcknowledged
+      try {
+        const parsed: unknown = JSON.parse(
+          window.localStorage.getItem('rentahanan_rules_accepted_users') ?? '[]'
+        );
+        const accepted = Array.isArray(parsed)
+          ? parsed.filter((id): id is string => typeof id === 'string')
+          : [];
+        window.localStorage.setItem(
+          'rentahanan_rules_accepted_users',
+          JSON.stringify(Array.from(new Set([...accepted, newUserId])))
+        );
+      } catch {
+        // Storage unavailable (private mode): gate falls back to per-session
+      }
+
       setCurrentUser(newUser);
       setActiveTab('My Room');
       navigate('/app');

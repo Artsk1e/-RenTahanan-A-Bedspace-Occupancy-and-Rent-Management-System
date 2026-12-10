@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { DormRulesCard } from '../components/TenantRulesViews';
 
 export const SignupScreen: React.FC = () => {
   const { navigate, registerBoarder } = useApp();
@@ -12,35 +13,47 @@ export const SignupScreen: React.FC = () => {
   const [emergencyContact, setEmergencyContact] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [agreedToRules, setAgreedToRules] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [formError, setFormError] = useState<string | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
-    if (
-      !firstName.trim() ||
-      !lastName.trim() ||
-      !username.trim() ||
-      !contactNumber.trim() ||
-      !emergencyContact.trim() ||
-      !password
-    ) {
-      setFormError('Please fill out all boarder details before creating your account.');
+    if (step === 1) {
+      if (
+        !firstName.trim() ||
+        !lastName.trim() ||
+        !username.trim() ||
+        !contactNumber.trim() ||
+        !emergencyContact.trim() ||
+        !password
+      ) {
+        setFormError('Please fill out all boarder details before continuing.');
+        return;
+      }
+
+      if (password.length < 6) {
+        setFormError('Password must be at least 6 characters long.');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        setFormError('Passwords do not match. Please re-enter to confirm.');
+        return;
+      }
+
+      setStep(2);
       return;
     }
 
-    if (password.length < 6) {
-      setFormError('Password must be at least 6 characters long.');
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      setFormError('Passwords do not match. Please re-enter to confirm.');
+    if (!agreedToRules) {
+      setFormError('Please read the House Rules & Regulations and tick the agreement box.');
       return;
     }
 
@@ -59,7 +72,7 @@ export const SignupScreen: React.FC = () => {
   };
 
   return (
-    <div className="flex h-full w-full flex-col bg-[#F6F3EA]">
+    <div className={`flex h-full w-full flex-col ${step === 2 ? 'bg-[#F9F8F4]' : 'bg-[#F6F3EA]'}`}>
       {/* Sticky Top Bar */}
       <div className="mx-auto flex w-full max-w-[560px] shrink-0 items-center justify-between px-4 pt-3 pb-2 @4xl:pt-8">
         <button
@@ -72,13 +85,100 @@ export const SignupScreen: React.FC = () => {
         </button>
       </div>
 
-      {/* Scrollable Form Body (centered column on desktop) */}
+      {step === 2 ? (
+        /* Page 2 — mirrors the tenant Rules & Regulations view */
+        <div className="mx-auto flex w-full max-w-[560px] min-h-0 flex-1 flex-col overflow-hidden">
+          <header className="shrink-0 px-4 pt-2 pb-3 text-left">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2C221E]/65">
+              EVELYN LADY&apos;S DORMITORY
+            </p>
+            <h1 className="font-display mt-0.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#2C221E]">
+              Rules and Regulations
+            </h1>
+            <p className="mt-1 text-[13px] font-normal leading-snug text-[#57534E]">
+              Please review and agree to the house policies before continuing.
+            </p>
+            <p className="mt-1 text-[12px] font-normal text-[#57534E]">
+              Step 2 of 2 — house rules
+            </p>
+          </header>
+
+          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+            {/* Scrollable rules — outside the white card, like the tenant rules view */}
+            <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-2">
+              <DormRulesCard paddingClass="p-5 @4xl:p-7" />
+            </div>
+
+            {/* Grounded bottom action area */}
+            <footer className="shrink-0 px-4 pt-3 pb-5">
+              {formError && (
+                <div
+                  role="alert"
+                  className="mb-3 rounded-xl bg-[#FEE2E2] px-4 py-3 text-left text-[13px] font-medium text-[#991B1B]"
+                >
+                  {formError}
+                </div>
+              )}
+              <label className="flex cursor-pointer select-none items-start gap-3 text-left">
+                <input
+                  type="checkbox"
+                  checked={agreedToRules}
+                  onChange={(e) => setAgreedToRules(e.target.checked)}
+                  className="peer sr-only"
+                />
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#2C221E]/30 peer-focus-visible:ring-offset-2 ${
+                    agreedToRules
+                      ? 'border-[#2C221E] bg-[#2C221E] text-white'
+                      : 'border-[#2C221E]/40 bg-white text-transparent'
+                  }`}
+                >
+                  <Check className="h-3.5 w-3.5 stroke-[3]" />
+                </span>
+                <span className="text-[13px] font-medium leading-snug text-[#2C221E]">
+                  I have read the Rules and Regulations of Evelyn Lady&apos;s Dormitory and agree to its terms.
+                </span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={!agreedToRules}
+                className={`mt-3.5 flex h-12 w-full items-center justify-center rounded-2xl text-[15px] font-semibold transition-all ${
+                  agreedToRules
+                    ? 'bg-[#2C221E] text-white shadow-sm hover:bg-[#3A2D28] active:scale-[0.99]'
+                    : 'cursor-not-allowed bg-[#EAE5BD]/70 text-[#2C221E]/40'
+                }`}
+              >
+                Sign Up
+              </button>
+
+              <div className="mt-3 text-center">
+                <button
+                  type="button"
+                  onClick={() => navigate('/login')}
+                  className="inline-flex h-12 min-h-[48px] items-center justify-center px-4 text-[14px] font-normal text-stone-500"
+                >
+                  <span className="font-normal text-stone-500">Already have an account?</span>&nbsp;
+                  <span className="font-semibold text-stone-900 underline underline-offset-2">
+                    Log In
+                  </span>
+                </button>
+              </div>
+            </footer>
+          </form>
+        </div>
+      ) : (
+        /* Page 1 — boarder details (centered column on desktop) */
       <div className="no-scrollbar mx-auto w-full max-w-[560px] flex-1 overflow-y-auto px-4 pb-8 pt-2 @4xl:pb-12 @4xl:pt-4">
         <h1 className="font-display text-left text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917] @4xl:text-[28px]">
           Create Account
         </h1>
         <p className="mt-1 text-left text-[13px] font-normal text-[#57534E] @4xl:text-[14px]">
           Register as a boarder — the caretaker will assign your bed after approval.
+        </p>
+        <p className="mt-2 text-left text-[12px] font-normal text-[#57534E]">
+          Step {step} of 2 — {step === 1 ? 'your details' : 'house rules'}
         </p>
 
         {formError && (
@@ -91,6 +191,7 @@ export const SignupScreen: React.FC = () => {
         )}
 
         <form onSubmit={handleSubmit} className="mt-4 rounded-2xl bg-[#FFFFFF] p-4 shadow-xs @4xl:p-6">
+          {step === 1 && (
           <div className="space-y-[18px] @4xl:grid @4xl:grid-cols-2 @4xl:gap-x-4 @4xl:space-y-0">
             <div>
               <label
@@ -241,12 +342,13 @@ export const SignupScreen: React.FC = () => {
               </div>
             </div>
           </div>
+          )}
 
           <button
             type="submit"
             className="mt-6 flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-6 text-[15px] font-semibold text-[#FFFFFF] transition-[background-color,color,transform] hover:bg-[#292524] active:scale-[0.98]"
           >
-            Create Account
+            Next
           </button>
         </form>
 
@@ -263,6 +365,7 @@ export const SignupScreen: React.FC = () => {
           </button>
         </div>
       </div>
+      )}
     </div>
   );
 };

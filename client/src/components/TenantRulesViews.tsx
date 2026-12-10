@@ -44,7 +44,7 @@ function renderHighlightedDescription(
   return nodes;
 }
 
-const DormRulesCard: React.FC<{ paddingClass?: string }> = ({
+export const DormRulesCard: React.FC<{ paddingClass?: string }> = ({
   paddingClass = 'p-5',
 }) => {
   return (
