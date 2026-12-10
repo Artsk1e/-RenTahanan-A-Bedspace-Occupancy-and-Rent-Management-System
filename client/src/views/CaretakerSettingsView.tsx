@@ -6,14 +6,14 @@ import { UserRole } from '../types/dorm';
 
 interface CaretakerPreferences {
   paymentAlerts: boolean;
-  moveOutRequests: boolean;
+  userRequests: boolean;
 }
 
 const PREFS_STORAGE_KEY = 'rentahanan_caretaker_prefs_v2';
 
 const DEFAULT_PREFS: CaretakerPreferences = {
   paymentAlerts: true,
-  moveOutRequests: true,
+  userRequests: true,
 };
 
 function loadCaretakerPrefs(): CaretakerPreferences {
@@ -26,10 +26,10 @@ function loadCaretakerPrefs(): CaretakerPreferences {
         typeof parsed.paymentAlerts === 'boolean'
           ? parsed.paymentAlerts
           : DEFAULT_PREFS.paymentAlerts,
-      moveOutRequests:
-        typeof parsed.moveOutRequests === 'boolean'
-          ? parsed.moveOutRequests
-          : DEFAULT_PREFS.moveOutRequests,
+      userRequests:
+        typeof parsed.userRequests === 'boolean'
+          ? parsed.userRequests
+          : DEFAULT_PREFS.userRequests,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -107,7 +107,7 @@ export const CaretakerSettingsView: React.FC = () => {
           {(
             [
               { key: 'paymentAlerts', label: 'Payment Alerts' },
-              { key: 'moveOutRequests', label: 'Move-Out Requests' },
+              { key: 'userRequests', label: 'User Requests' },
             ] as const
           ).map((item) => {
             const enabled = prefs[item.key];

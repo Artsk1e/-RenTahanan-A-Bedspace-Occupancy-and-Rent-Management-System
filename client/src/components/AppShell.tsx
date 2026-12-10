@@ -9,6 +9,7 @@ import {
   Receipt,
   Settings,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { NotificationPanel } from './NotificationPanel';
@@ -17,7 +18,8 @@ import { AppTab, UserRole } from '../types/dorm';
 import { AdminView } from '../views/AdminView';
 import { BillingView } from '../views/BillingView';
 import { CaretakerSettingsView } from '../views/CaretakerSettingsView';
-import { MoveOutView } from '../views/MoveOutView';
+import { UsersView } from '../views/UsersView';
+import { TenantHistoryView } from '../views/TenantHistoryView';
 import { OccupancyView } from '../views/OccupancyView';
 import {
   HistoryTab,
@@ -34,8 +36,8 @@ function getTabIcon(tab: AppTab) {
     case 'Billing':
     case 'My Bills':
       return CreditCard;
-    case 'Move-Out':
-      return DoorOpen;
+    case 'Users':
+      return Users;
     case 'Settings':
       return Settings;
     case 'History':
@@ -55,6 +57,7 @@ export const AppShell: React.FC = () => {
     markNotificationRead,
     markAllNotificationsRead,
     viewMode,
+    selectedTenantForHistory,
   } = useApp();
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -112,8 +115,8 @@ export const AppShell: React.FC = () => {
         return (
           <BillingView />
         );
-      case 'Move-Out':
-        return <MoveOutView />;
+      case 'Users':
+        return selectedTenantForHistory ? <TenantHistoryView /> : <UsersView />;
       case 'Settings':
         return currentUser.role === UserRole.OWNER ? (
           <AdminView />
