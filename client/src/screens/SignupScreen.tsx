@@ -3,17 +3,32 @@ import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DormRulesCard } from '../components/TenantRulesViews';
 
+// Phone input: digits only, auto-grouped 4-3-4 (e.g. 0976 234 5223).
+const formatPhone = (value: string) =>
+  value
+    .replace(/\D/g, '')
+    .slice(0, 11)
+    // shortcut: cursor jumps to end when editing mid-number — fine for 11-digit entry
+    .replace(/(\d{4})(\d{0,3})(\d{0,4})$/, (_m, a: string, b: string, c: string) =>
+      [a, b, c].filter(Boolean).join(' ')
+    );
+
 export const SignupScreen: React.FC = () => {
   const { navigate, registerBoarder } = useApp();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [username, setUsername] = useState('');
   const [contactNumber, setContactNumber] = useState('');
   const [emergencyContact, setEmergencyContact] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [agreedToRules, setAgreedToRules] = useState(false);
+
+  // Username is derived from the name fields, lowercase (angela.santos).
+  const derivedUsername = [firstName, lastName]
+    .map((name) => name.trim().toLowerCase().replace(/\s+/g, ''))
+    .filter(Boolean)
+    .join('.');
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -29,7 +44,6 @@ export const SignupScreen: React.FC = () => {
       if (
         !firstName.trim() ||
         !lastName.trim() ||
-        !username.trim() ||
         !contactNumber.trim() ||
         !emergencyContact.trim() ||
         !password
@@ -60,7 +74,7 @@ export const SignupScreen: React.FC = () => {
     const res = registerBoarder({
       first_name: firstName,
       last_name: lastName,
-      username,
+      username: derivedUsername,
       contact_number: contactNumber,
       emergency_contact: emergencyContact,
       password,
@@ -77,8 +91,15 @@ export const SignupScreen: React.FC = () => {
       <div className="mx-auto flex w-full max-w-[560px] shrink-0 items-center justify-between px-4 pt-3 pb-2 @4xl:pt-8">
         <button
           type="button"
-          onClick={() => navigate('/login')}
-          aria-label="Back to Log In"
+          onClick={() => {
+            if (step === 2) {
+              setStep(1);
+              setFormError(null);
+            } else {
+              navigate('/login');
+            }
+          }}
+          aria-label={step === 2 ? 'Back to credentials' : 'Back to Log In'}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FFFFFF] text-[#1C1917] shadow-xs transition-transform active:scale-95"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -240,11 +261,10 @@ export const SignupScreen: React.FC = () => {
                 id="username"
                 name="username"
                 type="text"
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                readOnly
+                value={derivedUsername}
                 placeholder="angela.santos"
-                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                className="h-12 min-h-[48px] w-full cursor-default select-all rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none"
               />
             </div>
 
@@ -259,9 +279,10 @@ export const SignupScreen: React.FC = () => {
                 id="contact_number"
                 name="contact_number"
                 type="tel"
+                inputMode="numeric"
                 value={contactNumber}
-                onChange={(e) => setContactNumber(e.target.value)}
-                placeholder="0917-234-5678"
+                onChange={(e) => setContactNumber(formatPhone(e.target.value))}
+                placeholder="0917 234 5678"
                 className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />
             </div>
@@ -276,10 +297,11 @@ export const SignupScreen: React.FC = () => {
               <input
                 id="emergency_contact"
                 name="emergency_contact"
-                type="text"
+                type="tel"
+                inputMode="numeric"
                 value={emergencyContact}
-                onChange={(e) => setEmergencyContact(e.target.value)}
-                placeholder="Guardian Name · 0917-000-0000"
+                onChange={(e) => setEmergencyContact(formatPhone(e.target.value))}
+                placeholder="0917 000 0000"
                 className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />
             </div>
