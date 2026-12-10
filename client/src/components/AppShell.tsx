@@ -28,6 +28,31 @@ import {
 } from '../views/PlaceholderTabs';
 import { TenantSettingsView } from '../views/TenantSettingsView';
 
+const RULES_ACCEPTED_KEY = 'rentahanan_rules_accepted_users';
+
+// One-time rules acceptance persists per user in localStorage until real auth
+// supplies `rulesAcknowledged` from the backend (ADR-008).
+function loadRulesAcceptedUsers(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(window.localStorage.getItem(RULES_ACCEPTED_KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberRulesAccepted(userId: string): string[] {
+  const next = Array.from(new Set([...loadRulesAcceptedUsers(), userId]));
+  try {
+    window.localStorage.setItem(RULES_ACCEPTED_KEY, JSON.stringify(next));
+  } catch {
+    // Storage unavailable (private mode): gate falls back to per-session
+  }
+  return next;
+}
+
 function getTabIcon(tab: AppTab) {
   switch (tab) {
     case 'Occupancy':
@@ -63,7 +88,7 @@ export const AppShell: React.FC = () => {
   const [notifOpen, setNotifOpen] = useState(false);
   const [centerMenuOpen, setCenterMenuOpen] = useState(false);
   const [pendingAssignPicker, setPendingAssignPicker] = useState(false);
-  const [acceptedUserIdForSession, setAcceptedUserIdForSession] = useState<string | null>(null);
+  const [rulesAcceptedUserIds, setRulesAcceptedUserIds] = useState<string[]>(loadRulesAcceptedUsers);
 
   // Desktop popover: close on outside click or Escape (mobile sheet uses backdrop + X).
   const notifAreaRef = useRef<HTMLDivElement | null>(null);
@@ -89,12 +114,12 @@ export const AppShell: React.FC = () => {
 
   if (
     currentUser.role === UserRole.TENANT &&
-    acceptedUserIdForSession !== currentUser.id
+    !rulesAcceptedUserIds.includes(currentUser.id)
   ) {
     return (
       <TenantRulesGate
         tenantName={currentUser.first_name}
-        onAccept={() => setAcceptedUserIdForSession(currentUser.id)}
+        onAccept={() => setRulesAcceptedUserIds(rememberRulesAccepted(currentUser.id))}
       />
     );
   }
