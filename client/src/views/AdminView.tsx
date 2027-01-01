@@ -1,16 +1,27 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Download,
+  KeyRound,
   LogOut,
+  Plus,
   Printer,
+  Search,
+  Shield,
   X,
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
+import {
+  ChangePasswordModal,
+  PrivacyAboutModal,
+} from '../components/AccountSecurityModals';
+import { TenantRulesModal } from '../components/TenantRulesViews';
 import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import { PageDots } from '../components/PageDots';
 import { ViewModeToggle } from '../components/ViewModeToggle';
 import { Modal } from '../components/Modal';
 import {
@@ -404,6 +415,33 @@ function formatRateWithCommas(raw: string): string {
   return num.toLocaleString('en-US');
 }
 
+const isValidPhMobile = (value: string) => /^09\d{9}$/.test(value.replace(/\D/g, ''));
+
+const formatPhPhone = (value: string) =>
+  value
+    .replace(/\D/g, '')
+    .slice(0, 11)
+    .replace(/(\d{4})(\d{0,3})(\d{0,4})$/, (_m, a: string, b: string, c: string) =>
+      [a, b, c].filter(Boolean).join(' ')
+    );
+
+function getInitialDemoMonth(): { year: number; month: number } {
+  const match = /^(\d{4})-(\d{2})/.exec(CURRENT_DEMO_DATE);
+  if (match) {
+    return { year: Number(match[1]), month: Number(match[2]) };
+  }
+  const now = new Date();
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+}
+
+const AUDIT_FILTER_LABELS: Record<AuditFilter, string> = {
+  ALL: 'All',
+  PAYMENTS: 'Payments',
+  MOVE_IN_OUT: 'Move-In/Out',
+  DEBTS: 'Debts',
+  ADMIN: 'Admin',
+};
+
 export const AdminView: React.FC = () => {
   const {
     currentUser,
@@ -416,34 +454,78 @@ export const AdminView: React.FC = () => {
     payments,
     activityLogs,
     updateRoomRatesByType,
-    deleteTenantAccount,
+    addStaffAccount,
+    resetUserPassword,
     logout,
   } = useApp();
 
-  const isOwner = currentUser?.role === UserRole.OWNER;
-
   const [segment, setSegment] = useState<AdminSegment>('USERS');
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('ALL');
+  const [userSearch, setUserSearch] = useState('');
+  const [userPage, setUserPage] = useState(1);
 
-  // Reports Month Selector & Audit Filter State (defaults to November 2026)
-  const [selectedMonth, setSelectedMonth] = useState<{ year: number; month: number }>({
-    year: 2026,
-    month: 11,
-  });
+  // Add Caretaker Modal State
+  const [addStaffOpen, setAddStaffOpen] = useState(false);
+  const [staffFirstName, setStaffFirstName] = useState('');
+  const [staffLastName, setStaffLastName] = useState('');
+  const [staffUsername, setStaffUsername] = useState('');
+  const [staffContact, setStaffContact] = useState('');
+  const [staffPassword, setStaffPassword] = useState('');
+  const [addStaffError, setAddStaffError] = useState<string | null>(null);
+
+  // Reset Password Modal State
+  const [resetTarget, setResetTarget] = useState<User | null>(null);
+  const [newPassword, setNewPassword] = useState('');
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  // Account & Policy Modals
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+
+  // Reports Month Selector & Audit Filter State (derived dynamically from CURRENT_DEMO_DATE)
+  const [selectedMonth, setSelectedMonth] = useState<{ year: number; month: number }>(
+    getInitialDemoMonth
+  );
   const [auditFilter, setAuditFilter] = useState<AuditFilter>('ALL');
   const [printModalOpen, setPrintModalOpen] = useState(false);
   const [printGeneratedAt, setPrintGeneratedAt] = useState('');
 
-  // Tenant Delete Confirmation Modal
-  const [deleteTenantTarget, setDeleteTenantTarget] = useState<User | null>(null);
-  const [deleteTenantError, setDeleteTenantError] = useState<string | null>(null);
+  // 3-Tier Monthly Room Rates State (initialized from current room rates)
+  const currentQuadRate = useMemo(
+    () => rooms.find((r) => r.type === RoomType.QUAD)?.monthly_rate ?? 2000,
+    [rooms]
+  );
+  const currentDoubleRate = useMemo(
+    () => rooms.find((r) => r.type === RoomType.DOUBLE)?.monthly_rate ?? 3500,
+    [rooms]
+  );
+  const currentSingleRate = useMemo(
+    () => rooms.find((r) => r.type === RoomType.SINGLE)?.monthly_rate ?? 5000,
+    [rooms]
+  );
 
-  // 3-Tier Monthly Room Rates State
-  const [quadRate] = useState('2000');
-  const [doubleRate] = useState('3500');
-  const [singleRate] = useState('5000');
+  const [quadRate, setQuadRate] = useState(String(currentQuadRate));
+  const [doubleRate, setDoubleRate] = useState(String(currentDoubleRate));
+  const [singleRate, setSingleRate] = useState(String(currentSingleRate));
   const [ratesError, setRatesError] = useState<string | null>(null);
   const [adminToast, setAdminToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    setQuadRate(String(currentQuadRate));
+  }, [currentQuadRate]);
+
+  useEffect(() => {
+    setDoubleRate(String(currentDoubleRate));
+  }, [currentDoubleRate]);
+
+  useEffect(() => {
+    setSingleRate(String(currentSingleRate));
+  }, [currentSingleRate]);
+
+  useEffect(() => {
+    setUserPage(1);
+  }, [roleFilter, userSearch]);
 
   const selectedMonthKey = `${selectedMonth.year}-${String(selectedMonth.month).padStart(2, '0')}`;
   const selectedMonthLabel = useMemo(
@@ -464,9 +546,27 @@ export const AdminView: React.FC = () => {
   };
 
   const filteredUsers = useMemo(() => {
-    if (roleFilter === 'ALL') return users;
-    return users.filter((u) => u.role === roleFilter);
-  }, [users, roleFilter]);
+    const byRole =
+      roleFilter === 'ALL' ? users : users.filter((u) => u.role === roleFilter);
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return byRole;
+    return byRole.filter((u) => {
+      const fullName = `${u.first_name} ${u.last_name}`.toLowerCase();
+      return (
+        u.username.toLowerCase().includes(q) ||
+        fullName.includes(q) ||
+        u.role.toLowerCase().includes(q)
+      );
+    });
+  }, [users, roleFilter, userSearch]);
+
+  const USERS_PAGE_SIZE = 7;
+  const totalUserPages = Math.max(1, Math.ceil(filteredUsers.length / USERS_PAGE_SIZE));
+  const safeUserPage = Math.min(userPage, totalUserPages);
+  const pagedUsers = filteredUsers.slice(
+    (safeUserPage - 1) * USERS_PAGE_SIZE,
+    safeUserPage * USERS_PAGE_SIZE
+  );
 
   // Month-Scoped KPI Calculations
   const monthStatements = useMemo(
@@ -565,16 +665,78 @@ export const AdminView: React.FC = () => {
     return monthAuditEntries.filter((entry) => entry.filterGroup === auditFilter);
   }, [monthAuditEntries, auditFilter]);
 
-  const handleConfirmDeleteTenant = () => {
-    if (!deleteTenantTarget) return;
-    setDeleteTenantError(null);
-    const res = deleteTenantAccount(deleteTenantTarget.id);
-    if (!res.ok) {
-      setDeleteTenantError(res.error ?? 'Could not delete tenant account.');
+  const openAddStaffModal = () => {
+    setStaffFirstName('');
+    setStaffLastName('');
+    setStaffUsername('');
+    setStaffContact('');
+    setStaffPassword('');
+    setAddStaffError(null);
+    setAddStaffOpen(true);
+  };
+
+  const handleAddCaretaker = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAddStaffError(null);
+
+    if (!staffFirstName.trim() || !staffLastName.trim()) {
+      setAddStaffError('First name and last name are required.');
       return;
     }
-    setAdminToast(`Deleted tenant account "${deleteTenantTarget.username}".`);
-    setDeleteTenantTarget(null);
+    if (!staffUsername.trim()) {
+      setAddStaffError('Username is required.');
+      return;
+    }
+    if (!isValidPhMobile(staffContact)) {
+      setAddStaffError(
+        'Contact number must be a valid 11-digit Philippine mobile number (09XX XXX XXXX).'
+      );
+      return;
+    }
+    if (staffPassword.trim().length < 6) {
+      setAddStaffError('Temporary password must be at least 6 characters.');
+      return;
+    }
+
+    const res = addStaffAccount({
+      username: staffUsername.trim(),
+      password: staffPassword.trim(),
+      role: UserRole.CARETAKER,
+      first_name: staffFirstName.trim(),
+      last_name: staffLastName.trim(),
+    });
+
+    if (!res.ok) {
+      setAddStaffError(res.error ?? 'Could not create caretaker account.');
+      return;
+    }
+
+    setAdminToast(
+      `Added caretaker account @${staffUsername.trim()} (${staffFirstName.trim()} ${staffLastName.trim()}).`
+    );
+    setAddStaffOpen(false);
+  };
+
+  const openResetPasswordModal = (target: User) => {
+    setResetTarget(target);
+    setNewPassword('');
+    setResetError(null);
+  };
+
+  const handleResetPassword = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResetError(null);
+
+    const res = resetUserPassword(resetTarget.id, newPassword);
+    if (!res.ok) {
+      setResetError(res.error ?? 'Could not reset password.');
+      return;
+    }
+
+    setAdminToast(`Password reset for @${resetTarget.username}.`);
+    setResetTarget(null);
+    setNewPassword('');
   };
 
   const handleSaveTierRates = (e: React.FormEvent) => {
@@ -584,6 +746,18 @@ export const AdminView: React.FC = () => {
     const double = Number(doubleRate);
     const single = Number(singleRate);
 
+    if (
+      !Number.isFinite(quad) ||
+      quad <= 0 ||
+      !Number.isFinite(double) ||
+      double <= 0 ||
+      !Number.isFinite(single) ||
+      single <= 0
+    ) {
+      setRatesError('All three monthly room rates must be greater than ₱0.');
+      return;
+    }
+
     const res = updateRoomRatesByType({ quad, double, single });
     if (!res.ok) {
       setRatesError(
@@ -592,14 +766,18 @@ export const AdminView: React.FC = () => {
       return;
     }
 
-    setAdminToast('Monthly room rates saved');
+    setAdminToast(
+      `Monthly room rates saved (Quad ${formatPeso(quad)} · Double ${formatPeso(double)} · Single ${formatPeso(single)}).`
+    );
   };
 
   const handleExportMonthlyLog = () => {
+    const filterSuffix =
+      auditFilter === 'ALL' ? '' : ` — Filter: ${AUDIT_FILTER_LABELS[auditFilter]}`;
     const csvLines: string[] = [
       [
         escapeCsvCell("Evelyn's Lady's Dormitory — RenTahanan Monthly Audit Report"),
-        escapeCsvCell(selectedMonthLabel),
+        escapeCsvCell(`${selectedMonthLabel}${filterSuffix}`),
       ].join(','),
       [
         escapeCsvCell('Bed Occupancy'),
@@ -625,7 +803,7 @@ export const AdminView: React.FC = () => {
       ]
         .map(escapeCsvCell)
         .join(','),
-      ...monthAuditEntries.map((entry) =>
+      ...filteredMonthAuditEntries.map((entry) =>
         [
           entry.formattedDate,
           entry.title,
@@ -646,12 +824,17 @@ export const AdminView: React.FC = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `rentahanan-monthly-log-${selectedMonthKey}.csv`;
+    const filterSlug = auditFilter === 'ALL' ? '' : `-${auditFilter.toLowerCase()}`;
+    a.download = `rentahanan-monthly-log-${selectedMonthKey}${filterSlug}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    setAdminToast(`${selectedMonthLabel} Monthly Summary exported.`);
+    setAdminToast(
+      `${selectedMonthLabel}${filterSuffix} log exported (${filteredMonthAuditEntries.length} ${
+        filteredMonthAuditEntries.length === 1 ? 'entry' : 'entries'
+      }).`
+    );
   };
 
   const handleOpenPrintSummary = () => {
@@ -674,6 +857,14 @@ export const AdminView: React.FC = () => {
       // Ignore if print dialog is blocked in embedded preview frames
     }
   };
+
+  if (currentUser?.role !== UserRole.OWNER) {
+    return null;
+  }
+
+  const ownerDisplayName =
+    `${currentUser.first_name ?? ''} ${currentUser.last_name ?? ''}`.trim() ||
+    currentUser.username;
 
   return (
     <>
@@ -728,9 +919,41 @@ export const AdminView: React.FC = () => {
         </div>
       )}
 
-      {/* SEGMENT 1: USERS (GET /users + OWNER-ONLY DELETE /tenants/:id) */}
+      {/* SEGMENT 1: USERS */}
       {segment === 'USERS' && (
         <div className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="relative flex flex-1 items-center">
+              <Search className="pointer-events-none absolute left-3.5 h-4 w-4 text-[#57534E]" />
+              <input
+                type="search"
+                value={userSearch}
+                onChange={(e) => setUserSearch(e.target.value)}
+                placeholder="Search user or name"
+                aria-label="Search users"
+                className="h-11 min-h-[44px] w-full rounded-xl bg-[#EFE9DA] pl-10 pr-10 text-[14px] text-[#1C1917] placeholder:text-[#57534E]/75 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
+              {userSearch && (
+                <button
+                  type="button"
+                  onClick={() => setUserSearch('')}
+                  aria-label="Clear user search"
+                  className="absolute right-0 flex h-11 min-h-[44px] w-11 min-w-[44px] items-center justify-center text-[#57534E]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={openAddStaffModal}
+              className="inline-flex h-11 min-h-[44px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#1C1917] px-3.5 text-[13px] font-semibold text-white transition-transform active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              <span>Add Caretaker</span>
+            </button>
+          </div>
+
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
             {(
               [
@@ -758,31 +981,65 @@ export const AdminView: React.FC = () => {
             })}
           </div>
 
-          <div className="space-y-3">
-            {filteredUsers.map((u) => {
-              const roleBadgeStyles =
-                u.role === UserRole.OWNER
-                  ? 'bg-[#FEF3C7] text-[#92400E]'
-                  : u.role === UserRole.CARETAKER
-                  ? 'bg-[#DBEAFE] text-[#1D63DC]'
-                  : 'bg-[#DCFCE7] text-[#15803D]';
-              return (
-                <div
-                  key={u.id}
-                  className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-xs"
-                >
-                  <p className="min-w-0 truncate text-left text-[15px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-                    {u.username}
-                  </p>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleBadgeStyles}`}
+          {pagedUsers.length === 0 ? (
+            <div className="rounded-xl bg-[#FFFFFF] p-4 text-left text-[14px] text-[#57534E] shadow-xs">
+              No matching user accounts.
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {pagedUsers.map((u) => {
+                const roleBadgeStyles =
+                  u.role === UserRole.OWNER
+                    ? 'bg-[#FEF3C7] text-[#92400E]'
+                    : u.role === UserRole.CARETAKER
+                    ? 'bg-[#DBEAFE] text-[#1D63DC]'
+                    : 'bg-[#DCFCE7] text-[#15803D]';
+                const fullName = `${u.first_name} ${u.last_name}`.trim();
+                const isStaff =
+                  u.role === UserRole.OWNER || u.role === UserRole.CARETAKER;
+
+                return (
+                  <div
+                    key={u.id}
+                    className="flex items-center justify-between gap-3 rounded-xl bg-white p-4 shadow-xs"
                   >
-                    {u.role}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+                    <div className="min-w-0 text-left">
+                      <p className="truncate text-[15px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+                        {fullName || u.username}
+                      </p>
+                      <p className="truncate text-[12.5px] text-[#57534E]">
+                        @{u.username}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {isStaff && (
+                        <button
+                          type="button"
+                          onClick={() => openResetPasswordModal(u)}
+                          className="inline-flex h-9 min-h-[36px] items-center gap-1 rounded-lg bg-[#F6F3EA] px-2.5 text-[12px] font-semibold text-[#1C1917] transition-colors hover:bg-[#EFE9DA]"
+                          aria-label={`Reset password for ${u.username}`}
+                        >
+                          <KeyRound className="h-3.5 w-3.5 text-[#57534E]" />
+                          <span>Reset</span>
+                        </button>
+                      )}
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleBadgeStyles}`}
+                      >
+                        {u.role}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <PageDots
+            page={safeUserPage}
+            totalPages={totalUserPages}
+            onPageChange={setUserPage}
+          />
         </div>
       )}
 
@@ -1031,13 +1288,16 @@ export const AdminView: React.FC = () => {
                 Quad (4 Beds)
               </label>
               <div className="flex h-14 items-center justify-between gap-2 rounded-xl bg-[#EFE9DA] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
-                <span className="shrink-0 text-[16px] font-semibold text-[#B58E3D]">₱</span>
+                <span className="shrink-0 text-[16px] font-semibold text-[#C59B27]">₱</span>
                 <input
                   id="rate-quad"
                   type="text"
                   inputMode="numeric"
                   value={formatRateWithCommas(quadRate)}
-                  readOnly
+                  onChange={(e) => {
+                    setRatesError(null);
+                    setQuadRate(e.target.value.replace(/\D/g, ''));
+                  }}
                   className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
@@ -1054,13 +1314,16 @@ export const AdminView: React.FC = () => {
                 Double (2 Beds)
               </label>
               <div className="flex h-14 items-center justify-between gap-2 rounded-xl bg-[#EFE9DA] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
-                <span className="shrink-0 text-[16px] font-semibold text-[#B58E3D]">₱</span>
+                <span className="shrink-0 text-[16px] font-semibold text-[#C59B27]">₱</span>
                 <input
                   id="rate-double"
                   type="text"
                   inputMode="numeric"
                   value={formatRateWithCommas(doubleRate)}
-                  readOnly
+                  onChange={(e) => {
+                    setRatesError(null);
+                    setDoubleRate(e.target.value.replace(/\D/g, ''));
+                  }}
                   className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
@@ -1077,13 +1340,16 @@ export const AdminView: React.FC = () => {
                 Single (1 Bed)
               </label>
               <div className="flex h-14 items-center justify-between gap-2 rounded-xl bg-[#EFE9DA] px-4 focus-within:ring-2 focus-within:ring-[#1C1917]">
-                <span className="shrink-0 text-[16px] font-semibold text-[#B58E3D]">₱</span>
+                <span className="shrink-0 text-[16px] font-semibold text-[#C59B27]">₱</span>
                 <input
                   id="rate-single"
                   type="text"
                   inputMode="numeric"
                   value={formatRateWithCommas(singleRate)}
-                  readOnly
+                  onChange={(e) => {
+                    setRatesError(null);
+                    setSingleRate(e.target.value.replace(/\D/g, ''));
+                  }}
                   className="tabular-nums w-full bg-transparent text-[16px] font-semibold text-[#1C1917] focus:outline-none"
                 />
                 <span className="whitespace-nowrap text-[13px] font-normal text-[#57534E]">
@@ -1108,9 +1374,11 @@ export const AdminView: React.FC = () => {
           <p className="text-[12px] font-medium text-[#57534E]">
             Account
           </p>
-          <p className="mt-0.5 text-[13px] font-medium leading-snug text-[#1C1917]">
-            <span className="font-semibold">Signed in as Owner</span>
-            <span className="text-[#57534E]"> · Evelyn&apos;s Lady&apos;s Dormitory</span>
+          <p className="mt-0.5 truncate text-[14px] font-semibold leading-snug text-[#1C1917]">
+            {ownerDisplayName}
+          </p>
+          <p className="truncate text-[12px] text-[#57534E]">
+            Owner · Evelyn&apos;s Lady&apos;s Dormitory
           </p>
         </div>
         <button
@@ -1121,6 +1389,74 @@ export const AdminView: React.FC = () => {
           <LogOut className="h-4 w-4 shrink-0" />
           <span>Sign Out</span>
         </button>
+      </section>
+
+      {/* Security & Policies */}
+      <section className="overflow-hidden rounded-2xl bg-[#FFFFFF] text-left shadow-xs">
+        <div className="divide-y divide-[#1C1917]/[0.06]">
+          <button
+            type="button"
+            onClick={() => setChangePasswordOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F6F3EA]/70 active:bg-[#EFE9DA]/70"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#57534E]">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-semibold text-[#1C1917]">
+                  Change Password
+                </p>
+                <p className="truncate text-[12px] font-normal text-[#57534E]">
+                  Update your owner account password
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F6F3EA]/70 active:bg-[#EFE9DA]/70"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#57534E]">
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-semibold text-[#1C1917]">
+                  House Rules &amp; Regulations
+                </p>
+                <p className="truncate text-[12px] font-normal text-[#57534E]">
+                  Dormitory guidelines and resident policies
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F6F3EA]/70 active:bg-[#EFE9DA]/70"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#57534E]">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-semibold text-[#1C1917]">
+                  Privacy Policy &amp; About
+                </p>
+                <p className="truncate text-[12px] font-normal text-[#57534E]">
+                  Data privacy and RenTahanan system info
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+        </div>
       </section>
 
       {/* Display Mode */}
@@ -1136,70 +1472,242 @@ export const AdminView: React.FC = () => {
         </div>
       </section>
 
-      {/* Confirm Delete Tenant Account Modal */}
+      {/* Add Caretaker Modal */}
       <Modal
-        isOpen={Boolean(deleteTenantTarget)}
-        onClose={() => setDeleteTenantTarget(null)}
-        panelClass="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl"
+        isOpen={addStaffOpen}
+        onClose={() => setAddStaffOpen(false)}
       >
-        {deleteTenantTarget && (
-          <>
-            <div className="flex items-start justify-between">
+        <form onSubmit={handleAddCaretaker} className="space-y-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="text-left">
+              <p className="text-[12px] font-medium text-[#57534E]">Staff Account</p>
+              <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+                Add Caretaker
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAddStaffOpen(false)}
+              aria-label="Close add caretaker modal"
+              className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+
+          {addStaffError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-3.5 text-left text-[13px] font-medium text-[#991B1B]"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+              <span>{addStaffError}</span>
+            </div>
+          )}
+
+          <div className="space-y-3 text-left">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label
+                  htmlFor="staff-first-name"
+                  className="mb-1 block text-[13px] font-semibold text-[#57534E]"
+                >
+                  First Name
+                </label>
+                <input
+                  id="staff-first-name"
+                  type="text"
+                  required
+                  value={staffFirstName}
+                  onChange={(e) => setStaffFirstName(e.target.value)}
+                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="staff-last-name"
+                  className="mb-1 block text-[13px] font-semibold text-[#57534E]"
+                >
+                  Last Name
+                </label>
+                <input
+                  id="staff-last-name"
+                  type="text"
+                  required
+                  value={staffLastName}
+                  onChange={(e) => setStaffLastName(e.target.value)}
+                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="staff-username"
+                className="mb-1 block text-[13px] font-semibold text-[#57534E]"
+              >
+                Username
+              </label>
+              <input
+                id="staff-username"
+                type="text"
+                required
+                value={staffUsername}
+                onChange={(e) => setStaffUsername(e.target.value)}
+                placeholder="e.g. caretaker.maria"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="staff-contact"
+                className="mb-1 block text-[13px] font-semibold text-[#57534E]"
+              >
+                Contact Number
+              </label>
+              <input
+                id="staff-contact"
+                type="tel"
+                inputMode="numeric"
+                required
+                maxLength={13}
+                value={staffContact}
+                onChange={(e) => {
+                  setAddStaffError(null);
+                  setStaffContact(formatPhPhone(e.target.value));
+                }}
+                placeholder="0917 234 5678"
+                className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
+              <p className="mt-1 text-[11.5px] font-normal text-[#57534E]">
+                11-digit PH mobile number (09XX XXX XXXX)
+              </p>
+            </div>
+
+            <div>
+              <label
+                htmlFor="staff-password"
+                className="mb-1 block text-[13px] font-semibold text-[#57534E]"
+              >
+                Temporary Password
+              </label>
+              <input
+                id="staff-password"
+                type="password"
+                required
+                minLength={6}
+                value={staffPassword}
+                onChange={(e) => setStaffPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setAddStaffOpen(false)}
+              className="flex h-12 min-h-[48px] items-center justify-center rounded-xl border border-[#1C1917]/15 bg-[#FFFFFF] px-4 text-[14px] font-semibold text-[#1C1917]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="flex h-12 min-h-[48px] items-center justify-center rounded-xl bg-[#1C1917] px-4 text-[14px] font-semibold text-white transition-transform active:scale-[0.98]"
+            >
+              Create Account
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Reset Staff Password Modal */}
+      <Modal
+        isOpen={Boolean(resetTarget)}
+        onClose={() => setResetTarget(null)}
+      >
+        {resetTarget && (
+          <form onSubmit={handleResetPassword} className="space-y-4">
+            <div className="flex items-start justify-between gap-3">
               <div className="text-left">
-                <p className="text-[12px] font-normal text-[#57534E]">
-                  ID: {deleteTenantTarget.id}
+                <p className="text-[12px] font-medium text-[#57534E]">
+                  @{resetTarget.username} · {resetTarget.role}
                 </p>
                 <h3 className="font-display text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
-                  Delete tenant account?
+                  Reset Password
                 </h3>
               </div>
               <button
                 type="button"
-                onClick={() => setDeleteTenantTarget(null)}
-                aria-label="Close delete tenant modal"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
+                onClick={() => setResetTarget(null)}
+                aria-label="Close reset password modal"
+                className="flex h-11 min-h-[44px] w-11 min-w-[44px] shrink-0 items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <p className="mt-3 text-left text-[14px] text-[#57534E]">
-              This will permanently remove{' '}
-              <span className="font-semibold text-[#1C1917]">
-                {deleteTenantTarget.username}
-              </span>{' '}
-              from RenTahanan.
-            </p>
-
-            {deleteTenantError && (
+            {resetError && (
               <div
                 role="alert"
-                className="mt-4 flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-4 text-left text-[13px] font-medium text-[#991B1B]"
+                className="flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-3.5 text-left text-[13px] font-medium text-[#991B1B]"
               >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
-                <span>{deleteTenantError}</span>
+                <span>{resetError}</span>
               </div>
             )}
 
-            <div className="mt-5 grid grid-cols-2 gap-2.5">
+            <div className="text-left">
+              <label
+                htmlFor="reset-new-password"
+                className="mb-1 block text-[13px] font-semibold text-[#57534E]"
+              >
+                New Password
+              </label>
+              <input
+                id="reset-new-password"
+                type="password"
+                required
+                minLength={6}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Minimum 6 characters"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={() => setDeleteTenantTarget(null)}
-                className="flex h-11 items-center justify-center rounded-full border border-[#1C1917]/15 bg-white px-4 text-[14px] font-semibold text-[#1C1917]"
+                onClick={() => setResetTarget(null)}
+                className="flex h-12 min-h-[48px] items-center justify-center rounded-xl border border-[#1C1917]/15 bg-[#FFFFFF] px-4 text-[14px] font-semibold text-[#1C1917]"
               >
                 Cancel
               </button>
               <button
-                type="button"
-                onClick={handleConfirmDeleteTenant}
-                className="flex h-11 items-center justify-center rounded-full bg-[#DC2626] px-4 text-[14px] font-semibold text-white"
+                type="submit"
+                className="flex h-12 min-h-[48px] items-center justify-center rounded-xl bg-[#1C1917] px-4 text-[14px] font-semibold text-white transition-transform active:scale-[0.98]"
               >
-                Delete Tenant
+                Update Password
               </button>
             </div>
-          </>
+          </form>
         )}
       </Modal>
+      <ChangePasswordModal
+        isOpen={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+      />
+      <TenantRulesModal
+        isOpen={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+      />
+      <PrivacyAboutModal
+        isOpen={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+      />
     </div>
 
     {/* Printable Monthly Audit Report Modal */}
@@ -1282,13 +1790,14 @@ export const AdminView: React.FC = () => {
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <h4 className="text-[13px] font-semibold text-[#1C1917]">
-                  Itemized Audit Log ({monthAuditEntries.length})
+                  Itemized Audit Log ({filteredMonthAuditEntries.length})
+                  {auditFilter !== 'ALL' ? ` · ${AUDIT_FILTER_LABELS[auditFilter]}` : ''}
                 </h4>
               </div>
 
-              {monthAuditEntries.length === 0 ? (
+              {filteredMonthAuditEntries.length === 0 ? (
                 <div className="rounded-xl bg-[#F6F3EA] px-4 py-5 text-center text-[13px] text-[#57534E]">
-                  No audit log entries recorded for {selectedMonthLabel}.
+                  No matching audit log entries recorded for {selectedMonthLabel}.
                 </div>
               ) : (
                 <div className="overflow-hidden rounded-xl border border-[#1C1917]/10">
@@ -1301,7 +1810,7 @@ export const AdminView: React.FC = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#1C1917]/10 text-[12px]">
-                      {monthAuditEntries.map((entry) => (
+                      {filteredMonthAuditEntries.map((entry) => (
                         <tr key={entry.id} className="align-top">
                           <td className="px-3 py-2.5">
                             <p className="font-semibold text-[#1C1917]">

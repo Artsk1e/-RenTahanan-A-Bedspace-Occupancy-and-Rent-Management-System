@@ -1,61 +1,32 @@
-import React, { useEffect, useState } from 'react';
-import { LogOut } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  ChevronRight,
+  KeyRound,
+  LogOut,
+  Shield,
+} from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import {
+  ChangePasswordModal,
+  PrivacyAboutModal,
+} from '../components/AccountSecurityModals';
+import { TenantRulesModal } from '../components/TenantRulesViews';
 import { ViewModeToggle } from '../components/ViewModeToggle';
 import { UserRole } from '../types/dorm';
 
-interface CaretakerPreferences {
-  paymentAlerts: boolean;
-  userRequests: boolean;
-}
-
-const PREFS_STORAGE_KEY = 'rentahanan_caretaker_prefs_v2';
-
-const DEFAULT_PREFS: CaretakerPreferences = {
-  paymentAlerts: true,
-  userRequests: true,
-};
-
-function loadCaretakerPrefs(): CaretakerPreferences {
-  try {
-    const raw = window.localStorage.getItem(PREFS_STORAGE_KEY);
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<CaretakerPreferences>;
-    return {
-      paymentAlerts:
-        typeof parsed.paymentAlerts === 'boolean'
-          ? parsed.paymentAlerts
-          : DEFAULT_PREFS.paymentAlerts,
-      userRequests:
-        typeof parsed.userRequests === 'boolean'
-          ? parsed.userRequests
-          : DEFAULT_PREFS.userRequests,
-    };
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
-
 export const CaretakerSettingsView: React.FC = () => {
   const { currentUser, users, logout } = useApp();
-  const [prefs, setPrefs] = useState<CaretakerPreferences>(loadCaretakerPrefs);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(prefs));
-    } catch {
-      // Ignore storage errors in restricted environments
-    }
-  }, [prefs]);
+  const [changePasswordOpen, setChangePasswordOpen] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const owner = users.find((u) => u.role === UserRole.OWNER);
   const caretakerName =
     `${currentUser?.first_name ?? ''} ${currentUser?.last_name ?? ''}`.trim() ||
     'Caretaker';
-
-  const togglePref = (key: keyof CaretakerPreferences) => {
-    setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
+  const caretakerUsername = currentUser?.username ?? 'caretaker';
 
   return (
     <div className="space-y-4 pb-24 @4xl:pb-6">
@@ -65,20 +36,27 @@ export const CaretakerSettingsView: React.FC = () => {
         </h1>
       </div>
 
-      {/* Compact Account Header Card */}
+      {/* Account Card */}
       <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
-        <p className="text-[16px] font-semibold leading-snug text-[#1C1917]">
-          {caretakerName}
-        </p>
-        <p className="mt-0.5 truncate text-[12.5px] font-normal text-[#57534E]">
-          Caretaker · Evelyn&apos;s Lady&apos;s Dormitory
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-[16px] font-semibold leading-snug text-[#1C1917]">
+              {caretakerName}
+            </p>
+            <p className="mt-0.5 truncate text-[12.5px] font-normal text-[#57534E]">
+              @{caretakerUsername} · Evelyn&apos;s Lady&apos;s Dormitory
+            </p>
+          </div>
+          <span className="shrink-0 rounded-full bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D63DC]">
+            Caretaker
+          </span>
+        </div>
       </section>
 
-      {/* Dorm Details */}
+      {/* Dorm Contacts */}
       <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
         <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-          Dorm Details
+          Dorm Contacts
         </h2>
         <dl className="mt-3 space-y-2.5">
           <div className="flex items-baseline justify-between gap-3">
@@ -98,46 +76,71 @@ export const CaretakerSettingsView: React.FC = () => {
         </dl>
       </section>
 
-      {/* Notifications */}
-      <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
-        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-          Notifications
-        </h2>
-        <div className="mt-2 divide-y divide-[#1C1917]/[0.06]">
-          {(
-            [
-              { key: 'paymentAlerts', label: 'Payment Alerts' },
-              { key: 'userRequests', label: 'User Requests' },
-            ] as const
-          ).map((item) => {
-            const enabled = prefs[item.key];
-            return (
-              <div
-                key={item.key}
-                className="flex min-h-[48px] items-center justify-between gap-3 py-2 first:pt-1 last:pb-0"
-              >
-                <span className="text-[14px] font-medium text-[#1C1917]">
-                  {item.label}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  aria-label={item.label}
-                  onClick={() => togglePref(item.key)}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-                    enabled ? 'bg-[#1C1917]' : 'bg-[#E7E5E4]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                      enabled ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
+      {/* Security & Policies */}
+      <section className="overflow-hidden rounded-2xl bg-[#FFFFFF] text-left shadow-xs">
+        <div className="divide-y divide-[#1C1917]/[0.06]">
+          <button
+            type="button"
+            onClick={() => setChangePasswordOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F6F3EA]/70 active:bg-[#EFE9DA]/70"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#57534E]">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-semibold text-[#1C1917]">
+                  Change Password
+                </p>
+                <p className="truncate text-[12px] font-normal text-[#57534E]">
+                  Update your caretaker login password
+                </p>
               </div>
-            );
-          })}
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F6F3EA]/70 active:bg-[#EFE9DA]/70"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#57534E]">
+                <BookOpen className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-semibold text-[#1C1917]">
+                  House Rules &amp; Regulations
+                </p>
+                <p className="truncate text-[12px] font-normal text-[#57534E]">
+                  Dormitory guidelines and resident policies
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F6F3EA]/70 active:bg-[#EFE9DA]/70"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#F6F3EA] text-[#57534E]">
+                <Shield className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[14px] font-semibold text-[#1C1917]">
+                  Privacy Policy &amp; About
+                </p>
+                <p className="truncate text-[12px] font-normal text-[#57534E]">
+                  Data privacy and RenTahanan system info
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
         </div>
       </section>
 
@@ -163,6 +166,19 @@ export const CaretakerSettingsView: React.FC = () => {
         <LogOut className="h-4 w-4 shrink-0" />
         <span>Sign Out</span>
       </button>
+
+      <ChangePasswordModal
+        isOpen={changePasswordOpen}
+        onClose={() => setChangePasswordOpen(false)}
+      />
+      <TenantRulesModal
+        isOpen={rulesOpen}
+        onClose={() => setRulesOpen(false)}
+      />
+      <PrivacyAboutModal
+        isOpen={privacyOpen}
+        onClose={() => setPrivacyOpen(false)}
+      />
     </div>
   );
 };
