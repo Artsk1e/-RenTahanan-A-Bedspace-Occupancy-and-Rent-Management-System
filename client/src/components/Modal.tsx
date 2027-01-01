@@ -16,6 +16,10 @@ interface ModalProps {
   panelClass?: string;
 }
 
+// Module-level counter so nested modals never leave body scroll stuck locked.
+let openModalCount = 0;
+let savedBodyOverflow: string | null = null;
+
 /**
  * Global Modal component using React Portals.
  * Escapes any containing blocks (transforms, containers) to ensure:
@@ -27,22 +31,28 @@ export const Modal: React.FC<ModalProps> = ({
   onClose,
   children,
   backdropClass = "fixed inset-0 z-[100] flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4 anim-fade-in",
-  panelClass = "no-scrollbar max-h-[90dvh] w-full max-w-[390px] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl anim-scale-in",
+  panelClass = "no-scrollbar max-h-[90dvh] w-full max-w-[min(420px,calc(100vw-2rem))] overflow-y-auto rounded-t-3xl bg-[#FFFFFF] p-5 shadow-2xl sm:rounded-2xl anim-scale-in",
 }) => {
   useEffect(() => {
     if (!isOpen) return;
-    
-    // Lock scroll on body when modal is open
-    const originalStyle = window.getComputedStyle(document.body).overflow;
-    document.body.style.overflow = 'hidden';
-    
+
+    if (openModalCount === 0) {
+      savedBodyOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    }
+    openModalCount += 1;
+
     const handleEsc = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleEsc);
-    
+
     return () => {
-      document.body.style.overflow = originalStyle;
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        document.body.style.overflow = savedBodyOverflow ?? '';
+        savedBodyOverflow = null;
+      }
       window.removeEventListener('keydown', handleEsc);
     };
   }, [isOpen, onClose]);

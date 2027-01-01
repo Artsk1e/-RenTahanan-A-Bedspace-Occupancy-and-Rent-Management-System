@@ -35,8 +35,10 @@ const AppFrame: React.FC = () => {
 
   if (viewMode === 'mobile') {
     return (
-      <div className="@container mx-auto h-dvh w-full overflow-hidden bg-[#F6F3EA] text-[#1C1917] shadow-xs sm:max-w-[430px] sm:border-x sm:border-[#1C1917]/10 print:h-auto print:w-full print:overflow-visible print:border-0 print:bg-white print:shadow-none">
-        <ScreenRouter />
+      <div className="flex h-dvh w-full items-center justify-center overflow-hidden bg-[#F6F3EA] print:block print:h-auto print:overflow-visible print:bg-white">
+        <div className="@container h-full w-full overflow-hidden bg-[#F6F3EA] text-[#1C1917] shadow-xs sm:max-w-[430px] sm:border-x sm:border-[#1C1917]/10 print:h-auto print:w-full print:overflow-visible print:border-0 print:bg-white print:shadow-none">
+          <ScreenRouter />
+        </div>
       </div>
     );
   }

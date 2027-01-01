@@ -23,7 +23,7 @@ export const SidePagers: React.FC<SidePagersProps> = ({ onPrev, onNext, canPrev,
   if (!canPrev && !canNext) return null;
 
   const buttonClass =
-    'hidden @4xl:flex absolute top-1/2 z-10 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#1C1917] shadow-md transition-transform hover:bg-[#F6F3EA] active:scale-95 disabled:pointer-events-none disabled:opacity-30';
+    'hidden @6xl:flex absolute top-1/2 z-10 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#1C1917] shadow-md transition-transform hover:bg-[#F6F3EA] active:scale-95 disabled:pointer-events-none disabled:opacity-30';
 
   return (
     <>
@@ -32,7 +32,7 @@ export const SidePagers: React.FC<SidePagersProps> = ({ onPrev, onNext, canPrev,
         onClick={onPrev}
         disabled={!canPrev}
         aria-label="Previous page"
-        className={`${buttonClass} -left-12`}
+        className={`${buttonClass} -left-10`}
       >
         <ChevronLeft className="h-5 w-5" />
       </button>
@@ -41,7 +41,7 @@ export const SidePagers: React.FC<SidePagersProps> = ({ onPrev, onNext, canPrev,
         onClick={onNext}
         disabled={!canNext}
         aria-label="Next page"
-        className={`${buttonClass} -right-12`}
+        className={`${buttonClass} -right-10`}
       >
         <ChevronRight className="h-5 w-5" />
       </button>

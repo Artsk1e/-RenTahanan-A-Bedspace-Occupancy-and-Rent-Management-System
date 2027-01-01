@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, LogOut, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DORM_RULES } from '../data/dormRules';
 import { Modal } from './Modal';
@@ -73,7 +73,7 @@ interface TenantRulesGateProps {
 export const TenantRulesGate: React.FC<TenantRulesGateProps> = ({
   onAccept,
 }) => {
-  const { viewMode } = useApp();
+  const { viewMode, logout } = useApp();
   const [agreed, setAgreed] = useState(false);
   const isPhoneMode = viewMode === 'mobile';
 
@@ -90,15 +90,23 @@ export const TenantRulesGate: React.FC<TenantRulesGateProps> = ({
             isPhoneMode ? 'px-5' : 'px-5 md:px-8 md:pt-7 md:pb-4'
           }`}
         >
-          <div className="mb-4">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <span className="font-display inline-block whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em]">
-              <span className="text-[#B58E3D]">Ren</span>
-              <span className="text-[#2C221E]">Tahanan</span>
+              <span className="text-[#C59B27]">Ren</span>
+              <span className="text-[#1C1917]">Tahanan</span>
             </span>
+            <button
+              type="button"
+              onClick={logout}
+              className="inline-flex h-10 min-h-[40px] items-center gap-1.5 rounded-xl border border-[#1C1917]/15 bg-[#FFFFFF] px-3 text-[13px] font-medium text-[#1C1917] transition-colors hover:bg-[#EFE9DA] active:scale-[0.98]"
+            >
+              <LogOut className="h-4 w-4 text-[#57534E]" aria-hidden="true" />
+              <span>Log Out</span>
+            </button>
           </div>
 
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2C221E]/65">
-            EVELYN LADY&apos;S DORMITORY
+          <p className="text-[12px] font-medium text-[#57534E]">
+            Evelyn Lady&apos;s Dormitory
           </p>
           <h1 className="font-display mt-0.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#2C221E]">
             Rules and Regulations
@@ -201,8 +209,8 @@ export const TenantRulesModal: React.FC<TenantRulesModalProps> = ({
         }`}
       >
         <div className="min-w-0 text-left">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2C221E]/65">
-            EVELYN LADY&apos;S DORMITORY
+          <p className="text-[12px] font-medium text-[#57534E]">
+            Evelyn Lady&apos;s Dormitory
           </p>
           <h2 className="font-display mt-1 text-[20px] font-semibold leading-tight tracking-[-0.02em] text-[#2C221E]">
             Rules and Regulations

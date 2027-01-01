@@ -14,7 +14,8 @@ export const DORM_RULES: DormRule[] = [
   {
     code: '02',
     description:
-      'Contract of stay shall be by semester and no refund of deposit and downpayment in case of transfer or stoppage in school.',
+      'Contract of stay shall be by semester. Security deposit is applied to move-out clearance and is refundable upon clearance once all rent, utility, and room inspection obligations are settled.',
+    highlights: ['refundable upon clearance'],
   },
   {
     code: '03',
@@ -40,8 +41,8 @@ export const DORM_RULES: DormRule[] = [
   {
     code: '07',
     description:
-      'Non-payment of TWO (2) consecutive months is subject to eviction.',
-    highlights: ['TWO (2) consecutive months'],
+      'Non-payment of THREE (3) consecutive months is subject to eviction.',
+    highlights: ['THREE (3) consecutive months'],
   },
   {
     code: '08',

@@ -1,7 +1,9 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Check, Eye, EyeOff } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { DormRulesCard } from '../components/TenantRulesViews';
+
+const isValidPhMobile = (value: string) => /^09\d{9}$/.test(value.replace(/\D/g, ''));
 
 // Phone input: digits only, auto-grouped 4-3-4 (e.g. 0976 234 5223).
 const formatPhone = (value: string) =>
@@ -14,7 +16,7 @@ const formatPhone = (value: string) =>
     );
 
 export const SignupScreen: React.FC = () => {
-  const { navigate, registerBoarder } = useApp();
+  const { navigate, registerBoarder, users, checkFlaggedDebt } = useApp();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -24,11 +26,25 @@ export const SignupScreen: React.FC = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [agreedToRules, setAgreedToRules] = useState(false);
 
-  // Username is derived from the name fields, lowercase (angela.santos).
-  const derivedUsername = [firstName, lastName]
+  // Username is derived from the name fields, lowercase (angela.santos),
+  // with automatic numeric suffixing (-2, -3, ...) if already taken.
+  const baseUsername = [firstName, lastName]
     .map((name) => name.trim().toLowerCase().replace(/\s+/g, ''))
     .filter(Boolean)
     .join('.');
+
+  const { derivedUsername, isUsernameSuffixed } = useMemo(() => {
+    if (!baseUsername) return { derivedUsername: '', isUsernameSuffixed: false };
+    const taken = new Set(users.map((u) => u.username.toLowerCase()));
+    if (!taken.has(baseUsername)) {
+      return { derivedUsername: baseUsername, isUsernameSuffixed: false };
+    }
+    let suffix = 2;
+    while (taken.has(`${baseUsername}-${suffix}`)) {
+      suffix += 1;
+    }
+    return { derivedUsername: `${baseUsername}-${suffix}`, isUsernameSuffixed: true };
+  }, [baseUsername, users]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -52,6 +68,16 @@ export const SignupScreen: React.FC = () => {
         return;
       }
 
+      if (!isValidPhMobile(contactNumber)) {
+        setFormError('Please enter a valid 11-digit Philippine mobile number starting with 09.');
+        return;
+      }
+
+      if (!isValidPhMobile(emergencyContact)) {
+        setFormError('Please enter a valid 11-digit Philippine emergency contact number starting with 09.');
+        return;
+      }
+
       if (password.length < 6) {
         setFormError('Password must be at least 6 characters long.');
         return;
@@ -59,6 +85,14 @@ export const SignupScreen: React.FC = () => {
 
       if (password !== confirmPassword) {
         setFormError('Passwords do not match. Please re-enter to confirm.');
+        return;
+      }
+
+      const flagged = checkFlaggedDebt(firstName, lastName, contactNumber);
+      if (flagged) {
+        setFormError(
+          `Registration blocked: ${flagged.first_name} ${flagged.last_name} has an unsettled balance of ₱${flagged.unpaid_balance.toLocaleString()}.`
+        );
         return;
       }
 
@@ -88,7 +122,7 @@ export const SignupScreen: React.FC = () => {
   return (
     <div className={`flex h-full w-full flex-col ${step === 2 ? 'bg-[#F9F8F4]' : 'bg-[#F6F3EA]'}`}>
       {/* Sticky Top Bar */}
-      <div className="mx-auto flex w-full max-w-[560px] shrink-0 items-center justify-between px-4 pt-3 pb-2 @4xl:pt-8">
+      <div className="mx-auto flex w-full max-w-[min(600px,100%)] shrink-0 items-center justify-between px-4 pt-3 pb-2 @4xl:pt-6">
         <button
           type="button"
           onClick={() => {
@@ -108,7 +142,7 @@ export const SignupScreen: React.FC = () => {
 
       {step === 2 ? (
         /* Page 2 — mirrors the tenant Rules & Regulations view */
-        <div className="mx-auto flex w-full max-w-[560px] min-h-0 flex-1 flex-col overflow-hidden">
+        <div className="mx-auto flex w-full max-w-[min(600px,100%)] min-h-0 flex-1 flex-col overflow-hidden">
           <header className="shrink-0 px-4 pt-2 pb-3 text-left">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2C221E]/65">
               EVELYN LADY&apos;S DORMITORY
@@ -191,7 +225,7 @@ export const SignupScreen: React.FC = () => {
         </div>
       ) : (
         /* Page 1 — boarder details (centered column on desktop) */
-      <div className="no-scrollbar mx-auto w-full max-w-[560px] flex-1 overflow-y-auto px-4 pb-8 pt-2 @4xl:pb-12 @4xl:pt-4">
+      <div className="no-scrollbar mx-auto w-full max-w-[min(600px,100%)] flex-1 overflow-y-auto px-4 pb-8 pt-2 @4xl:pb-10 @4xl:pt-3">
         <h1 className="font-display text-left text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917] @4xl:text-[28px]">
           Create Account
         </h1>
@@ -213,7 +247,7 @@ export const SignupScreen: React.FC = () => {
 
         <form onSubmit={handleSubmit} className="mt-4 rounded-2xl bg-[#FFFFFF] p-4 shadow-xs @4xl:p-6">
           {step === 1 && (
-          <div className="space-y-[18px] @4xl:grid @4xl:grid-cols-2 @4xl:gap-x-4 @4xl:space-y-0">
+          <div className="space-y-4 @4xl:grid @4xl:grid-cols-2 @4xl:gap-x-4 @4xl:gap-y-4 @4xl:space-y-0">
             <div>
               <label
                 htmlFor="first_name"
@@ -266,6 +300,11 @@ export const SignupScreen: React.FC = () => {
                 placeholder="angela.santos"
                 className="h-12 min-h-[48px] w-full cursor-default select-all rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none"
               />
+              {isUsernameSuffixed && (
+                <p className="mt-1 text-left text-[11px] font-normal text-[#57534E]">
+                  Added a suffix because &ldquo;{baseUsername}&rdquo; is already taken.
+                </p>
+              )}
             </div>
 
             <div>

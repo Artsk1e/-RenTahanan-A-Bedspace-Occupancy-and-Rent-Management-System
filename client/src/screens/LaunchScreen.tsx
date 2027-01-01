@@ -8,7 +8,7 @@ export const LaunchScreen: React.FC = () => {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      navigate('/login');
+      navigate('/login', { replace: true });
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [navigate]);
@@ -16,7 +16,7 @@ export const LaunchScreen: React.FC = () => {
   return (
     <button
       type="button"
-      onClick={() => navigate('/login')}
+      onClick={() => navigate('/login', { replace: true })}
       className="relative flex h-full w-full flex-col items-center justify-center bg-[#F6F3EA] px-6 text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1C1917]"
       aria-label="Tap anywhere to enter Log In"
     >

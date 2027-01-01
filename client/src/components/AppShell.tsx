@@ -3,10 +3,10 @@ import {
   BedDouble,
   Bell,
   CreditCard,
-  DoorOpen,
   History,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
-  Receipt,
   Settings,
   UserCheck,
   Users,
@@ -25,7 +25,7 @@ import {
   HistoryTab,
   MyBillsTab,
   MyRoomTab,
-} from '../views/PlaceholderTabs';
+} from '../views/TenantTabs';
 import { TenantSettingsView } from '../views/TenantSettingsView';
 
 const RULES_ACCEPTED_KEY = 'rentahanan_rules_accepted_users';
@@ -83,32 +83,78 @@ export const AppShell: React.FC = () => {
     markAllNotificationsRead,
     viewMode,
     selectedTenantForHistory,
+    setSelectedTenantForHistory,
   } = useApp();
 
   const [notifOpen, setNotifOpen] = useState(false);
-  const [centerMenuOpen, setCenterMenuOpen] = useState(false);
   const [pendingAssignPicker, setPendingAssignPicker] = useState(false);
   const [rulesAcceptedUserIds, setRulesAcceptedUserIds] = useState<string[]>(loadRulesAcceptedUsers);
+  const [isNarrowViewport, setIsNarrowViewport] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 639px)').matches
+      : false
+  );
 
-  // Desktop popover: close on outside click or Escape (mobile sheet uses backdrop + X).
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 639px)');
+    const handleChange = (e: MediaQueryListEvent) => setIsNarrowViewport(e.matches);
+    setIsNarrowViewport(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
+
+  const useNotifSheet = viewMode === 'mobile' || isNarrowViewport;
+
+  const handleTabClick = (tab: AppTab) => {
+    if (tab === 'Users' && activeTab === 'Users') {
+      setSelectedTenantForHistory(null);
+    }
+    setActiveTab(tab);
+  };
+
+  // Desktop sidebar preference persists across reloads.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return window.localStorage.getItem('rentahanan_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('rentahanan_sidebar_collapsed', sidebarCollapsed ? '1' : '0');
+    } catch {
+      // Storage unavailable (private mode): preference resets on reload
+    }
+  }, [sidebarCollapsed]);
+
+  // Escape closes notifications in both popover and sheet modes; outside click closes desktop popover.
   const notifAreaRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (!notifOpen || viewMode !== 'desktop') return;
+    if (!notifOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('keydown', handleKeyDown);
+
+    if (useNotifSheet) {
+      return () => {
+        document.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+
     const handlePointerDown = (event: MouseEvent) => {
       if (notifAreaRef.current && !notifAreaRef.current.contains(event.target as Node)) {
         setNotifOpen(false);
       }
     };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setNotifOpen(false);
-    };
     document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [notifOpen, viewMode]);
+  }, [notifOpen, useNotifSheet]);
 
   if (!currentUser) return null;
 
@@ -177,22 +223,48 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="relative flex h-full w-full bg-[#F6F3EA] print:block print:h-auto print:bg-white">
-      {/* Desktop Sidebar Navigation (container query: only when the frame is wide) */}
+      {/* Desktop Sidebar Navigation (container query: scales down smoothly on compact/125% laptop widths) */}
       <aside
+        id="app-sidebar"
         aria-label="Primary Navigation"
-        className="hidden @4xl:flex @4xl:w-64 @4xl:shrink-0 @4xl:flex-col @4xl:border-r @4xl:border-[#1C1917]/10 @4xl:bg-white print:hidden"
+        className={`hidden @4xl:flex @4xl:shrink-0 @4xl:flex-col @4xl:border-r @4xl:border-[#1C1917]/10 @4xl:bg-white transition-[width] duration-200 print:hidden ${
+          sidebarCollapsed ? '@4xl:w-20' : '@4xl:w-56 @6xl:w-64'
+        }`}
       >
-        <div className="px-5 pt-5 pb-4">
-          <span className="block whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em]">
-            <span className="text-[#C59B27]">Ren</span>
-            <span className="text-[#1C1917]">Tahanan</span>
-          </span>
-          <p className="mt-1.5 text-[13px] font-normal text-[#57534E]">
-            {roleLabel} · {currentUser.first_name}
-          </p>
+        <div
+          className={`flex items-center gap-2 pt-5 pb-4 ${
+            sidebarCollapsed ? 'justify-center px-2' : 'justify-between px-5'
+          }`}
+        >
+          {!sidebarCollapsed && (
+            <div className="min-w-0">
+              <span className="block whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em]">
+                <span className="text-[#C59B27]">Ren</span>
+                <span className="text-[#1C1917]">Tahanan</span>
+              </span>
+              <p className="mt-1.5 truncate text-[13px] font-normal text-[#57534E]">
+                {roleLabel} · {currentUser.first_name}
+              </p>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((prev) => !prev)}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            aria-expanded={!sidebarCollapsed}
+            aria-controls="app-sidebar"
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[#57534E] transition-colors hover:bg-[#EFE9DA] hover:text-[#1C1917]"
+          >
+            {sidebarCollapsed ? (
+              <PanelLeftOpen className="h-4 w-4" />
+            ) : (
+              <PanelLeftClose className="h-4 w-4" />
+            )}
+          </button>
         </div>
 
-        <nav aria-label="Sections" className="flex-1 px-3">
+        <nav aria-label="Sections" className={`flex-1 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
           <ul className="space-y-1">
             {roleTabs.map((tab) => {
               const Icon = getTabIcon(tab);
@@ -201,16 +273,19 @@ export const AppShell: React.FC = () => {
                 <li key={tab}>
                   <button
                     type="button"
-                    onClick={() => setActiveTab(tab)}
+                    onClick={() => handleTabClick(tab)}
                     aria-current={isActive ? 'page' : undefined}
-                    className={`flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] transition-colors ${
+                    title={sidebarCollapsed ? tab : undefined}
+                    className={`flex h-12 w-full items-center rounded-xl text-left text-[15px] transition-colors ${
+                      sidebarCollapsed ? 'justify-center' : 'gap-3 px-3'
+                    } ${
                       isActive
                         ? 'bg-[#EBDDB8] font-semibold text-[#1C1917]'
                         : 'font-medium text-[#57534E] hover:bg-[#EFE9DA] hover:text-[#1C1917]'
                     }`}
                   >
                     <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                    <span className="whitespace-nowrap">{tab}</span>
+                    <span className={sidebarCollapsed ? 'sr-only' : 'whitespace-nowrap'}>{tab}</span>
                   </button>
                 </li>
               );
@@ -219,18 +294,23 @@ export const AppShell: React.FC = () => {
         </nav>
 
         {isStaff && (
-          <div className="border-t border-[#1C1917]/10 px-3 py-3">
-            <p className="px-3 pb-2 text-[12px] font-medium text-[#57534E]">Quick actions</p>
+          <div className={`border-t border-[#1C1917]/10 py-3 ${sidebarCollapsed ? 'px-2' : 'px-3'}`}>
+            {!sidebarCollapsed && (
+              <p className="px-3 pb-2 text-[12px] font-medium text-[#57534E]">Quick actions</p>
+            )}
             <button
               type="button"
               onClick={() => {
                 setActiveTab('Occupancy');
                 setPendingAssignPicker(true);
               }}
-              className="flex h-11 w-full items-center gap-2.5 rounded-xl px-3 text-left text-[14px] font-medium text-[#1C1917] transition-colors hover:bg-[#EFE9DA]"
+              title={sidebarCollapsed ? 'Assign Bed' : undefined}
+              className={`flex h-11 w-full items-center rounded-xl text-left text-[14px] font-medium text-[#1C1917] transition-colors hover:bg-[#EFE9DA] ${
+                sidebarCollapsed ? 'justify-center' : 'gap-2.5 px-3'
+              }`}
             >
               <UserCheck className="h-[18px] w-[18px] shrink-0 text-[#1D63DC]" aria-hidden="true" />
-              Assign Bed
+              <span className={sidebarCollapsed ? 'sr-only' : undefined}>Assign Bed</span>
             </button>
 
           </div>
@@ -240,9 +320,13 @@ export const AppShell: React.FC = () => {
       {/* App column: header, content, mobile bottom nav */}
       <div className="relative flex h-full min-w-0 flex-1 flex-col">
       {/* Global Top Header (consistent across all roles & tabs) */}
-      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-[#1C1917]/10 bg-[#F6F3EA] px-4 pt-2 print:hidden">
-        {/* Left side: Clean Two-Tone Wordmark (identical for all 3 roles) */}
-        <span className="font-display shrink-0 whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em] @4xl:hidden">
+      <header className="relative z-30 flex h-14 shrink-0 items-center justify-between border-b border-[#1C1917]/10 bg-[#F6F3EA] px-[clamp(1rem,3vw,1.5rem)] print:hidden">
+        {/* Left side: Clean Two-Tone Wordmark (hidden on desktop while the expanded sidebar shows it) */}
+        <span
+          className={`font-display shrink-0 whitespace-nowrap text-[22px] font-semibold leading-none tracking-[-0.02em] ${
+            sidebarCollapsed ? '' : '@4xl:hidden'
+          }`}
+        >
           <span className="text-[#C59B27]">Ren</span>
           <span className="text-[#1C1917]">Tahanan</span>
         </span>
@@ -266,11 +350,11 @@ export const AppShell: React.FC = () => {
           </button>
 
           {/* Desktop: anchored popover dropping from the bell */}
-          {notifOpen && viewMode === 'desktop' && (
+          {notifOpen && !useNotifSheet && (
             <div
               role="dialog"
               aria-label="Notifications"
-              className="anim-slide-down absolute right-0 top-full z-50 mt-2 w-[360px]"
+              className="anim-slide-down absolute right-0 top-full z-50 mt-2 w-[min(360px,calc(100vw-2rem))]"
             >
               <NotificationPanel
                 notifications={visibleNotifications}
@@ -285,8 +369,8 @@ export const AppShell: React.FC = () => {
         </div>
       </header>
 
-      {/* Mobile: top sheet notifications (drops from the top, familiar drawer feel) */}
-      {notifOpen && viewMode === 'mobile' && (
+      {/* Mobile / narrow viewport: dismissible in-container top sheet notifications */}
+      {notifOpen && useNotifSheet && (
         <div className="absolute inset-0 z-50 flex items-start bg-black/40 backdrop-blur-[2px] anim-fade-in">
           <button
             type="button"
@@ -296,6 +380,7 @@ export const AppShell: React.FC = () => {
           />
           <div
             role="dialog"
+            aria-modal="true"
             aria-label="Notifications"
             className="anim-slide-down relative z-10 w-full px-3 pt-3"
           >
@@ -311,8 +396,8 @@ export const AppShell: React.FC = () => {
         </div>
       )}
 
-      {/* Main Scrollable Content */}
-      <main className="no-scrollbar flex-1 overflow-y-auto px-4 pt-2 pb-28 @4xl:mx-auto @4xl:w-full @4xl:max-w-5xl @4xl:px-14 @4xl:pt-6 @4xl:pb-12 print:overflow-visible print:p-0">
+      {/* Main Scrollable Content — fluid width & gutters across 100%/125%/150% scaling and ultrawide */}
+      <main className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(1rem,3vw,2.5rem)] pt-2 pb-28 @4xl:mx-auto @4xl:w-full @4xl:max-w-[1200px] @4xl:px-[clamp(1.25rem,3.5vw,3.5rem)] @4xl:pt-5 @4xl:pb-12 print:overflow-visible print:p-0">
         <div key={activeTab} className="anim-fade-up h-full">
           {renderTabContent()}
         </div>
@@ -332,7 +417,7 @@ export const AppShell: React.FC = () => {
                 <button
                   key={tab}
                   type="button"
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => handleTabClick(tab)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
                     isActive
@@ -350,9 +435,11 @@ export const AppShell: React.FC = () => {
 
             <button
               type="button"
-              onClick={() => setCenterMenuOpen((prev) => !prev)}
-              aria-expanded={centerMenuOpen}
-              aria-label="Quick Actions"
+              onClick={() => {
+                setActiveTab('Occupancy');
+                setPendingAssignPicker(true);
+              }}
+              aria-label="Assign Bed"
               className="mx-1 -mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1C1917] text-white shadow-md ring-4 ring-[#F6F3EA] transition-transform active:scale-95"
             >
               <Plus className="h-5 w-5" />
@@ -365,7 +452,7 @@ export const AppShell: React.FC = () => {
                 <button
                   key={tab}
                   type="button"
-                  onClick={() => setActiveTab(tab)}
+                  onClick={() => handleTabClick(tab)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`flex flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
                     isActive
@@ -415,42 +502,6 @@ export const AppShell: React.FC = () => {
           </div>
         )}
       </nav>
-
-      {/* 2-Option Bottom Center + Action Menu */}
-      {centerMenuOpen && isStaff && (
-        <>
-          <div
-            className="absolute inset-0 z-40 bg-black/35 backdrop-blur-[1px]"
-            onClick={() => setCenterMenuOpen(false)}
-            aria-hidden="true"
-          />
-          <div className="absolute inset-x-4 bottom-24 z-50 rounded-2xl border border-[#1C1917]/5 bg-[#FFFFFF] p-2 shadow-xl">
-            <button
-              type="button"
-              onClick={() => {
-                setCenterMenuOpen(false);
-                setActiveTab('Occupancy');
-                setPendingAssignPicker(true);
-              }}
-              className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left transition-colors hover:bg-[#F6F3EA] active:scale-[0.99]"
-            >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#DBEAFE] text-[#1D63DC]">
-                <UserCheck className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-[15px] font-semibold text-[#1C1917]">
-                  Assign Bed
-                </p>
-                <p className="text-[13px] font-normal text-[#57534E]">
-                  Check in a boarder to a vacant bed
-                </p>
-              </div>
-            </button>
-
-
-          </div>
-        </>
-      )}
       </div>
     </div>
   );

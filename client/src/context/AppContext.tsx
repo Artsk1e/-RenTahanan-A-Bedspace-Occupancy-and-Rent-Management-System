@@ -132,9 +132,29 @@ export interface AdminActionResult {
   error?: string;
 }
 
+export interface AdvanceRentPaymentPayload {
+  tenant_id: string;
+  months_count: number;
+  or_number: string;
+  payment_date?: string;
+  signature_verified: boolean;
+  remarks?: string;
+}
+
+export interface AdvanceRentPaymentResult {
+  ok: boolean;
+  error?: string;
+  payment?: Payment;
+  coveredMonths?: string[];
+  coveredUntil?: string;
+  nextUnpaidMonth?: string;
+  nextDueDate?: string;
+  remainingBalance?: number;
+}
+
 interface AppContextValue {
   route: AppRoute;
-  navigate: (to: AppRoute) => void;
+  navigate: (to: AppRoute, options?: { replace?: boolean }) => void;
   viewMode: ViewMode;
   setViewMode: (mode: ViewMode) => void;
   currentUser: User | null;
@@ -171,11 +191,13 @@ interface AppContextValue {
     billingMonth: string;
     dueDate: string;
     pendingCount: number;
+    skippedCount: number;
     totalAmount: number;
     complete: boolean;
   };
   checkOverdueBills: () => { markedCount: number; warnedCount: number };
   recordCashPayment: (payload: CashPaymentPayload) => CashPaymentResult;
+  recordAdvanceRentPayment: (input: AdvanceRentPaymentPayload) => AdvanceRentPaymentResult;
   nextSuggestedOrNumber: string;
   getTenantUnpaidTotal: (tenantId: string) => number;
   processNormalMoveOut: (tenantId: string) => MoveOutResult;
@@ -183,6 +205,7 @@ interface AppContextValue {
   settleFlaggedDebt: (tenantId: string) => void;
   addStaffAccount: (payload: AddStaffPayload) => { ok: boolean; error?: string };
   resetUserPassword: (userId: string, newPassword: string) => { ok: boolean; error?: string };
+  changeOwnPassword: (currentPassword: string, newPassword: string) => { ok: boolean; error?: string };
   updateRoomRate: (roomId: string, monthlyRate: number) => void;
   updateRoomRatesByType: (rates: {
     quad: number;
@@ -233,12 +256,39 @@ function daysBetween(fromIso: string, toIso: string): number {
   return Math.floor((to - from) / (1000 * 60 * 60 * 24));
 }
 
-const BILLING_MONTH_SEQUENCE = [
-  { label: 'November 2026', dueDate: '2026-11-15' },
-  { label: 'December 2026', dueDate: '2026-12-15' },
-  { label: 'January 2027', dueDate: '2027-01-15' },
-  { label: 'February 2027', dueDate: '2027-02-15' },
-];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+function parseBillingMonth(label: string): { year: number; monthIndex: number } | null {
+  const parts = label.trim().split(/\s+/);
+  if (parts.length !== 2) return null;
+  const monthIndex = MONTH_NAMES.findIndex(
+    (m) => m.toLowerCase() === parts[0].toLowerCase()
+  );
+  const year = Number(parts[1]);
+  if (monthIndex < 0 || !Number.isInteger(year)) return null;
+  return { year, monthIndex };
+}
+
+function buildBillingCycle(year: number, monthIndex: number): { label: string; dueDate: string } {
+  const monthNumber = String(monthIndex + 1).padStart(2, '0');
+  return {
+    label: `${MONTH_NAMES[monthIndex]} ${year}`,
+    dueDate: `${year}-${monthNumber}-15`,
+  };
+}
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [route, setRoute] = useState<AppRoute>(() =>
@@ -268,12 +318,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(SEED_ACTIVITY_LOGS);
   const [selectedTenantForHistory, setSelectedTenantForHistory] = useState<Tenant | null>(null);
 
-  const navigate = useCallback((to: AppRoute) => {
+  const navigate = useCallback((to: AppRoute, options?: { replace?: boolean }) => {
     setRoute(to);
     if (typeof window !== 'undefined' && window.location.pathname !== to) {
-      window.history.pushState({}, '', to);
+      if (options?.replace) {
+        window.history.replaceState({}, '', to);
+      } else {
+        window.history.pushState({}, '', to);
+      }
     }
   }, []);
+
+  const requireRole = useCallback(
+    (allowed: UserRole[]): boolean =>
+      Boolean(currentUser && allowed.includes(currentUser.role)),
+    [currentUser]
+  );
 
   useEffect(() => {
     const handlePopState = () => {
@@ -461,7 +521,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: `notif-${Date.now()}-tenant`,
         target_roles: [UserRole.TENANT],
         target_user_id: newUserId,
-        title: 'Welcome to Evelyn’s Lady’s Dormitory',
+        title: 'Welcome to Evelyn Lady’s Dormitory',
         message:
           'Your account is active. Please visit the dormitory desk for on-site bed assignment and contract signing.',
         category: 'SYSTEM',
@@ -511,6 +571,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const logout = useCallback(() => {
     setCurrentUser(null);
+    setSelectedTenantForHistory(null);
     navigate('/login');
   }, [navigate]);
 
@@ -549,6 +610,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateRoomStatus = useCallback(
     (roomId: string, status: RoomStatus) => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) return;
       const targetRoom = rooms.find((r) => r.id === roomId);
       if (!targetRoom) return;
       const prevStatus = targetRoom.status;
@@ -576,11 +638,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `Room ${targetRoom.room_number} status changed from ${prevStatus} to ${status}.`
       );
     },
-    [rooms, appendLog]
+    [requireRole, rooms, appendLog]
   );
 
   const toggleBedAvailability = useCallback(
     (bedId: string) => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) return;
       const bed = beds.find((b) => b.id === bedId);
       if (!bed || bed.tenant_id) return;
       const prevStatus = bed.status;
@@ -597,11 +660,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `Bed ${bed.bed_code} changed from ${prevStatus} to ${nextStatus}.`
       );
     },
-    [beds, appendLog]
+    [requireRole, beds, appendLog]
   );
 
   const assignBedWithContract = useCallback(
     (payload: AssignBedContractPayload): AssignBedContractResult => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
+        return { ok: false, error: 'Only staff can assign beds and contracts.' };
+      }
       const targetBed = beds.find((b) => b.id === payload.bed_id);
       if (!targetBed) {
         return { ok: false, error: 'Selected bed could not be found.' };
@@ -743,25 +809,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [beds, contracts, tenants, rooms, currentUser, checkFlaggedDebt, appendLog]
+    [requireRole, beds, contracts, tenants, rooms, currentUser, checkFlaggedDebt, appendLog]
   );
 
   // Shared computation so preview and generation never disagree.
   const computeNextBillingTarget = useCallback(() => {
     const activeContracts = contracts.filter((c) => c.status === 'ACTIVE');
 
-    let targetCycle = BILLING_MONTH_SEQUENCE[0];
-    for (const cycle of BILLING_MONTH_SEQUENCE) {
-      const hasUnbilled = activeContracts.some(
-        (c) =>
-          !billingStatements.some(
-            (b) => b.contract_id === c.id && b.billing_month === cycle.label
-          )
-      );
-      if (hasUnbilled) {
-        targetCycle = cycle;
-        break;
+    // Determine latest existing billing month chronologically, falling back to CURRENT_DEMO_DATE.
+    let latest: { year: number; monthIndex: number } | null = null;
+    for (const stmt of billingStatements) {
+      const parsed = parseBillingMonth(stmt.billing_month);
+      if (!parsed) continue;
+      if (
+        !latest ||
+        parsed.year > latest.year ||
+        (parsed.year === latest.year && parsed.monthIndex > latest.monthIndex)
+      ) {
+        latest = parsed;
       }
+    }
+
+    if (!latest) {
+      const [demoYear, demoMonth] = CURRENT_DEMO_DATE.split('-').map(Number);
+      latest = { year: demoYear, monthIndex: demoMonth - 1 };
+    }
+
+    let targetCycle = buildBillingCycle(latest.year, latest.monthIndex);
+    const hasUnbilledInLatest = activeContracts.some(
+      (c) =>
+        !billingStatements.some(
+          (b) => b.contract_id === c.id && b.billing_month === targetCycle.label
+        )
+    );
+
+    if (!hasUnbilledInLatest) {
+      const nextMonthIndex = (latest.monthIndex + 1) % 12;
+      const nextYear = latest.year + (latest.monthIndex === 11 ? 1 : 0);
+      targetCycle = buildBillingCycle(nextYear, nextMonthIndex);
     }
 
     const pending = activeContracts.filter(
@@ -777,21 +862,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Failsafe preview: what "Start New Month" would do, without doing it.
   const previewNextBillingCycle = useCallback(() => {
     const { targetCycle, pending } = computeNextBillingTarget();
+    const activeCount = contracts.filter((c) => c.status === 'ACTIVE').length;
+    const skippedCount = Math.max(0, activeCount - pending.length);
     return {
       billingMonth: targetCycle.label,
       dueDate: targetCycle.dueDate,
       pendingCount: pending.length,
+      skippedCount,
       totalAmount: pending.reduce(
         (sum, c) => sum + c.monthly_rate + BUNDLED_UTILITY_FEE,
         0
       ),
       complete: pending.length === 0,
     };
-  }, [computeNextBillingTarget]);
+  }, [computeNextBillingTarget, contracts]);
 
   const generateMonthlyBills = useCallback(() => {
-    const activeContracts = contracts.filter((c) => c.status === 'ACTIVE');
     const { targetCycle } = computeNextBillingTarget();
+    if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
+      return { createdCount: 0, billingMonth: targetCycle.label };
+    }
+    const activeContracts = contracts.filter((c) => c.status === 'ACTIVE');
 
     const newStatements: BillingStatement[] = [];
     const addedBalances = new Map<string, number>();
@@ -873,109 +964,131 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdCount: newStatements.length,
       billingMonth: targetCycle.label,
     };
-  }, [contracts, billingStatements, beds, tenants, appendLog, computeNextBillingTarget]);
+  }, [requireRole, contracts, billingStatements, beds, tenants, appendLog, computeNextBillingTarget]);
 
-  const checkOverdueBills = useCallback(() => {
-    const pastDueUnpaid = billingStatements.filter(
-      (b) => b.status === BillingStatus.UNPAID && b.due_date < CURRENT_DEMO_DATE
-    );
-    const weeklyWarningDue = billingStatements.filter(
-      (b) =>
-        b.status === BillingStatus.OVERDUE &&
-        (!b.last_warning_at || daysBetween(b.last_warning_at, CURRENT_DEMO_DATE) >= 7)
-    );
+  const runOverdueCheck = useCallback(
+    (manual: boolean) => {
+      const pastDueUnpaid = billingStatements.filter(
+        (b) => b.status === BillingStatus.UNPAID && b.due_date < CURRENT_DEMO_DATE
+      );
+      const weeklyWarningDue = billingStatements.filter(
+        (b) =>
+          b.status === BillingStatus.OVERDUE &&
+          (!b.last_warning_at || daysBetween(b.last_warning_at, CURRENT_DEMO_DATE) >= 7)
+      );
 
-    if (pastDueUnpaid.length === 0 && weeklyWarningDue.length === 0) {
-      return { markedCount: 0, warnedCount: 0 };
-    }
+      if (pastDueUnpaid.length === 0 && weeklyWarningDue.length === 0) {
+        return { markedCount: 0, warnedCount: 0 };
+      }
 
-    const newlyOverdueIds = new Set(pastDueUnpaid.map((b) => b.id));
-    const weeklyWarnIds = new Set(weeklyWarningDue.map((b) => b.id));
-    const tenantUpdates = new Map<string, { increment: number; evictionDate: string }>();
-    const affectedBedCodes = new Set<string>();
+      const newlyOverdueIds = new Set(pastDueUnpaid.map((b) => b.id));
+      const weeklyWarnIds = new Set(weeklyWarningDue.map((b) => b.id));
+      const tenantUpdates = new Map<string, { increment: number; evictionDate: string }>();
+      const affectedBedCodes = new Set<string>();
 
-    [...pastDueUnpaid, ...weeklyWarningDue].forEach((b) => {
-      affectedBedCodes.add(b.bed_code);
-      const evictionDate = b.eviction_eligible_date ?? addMonthsToDate(b.due_date, 3);
-      const prev = tenantUpdates.get(b.tenant_id);
-      tenantUpdates.set(b.tenant_id, {
-        increment: (prev?.increment ?? 0) + 1,
-        evictionDate,
+      [...pastDueUnpaid, ...weeklyWarningDue].forEach((b) => {
+        affectedBedCodes.add(b.bed_code);
+        const evictionDate = b.eviction_eligible_date ?? addMonthsToDate(b.due_date, 3);
+        const prev = tenantUpdates.get(b.tenant_id);
+        const earliestDate =
+          prev && prev.evictionDate < evictionDate ? prev.evictionDate : evictionDate;
+        tenantUpdates.set(b.tenant_id, {
+          increment: (prev?.increment ?? 0) + 1,
+          evictionDate: earliestDate,
+        });
       });
-    });
 
-    setBillingStatements((prev) =>
-      prev.map((b) => {
-        if (!newlyOverdueIds.has(b.id) && !weeklyWarnIds.has(b.id)) return b;
-        return {
-          ...b,
-          status: BillingStatus.OVERDUE,
-          overdue_warning_count: b.overdue_warning_count + 1,
-          last_warning_at: CURRENT_DEMO_DATE,
-          eviction_eligible_date: b.eviction_eligible_date ?? addMonthsToDate(b.due_date, 3),
-        };
-      })
-    );
+      setBillingStatements((prev) =>
+        prev.map((b) => {
+          if (!newlyOverdueIds.has(b.id) && !weeklyWarnIds.has(b.id)) return b;
+          return {
+            ...b,
+            status: BillingStatus.OVERDUE,
+            overdue_warning_count: b.overdue_warning_count + 1,
+            last_warning_at: CURRENT_DEMO_DATE,
+            eviction_eligible_date: b.eviction_eligible_date ?? addMonthsToDate(b.due_date, 3),
+          };
+        })
+      );
 
-    setBeds((prev) =>
-      prev.map((bed) =>
-        affectedBedCodes.has(bed.bed_code) && bed.tenant_id
-          ? { ...bed, status: BedStatus.OVERDUE }
-          : bed
-      )
-    );
+      setBeds((prev) =>
+        prev.map((bed) =>
+          affectedBedCodes.has(bed.bed_code) && bed.tenant_id
+            ? { ...bed, status: BedStatus.OVERDUE }
+            : bed
+        )
+      );
 
-    setTenants((prev) =>
-      prev.map((t) => {
-        const upd = tenantUpdates.get(t.id);
-        if (!upd) return t;
-        return {
-          ...t,
-          status: TenantStatus.ACTIVE,
-          overdue_warning_count: t.overdue_warning_count + upd.increment,
-          eviction_eligible_date: upd.evictionDate,
-        };
-      })
-    );
+      setTenants((prev) =>
+        prev.map((t) => {
+          const upd = tenantUpdates.get(t.id);
+          if (!upd) return t;
+          const nextEvictionDate =
+            t.eviction_eligible_date && t.eviction_eligible_date < upd.evictionDate
+              ? t.eviction_eligible_date
+              : upd.evictionDate;
+          return {
+            ...t,
+            overdue_warning_count: t.overdue_warning_count + upd.increment,
+            eviction_eligible_date: nextEvictionDate,
+          };
+        })
+      );
 
-    const now = new Date().toISOString();
-    setNotifications((prev) => [
-      {
-        id: `notif-overdue-${Date.now()}`,
-        target_roles: [UserRole.OWNER, UserRole.CARETAKER],
-        title: 'Overdue Check Completed',
-        message: `${pastDueUnpaid.length} statement(s) newly marked OVERDUE and ${weeklyWarningDue.length} weekly warning(s) incremented across ${Array.from(affectedBedCodes).join(', ')}.`,
-        category: 'OVERDUE',
-        is_read: false,
-        created_at: now,
-      },
-      ...prev,
-    ]);
+      if (manual || pastDueUnpaid.length > 0) {
+        const now = new Date().toISOString();
+        setNotifications((prev) => [
+          {
+            id: `notif-overdue-${Date.now()}`,
+            target_roles: [UserRole.OWNER, UserRole.CARETAKER],
+            title: 'Overdue Check Completed',
+            message: `${pastDueUnpaid.length} statement(s) newly marked OVERDUE and ${weeklyWarningDue.length} weekly warning(s) incremented across ${Array.from(affectedBedCodes).join(', ')}.`,
+            category: 'OVERDUE',
+            is_read: false,
+            created_at: now,
+          },
+          ...prev,
+        ]);
+      }
 
-    appendLog(
-      'Checked Overdue Statements',
-      'BillingStatement',
-      'UNPAID',
-      `OVERDUE (+${pastDueUnpaid.length} new, +${weeklyWarningDue.length} weekly warnings)`,
-      `Flagged ${pastDueUnpaid.length} past-due bills and incremented weekly overdue warnings on ${affectedBedCodes.size} bed(s).`
-    );
+      appendLog(
+        'Checked Overdue Statements',
+        'BillingStatement',
+        'UNPAID',
+        `OVERDUE (+${pastDueUnpaid.length} new, +${weeklyWarningDue.length} weekly warnings)`,
+        `Flagged ${pastDueUnpaid.length} past-due bills and incremented weekly overdue warnings on ${affectedBedCodes.size} bed(s).`
+      );
 
-    return { markedCount: pastDueUnpaid.length, warnedCount: weeklyWarningDue.length };
-  }, [billingStatements, appendLog]);
+      return { markedCount: pastDueUnpaid.length, warnedCount: weeklyWarningDue.length };
+    },
+    [billingStatements, appendLog]
+  );
+
+  const checkOverdueBills = useCallback(() => runOverdueCheck(true), [runOverdueCheck]);
 
   // FR-05: overdue surfacing is the system's job, not the caretaker's memory.
-  // Runs once per session; checkOverdueBills no-ops when nothing is due.
+  // Runs once per session; only notifies on mount if new overdue bills were found.
   const overdueAutoRanRef = useRef(false);
   useEffect(() => {
     if (overdueAutoRanRef.current) return;
     overdueAutoRanRef.current = true;
-    checkOverdueBills();
-  }, [checkOverdueBills]);
+    runOverdueCheck(false);
+  }, [runOverdueCheck]);
 
   const nextSuggestedOrNumber = useMemo(() => {
-    const baseNum = 150 + payments.length;
-    return `OR-2026-${String(baseNum).padStart(4, '0')}`;
-  }, [payments.length]);
+    let maxSuffix = 0;
+    for (const payment of payments) {
+      const match = payment.or_number.trim().match(/(\d+)$/);
+      if (match) {
+        const num = Number.parseInt(match[1], 10);
+        if (Number.isFinite(num) && num > maxSuffix) {
+          maxSuffix = num;
+        }
+      }
+    }
+    const year = CURRENT_DEMO_DATE.slice(0, 4);
+    return `OR-${year}-${String(maxSuffix + 1).padStart(4, '0')}`;
+  }, [payments]);
 
   const getTenantUnpaidTotal = useCallback(
     (tenantId: string): number => {
@@ -1000,6 +1113,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const recordCashPayment = useCallback(
     (payload: CashPaymentPayload): CashPaymentResult => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
+        return { ok: false, error: 'Only staff can record cash payments.' };
+      }
       const statement = payload.billing_statement_id
         ? billingStatements.find((b) => b.id === payload.billing_statement_id) ?? null
         : null;
@@ -1157,11 +1273,248 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         remainingBalance: remainingAfter,
       };
     },
-    [billingStatements, payments, tenants, currentUser, appendLog]
+    [requireRole, billingStatements, payments, tenants, currentUser, appendLog]
+  );
+
+  const recordAdvanceRentPayment = useCallback(
+    (input: AdvanceRentPaymentPayload): AdvanceRentPaymentResult => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
+        return { ok: false, error: 'Only staff can record advance rent payments.' };
+      }
+
+      if (
+        !Number.isInteger(input.months_count) ||
+        input.months_count < 1 ||
+        input.months_count > 6
+      ) {
+        return { ok: false, error: 'Advance rent must cover between 1 and 6 whole months.' };
+      }
+
+      const cleanOr = input.or_number.trim();
+      if (!cleanOr) {
+        return { ok: false, error: 'Official Receipt (OR) number is required.' };
+      }
+
+      const duplicateOr = payments.some(
+        (p) => p.or_number.trim().toLowerCase() === cleanOr.toLowerCase()
+      );
+      if (duplicateOr) {
+        return {
+          ok: false,
+          error: `OR number "${cleanOr}" has already been used. Enter a unique Official Receipt number.`,
+        };
+      }
+
+      if (input.signature_verified !== true) {
+        return {
+          ok: false,
+          error: 'Please confirm that the tenant verified the cash payment and Official Receipt.',
+        };
+      }
+
+      const tenant = tenants.find((t) => t.id === input.tenant_id);
+      if (!tenant) {
+        return { ok: false, error: 'Tenant not found.' };
+      }
+
+      if (tenant.status !== TenantStatus.ACTIVE) {
+        return {
+          ok: false,
+          error: 'Advance rent can only be recorded for active boarders with no flagged debt.',
+        };
+      }
+
+      const activeContract = contracts.find(
+        (c) => c.tenant_id === tenant.id && c.status === 'ACTIVE'
+      );
+      if (!activeContract) {
+        return { ok: false, error: 'Tenant does not have an active contract.' };
+      }
+
+      const hasOutstandingBill = billingStatements.some(
+        (b) =>
+          (b.tenant_id === tenant.id || b.contract_id === activeContract.id) &&
+          (b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE)
+      );
+      if (hasOutstandingBill || getTenantUnpaidTotal(tenant.id) > 0) {
+        return {
+          ok: false,
+          error: 'Settle all unpaid or overdue bills first before recording advance rent.',
+        };
+      }
+
+      const bed = beds.find((b) => b.id === activeContract.bed_id);
+      const bedCode = bed?.bed_code ?? 'Unassigned';
+
+      const tenantStatements = billingStatements.filter(
+        (b) => b.tenant_id === tenant.id || b.contract_id === activeContract.id
+      );
+      const existingMonths = new Set(tenantStatements.map((b) => b.billing_month));
+
+      let latest: { year: number; monthIndex: number } | null = null;
+      for (const stmt of tenantStatements) {
+        const parsed = parseBillingMonth(stmt.billing_month);
+        if (!parsed) continue;
+        if (
+          !latest ||
+          parsed.year > latest.year ||
+          (parsed.year === latest.year && parsed.monthIndex > latest.monthIndex)
+        ) {
+          latest = parsed;
+        }
+      }
+
+      if (!latest) {
+        const [demoYear, demoMonth] = CURRENT_DEMO_DATE.split('-').map(Number);
+        latest = { year: demoYear, monthIndex: demoMonth - 1 };
+      }
+
+      const effectivePaymentDate = input.payment_date?.trim() || CURRENT_DEMO_DATE;
+      const anchorDayRaw = Number(
+        (activeContract.start_date || effectivePaymentDate).split('-')[2] ?? 15
+      );
+      const anchorDay = Number.isFinite(anchorDayRaw) && anchorDayRaw >= 1 && anchorDayRaw <= 31 ? anchorDayRaw : 15;
+      const buildAnchoredDate = (yr: number, mIdx: number) => {
+        const lastDayOfMonth = new Date(yr, mIdx + 1, 0).getDate();
+        const day = Math.min(anchorDay, lastDayOfMonth);
+        return `${yr}-${String(mIdx + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+      };
+
+      const createdStatements: BillingStatement[] = [];
+      const coveredMonths: string[] = [];
+      let cursorYear = latest.year;
+      let cursorMonthIndex = latest.monthIndex;
+      const timestamp = Date.now();
+
+      while (createdStatements.length < input.months_count) {
+        cursorMonthIndex += 1;
+        if (cursorMonthIndex >= 12) {
+          cursorMonthIndex = 0;
+          cursorYear += 1;
+        }
+        const cycle = buildBillingCycle(cursorYear, cursorMonthIndex);
+        if (existingMonths.has(cycle.label)) continue;
+
+        existingMonths.add(cycle.label);
+        coveredMonths.push(cycle.label);
+        createdStatements.push({
+          id: `bill-adv-${timestamp}-${createdStatements.length}`,
+          contract_id: activeContract.id,
+          tenant_id: tenant.id,
+          bed_code: bedCode,
+          billing_month: cycle.label,
+          base_rent: activeContract.monthly_rate,
+          bundled_utilities: 0,
+          amount_due: activeContract.monthly_rate,
+          amount_paid: activeContract.monthly_rate,
+          due_date: buildAnchoredDate(cursorYear, cursorMonthIndex),
+          overdue_warning_count: 0,
+          last_warning_at: null,
+          eviction_eligible_date: null,
+          status: BillingStatus.PAID,
+        });
+      }
+
+      const coveredUntil = createdStatements[createdStatements.length - 1]?.due_date;
+      let nextYear = cursorYear;
+      let nextMonthIndex = cursorMonthIndex + 1;
+      if (nextMonthIndex >= 12) {
+        nextMonthIndex = 0;
+        nextYear += 1;
+      }
+      const nextCycle = buildBillingCycle(nextYear, nextMonthIndex);
+      const nextDueDate = buildAnchoredDate(nextYear, nextMonthIndex);
+
+      const totalPaid = activeContract.monthly_rate * input.months_count;
+      const now = new Date().toISOString();
+      const actorRole = currentUser?.role ?? UserRole.OWNER;
+      const baseRemark = `Advance rent: ${coveredMonths.join(', ')}`;
+      const extraRemark = input.remarks?.trim();
+      const fullRemarks = extraRemark ? `${baseRemark} — ${extraRemark}` : baseRemark;
+
+      const newPayment: Payment = {
+        id: `pay-adv-${timestamp}`,
+        billing_statement_id: createdStatements[0].id,
+        tenant_id: tenant.id,
+        tenant_name: `${tenant.first_name} ${tenant.last_name}`,
+        bed_code: bedCode,
+        or_number: cleanOr,
+        amount_paid: totalPaid,
+        payment_method: 'Cash',
+        payment_date: effectivePaymentDate,
+        remarks: fullRemarks,
+        signature_verified: true,
+        paid_at: now,
+        logged_by_user_id: currentUser?.id ?? 'usr-owner-1',
+        recorded_by_role: actorRole,
+      };
+
+      setBillingStatements((prev) => [...createdStatements, ...prev]);
+      setPayments((prev) => [newPayment, ...prev]);
+
+      const notification: AppNotification = tenant.user_id
+        ? {
+            id: `notif-adv-${timestamp}`,
+            target_roles: [UserRole.TENANT],
+            target_user_id: tenant.user_id,
+            title: 'Advance Rent Recorded',
+            message: `Advance rent of ₱${totalPaid.toLocaleString()} for Bed ${bedCode} (${cleanOr}) covering ${coveredMonths.join(', ')} has been marked PAID.`,
+            category: 'PAYMENT',
+            is_read: false,
+            created_at: now,
+          }
+        : {
+            id: `notif-adv-${timestamp}`,
+            target_roles: [UserRole.OWNER, UserRole.CARETAKER],
+            title: 'Advance Rent Recorded',
+            message: `Recorded ₱${totalPaid.toLocaleString()} advance rent (${cleanOr}) for ${tenant.first_name} ${tenant.last_name} · Bed ${bedCode} covering ${coveredMonths.join(', ')}.`,
+            category: 'PAYMENT',
+            is_read: false,
+            created_at: now,
+          };
+      setNotifications((prev) => [notification, ...prev]);
+
+      appendLog(
+        'Recorded Advance Rent Payment',
+        'Payment',
+        'UNBILLED',
+        `PAID (${cleanOr}, ${input.months_count} mo)`,
+        `Issued ${cleanOr} for ${tenant.first_name} ${tenant.last_name} · Bed ${bedCode} (₱${totalPaid.toLocaleString()} Cash; ${baseRemark}).`,
+        undefined,
+        undefined,
+        { or_number: cleanOr, amount: totalPaid, tenant_id: tenant.id, bed_code: bedCode }
+      );
+
+      const remainingBalance = getTenantUnpaidTotal(tenant.id);
+
+      return {
+        ok: true,
+        payment: newPayment,
+        coveredMonths,
+        coveredUntil,
+        nextUnpaidMonth: nextCycle.label,
+        nextDueDate,
+        remainingBalance,
+      };
+    },
+    [
+      requireRole,
+      payments,
+      tenants,
+      contracts,
+      beds,
+      billingStatements,
+      currentUser,
+      appendLog,
+      getTenantUnpaidTotal,
+    ]
   );
 
   const processNormalMoveOut = useCallback(
     (tenantId: string): MoveOutResult => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
+        return { ok: false, error: 'Only staff can process move-out clearance.' };
+      }
       const tenant = tenants.find((t) => t.id === tenantId);
       if (!tenant) return { ok: false, error: 'Tenant not found.' };
 
@@ -1219,12 +1572,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         newStatus: TenantStatus.MOVED_OUT,
       };
     },
-    [tenants, contracts, beds, getTenantUnpaidTotal, appendLog]
+    [requireRole, tenants, contracts, beds, getTenantUnpaidTotal, appendLog]
   );
 
   const processForcedMoveOut = useCallback(
     (tenantId: string, reason = 'Owner-Approved Forced Move-Out'): MoveOutResult => {
-      if (currentUser?.role !== UserRole.OWNER) {
+      if (!requireRole([UserRole.OWNER])) {
         return { ok: false, error: 'Only the Owner can perform Forced Move-Out Override.' };
       }
 
@@ -1242,18 +1595,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const remainingDebt = depositCoversAll ? 0 : balance - depositHeld;
       const nextStatus = depositCoversAll ? TenantStatus.MOVED_OUT : TenantStatus.FLAGGED_DEBT;
 
-      setBillingStatements((prev) =>
-        prev.map((b) =>
-          b.tenant_id === tenantId &&
-          (b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE)
-            ? {
-                ...b,
-                amount_paid: depositCoversAll ? b.amount_due : b.amount_paid,
-                status: BillingStatus.PAID,
-              }
-            : b
-        )
-      );
+      if (depositCoversAll) {
+        setBillingStatements((prev) =>
+          prev.map((b) =>
+            b.tenant_id === tenantId &&
+            (b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE)
+              ? {
+                  ...b,
+                  amount_paid: b.amount_due,
+                  status: BillingStatus.PAID,
+                }
+              : b
+          )
+        );
+      }
 
       setTenants((prev) =>
         prev.map((t) =>
@@ -1307,11 +1662,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         newStatus: nextStatus,
       };
     },
-    [currentUser, tenants, contracts, beds, getTenantUnpaidTotal, appendLog]
+    [requireRole, tenants, contracts, beds, getTenantUnpaidTotal, appendLog]
   );
 
   const settleFlaggedDebt = useCallback(
     (tenantId: string) => {
+      if (!requireRole([UserRole.OWNER])) return;
       const tenant = tenants.find((t) => t.id === tenantId);
       if (!tenant) return;
       const oldDebt = tenant.unpaid_balance;
@@ -1340,11 +1696,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         { tenant_id: tenantId, amount: oldDebt }
       );
     },
-    [tenants, appendLog]
+    [requireRole, tenants, appendLog]
   );
 
   const addStaffAccount = useCallback(
     (payload: AddStaffPayload): { ok: boolean; error?: string } => {
+      if (!requireRole([UserRole.OWNER])) {
+        return { ok: false, error: 'Only the Owner can add staff accounts.' };
+      }
       const cleanUsername = payload.username.trim().toLowerCase();
       if (!cleanUsername || !payload.password) {
         return { ok: false, error: 'Username and password are required.' };
@@ -1376,11 +1735,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return { ok: true };
     },
-    [users, appendLog]
+    [requireRole, users, appendLog]
   );
 
   const resetUserPassword = useCallback(
     (userId: string, newPassword: string): { ok: boolean; error?: string } => {
+      if (!requireRole([UserRole.OWNER])) {
+        return { ok: false, error: 'Only the Owner can reset user passwords.' };
+      }
       const user = users.find((u) => u.id === userId);
       if (!user) return { ok: false, error: 'User not found.' };
       if (newPassword.trim().length < 6) {
@@ -1400,11 +1762,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return { ok: true };
     },
-    [users, appendLog]
+    [requireRole, users, appendLog]
+  );
+
+  const changeOwnPassword = useCallback(
+    (currentPassword: string, newPassword: string): { ok: boolean; error?: string } => {
+      if (!currentUser) {
+        return { ok: false, error: 'You must be signed in to change your password.' };
+      }
+      if (currentPassword !== currentUser.password) {
+        return { ok: false, error: 'Current password is incorrect.' };
+      }
+      if (newPassword.length < 6) {
+        return { ok: false, error: 'New password must be at least 6 characters.' };
+      }
+      if (newPassword === currentPassword) {
+        return { ok: false, error: 'New password must be different from your current password.' };
+      }
+
+      setUsers((prev) =>
+        prev.map((u) => (u.id === currentUser.id ? { ...u, password: newPassword } : u))
+      );
+      setCurrentUser((prev) => (prev ? { ...prev, password: newPassword } : prev));
+
+      appendLog(
+        'Changed Own Password',
+        'User',
+        'Previous Password',
+        'Password Updated',
+        `${currentUser.username} (${currentUser.role}) updated their account password.`
+      );
+      return { ok: true };
+    },
+    [currentUser, appendLog]
   );
 
   const updateRoomRate = useCallback(
     (roomId: string, monthlyRate: number) => {
+      if (!requireRole([UserRole.OWNER])) return;
       const room = rooms.find((r) => r.id === roomId);
       if (!room || monthlyRate <= 0) return;
       const oldRate = room.monthly_rate;
@@ -1422,7 +1817,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `Updated Room ${room.room_number} fixed monthly rate from ₱${oldRate.toLocaleString()} to ₱${monthlyRate.toLocaleString()}.`
       );
     },
-    [rooms, appendLog]
+    [requireRole, rooms, appendLog]
   );
 
   const deleteTenantAccount = useCallback(
@@ -1676,7 +2071,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateRoomRatesByType = useCallback(
     (rates: { quad: number; double: number; single: number }): AdminActionResult => {
-      if (currentUser?.role !== UserRole.OWNER) {
+      if (!requireRole([UserRole.OWNER])) {
         return { ok: false, error: 'Only the Owner can update monthly room rates.' };
       }
 
@@ -1701,11 +2096,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const rateForType = (type: RoomType): number => {
         switch (type) {
           case RoomType.QUAD:
-            return 2000;
+            return nextQuad;
           case RoomType.DOUBLE:
-            return 3500;
+            return nextDouble;
           case RoomType.SINGLE:
-            return 5000;
+            return nextSingle;
         }
       };
 
@@ -1742,7 +2137,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [currentUser, rooms, beds, appendLog]
+    [requireRole, rooms, beds, appendLog]
   );
 
   const roleLabel = useMemo(() => {
@@ -1795,6 +2190,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     previewNextBillingCycle,
     checkOverdueBills,
     recordCashPayment,
+    recordAdvanceRentPayment,
     nextSuggestedOrNumber,
     getTenantUnpaidTotal,
     processNormalMoveOut,
@@ -1802,6 +2198,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     settleFlaggedDebt,
     addStaffAccount,
     resetUserPassword,
+    changeOwnPassword,
     updateRoomRate,
     updateRoomRatesByType,
     deleteTenantAccount,

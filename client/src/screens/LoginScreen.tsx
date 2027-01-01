@@ -22,9 +22,9 @@ export const LoginScreen: React.FC = () => {
   };
 
   return (
-    <div className="relative flex h-full w-full flex-col bg-[#FFFFFF] @4xl:items-center @4xl:justify-center @4xl:bg-[#292524]">
+    <div className="relative flex h-full w-full flex-col overflow-y-auto bg-[#FFFFFF] @4xl:items-center @4xl:justify-center @4xl:bg-[#292524] @4xl:p-4">
       {/* Unobstructed Top Dorm Exterior Photo (mobile top band / desktop full-bleed backdrop) */}
-      <div className="relative h-[38%] min-h-[240px] w-full shrink-0 overflow-hidden bg-[#292524] @4xl:absolute @4xl:inset-0 @4xl:h-full @4xl:min-h-0">
+      <div className="relative h-[32%] min-h-[160px] max-h-[260px] w-full shrink-0 overflow-hidden bg-[#292524] @4xl:fixed @4xl:inset-0 @4xl:h-full @4xl:max-h-none @4xl:min-h-0">
         {!imgError ? (
           <img
             src="/assets/dorm-exterior.png"
@@ -43,7 +43,7 @@ export const LoginScreen: React.FC = () => {
       </div>
 
       {/* Overlapping bottom-sheet card (mobile) / centered floating panel (desktop) */}
-      <div className="relative z-10 -mt-7 flex flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-[#FFFFFF] px-5 pt-6 pb-6 shadow-md @4xl:mt-0 @4xl:max-h-[92%] @4xl:w-[420px] @4xl:flex-none @4xl:rounded-[24px] @4xl:px-8 @4xl:pt-8 @4xl:pb-8 @4xl:shadow-2xl">
+      <div className="no-scrollbar relative z-10 -mt-7 flex flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-[#FFFFFF] px-5 pt-5 pb-5 shadow-md @4xl:my-auto @4xl:mt-0 @4xl:max-h-[94dvh] @4xl:w-full @4xl:max-w-[420px] @4xl:flex-none @4xl:rounded-[24px] @4xl:p-[clamp(1.25rem,3vh,2rem)] @4xl:shadow-2xl">
         {/* Desktop-only brand moment above the form */}
         <div className="hidden @4xl:flex @4xl:items-center @4xl:gap-3">
           <BrandMark size={40} variant="charcoal" />
@@ -67,7 +67,7 @@ export const LoginScreen: React.FC = () => {
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 flex flex-col">
+        <form onSubmit={handleSubmit} className="mt-4 flex flex-col">
           <div>
             <label
               htmlFor="login-identifier"
@@ -123,7 +123,7 @@ export const LoginScreen: React.FC = () => {
         </form>
 
         {/* Quick Demo Access Pills */}
-        <div className="mt-5">
+        <div className="mt-4">
           <p className="mb-2.5 text-left text-[12px] font-medium text-[#57534E]">
             Quick demo access
           </p>
@@ -150,7 +150,7 @@ export const LoginScreen: React.FC = () => {
         </div>
 
         {/* Link to Sign Up */}
-        <div className="mt-4 text-center">
+        <div className="mt-3 text-center">
           <button
             type="button"
             onClick={() => navigate('/signup')}
