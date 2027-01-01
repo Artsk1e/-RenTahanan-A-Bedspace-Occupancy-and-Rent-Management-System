@@ -1,61 +1,21 @@
-import React, { useEffect, useState } from 'react';
-import { LogOut } from 'lucide-react';
-import { useApp } from '../context/AppContext';
+import React, { useState } from 'react';
+import { ChevronRight, FileText, KeyRound, LogOut, ShieldCheck } from 'lucide-react';
+import {
+  ChangePasswordModal,
+  PrivacyAboutModal,
+} from '../components/AccountSecurityModals';
+import { TenantRulesModal } from '../components/TenantRulesViews';
 import { ViewModeToggle } from '../components/ViewModeToggle';
+import { useApp } from '../context/AppContext';
 import { UserRole } from '../types/dorm';
 
-interface TenantPreferences {
-  rentDueReminders: boolean;
-  paymentReceipts: boolean;
-}
-
-const DEFAULT_PREFS: TenantPreferences = {
-  rentDueReminders: true,
-  paymentReceipts: true,
-};
-
-function getStorageKey(userId?: string): string {
-  return `rentahanan_tenant_prefs_v2_${userId ?? 'default'}`;
-}
-
-function loadTenantPrefs(userId?: string): TenantPreferences {
-  try {
-    const raw = window.localStorage.getItem(getStorageKey(userId));
-    if (!raw) return DEFAULT_PREFS;
-    const parsed = JSON.parse(raw) as Partial<TenantPreferences>;
-    return {
-      rentDueReminders:
-        typeof parsed.rentDueReminders === 'boolean'
-          ? parsed.rentDueReminders
-          : DEFAULT_PREFS.rentDueReminders,
-      paymentReceipts:
-        typeof parsed.paymentReceipts === 'boolean'
-          ? parsed.paymentReceipts
-          : DEFAULT_PREFS.paymentReceipts,
-    };
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
+const DORMITORY_NAME = "Evelyn Lady's Dormitory";
 
 export const TenantSettingsView: React.FC = () => {
   const { currentUser, users, tenants, beds, logout } = useApp();
-
-  const [prefs, setPrefs] = useState<TenantPreferences>(() =>
-    loadTenantPrefs(currentUser?.id)
-  );
-
-  useEffect(() => {
-    setPrefs(loadTenantPrefs(currentUser?.id));
-  }, [currentUser?.id]);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(getStorageKey(currentUser?.id), JSON.stringify(prefs));
-    } catch {
-      // Ignore storage errors in restricted environments
-    }
-  }, [prefs, currentUser?.id]);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [rulesModalOpen, setRulesModalOpen] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   const tenant = tenants.find((t) => t.user_id === currentUser?.id);
   const bed = tenant?.bed_id ? beds.find((b) => b.id === tenant.bed_id) : null;
@@ -65,10 +25,6 @@ export const TenantSettingsView: React.FC = () => {
   const fullName = tenant
     ? `${tenant.first_name} ${tenant.last_name}`
     : `${currentUser?.first_name ?? ''} ${currentUser?.last_name ?? ''}`.trim();
-
-  const togglePref = (key: keyof TenantPreferences) => {
-    setPrefs((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
 
   return (
     <div className="space-y-4 pb-24 @4xl:pb-6">
@@ -82,8 +38,81 @@ export const TenantSettingsView: React.FC = () => {
       <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
         <p className="text-[16px] font-semibold leading-snug text-[#1C1917]">{fullName}</p>
         <p className="tabular-nums mt-0.5 truncate text-[12.5px] font-normal text-[#57534E]">
-          Tenant · {bed ? `Bed ${bed.bed_code}` : 'Unassigned Bed'} · Evelyn&apos;s Lady&apos;s Dormitory
+          Tenant · {bed ? `Bed ${bed.bed_code}` : 'Unassigned Bed'} · {DORMITORY_NAME}
         </p>
+      </section>
+
+      {/* Account & Policies Actions */}
+      <section className="overflow-hidden rounded-2xl bg-[#FFFFFF] text-left shadow-xs">
+        <div className="border-b border-[#1C1917]/[0.06] px-4 py-3">
+          <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
+            Account &amp; Policies
+          </h2>
+        </div>
+        <div className="divide-y divide-[#1C1917]/[0.06]">
+          <button
+            type="button"
+            onClick={() => setPasswordModalOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#EFE9DA]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C59B27]"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFE9DA] text-[#57534E]">
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold leading-snug text-[#1C1917]">
+                  Change Password
+                </p>
+                <p className="text-[12.5px] font-normal text-[#57534E]">
+                  Update your account password
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setRulesModalOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#EFE9DA]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C59B27]"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFE9DA] text-[#57534E]">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold leading-snug text-[#1C1917]">
+                  House Rules &amp; Regulations
+                </p>
+                <p className="text-[12.5px] font-normal text-[#57534E]">
+                  {DORMITORY_NAME} guidelines
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPrivacyModalOpen(true)}
+            className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#EFE9DA]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C59B27]"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFE9DA] text-[#57534E]">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[14px] font-semibold leading-snug text-[#1C1917]">
+                  Privacy Policy &amp; About
+                </p>
+                <p className="text-[12.5px] font-normal text-[#57534E]">
+                  Data privacy notice and app info
+                </p>
+              </div>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-[#57534E]" aria-hidden="true" />
+          </button>
+        </div>
       </section>
 
       {/* Dorm Contacts */}
@@ -111,49 +140,6 @@ export const TenantSettingsView: React.FC = () => {
         </dl>
       </section>
 
-      {/* Notifications */}
-      <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
-        <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-          Notifications
-        </h2>
-        <div className="mt-2 divide-y divide-[#1C1917]/[0.06]">
-          {(
-            [
-              { key: 'rentDueReminders', label: 'Rent Due Reminders' },
-              { key: 'paymentReceipts', label: 'Payment Receipts' },
-            ] as const
-          ).map((item) => {
-            const enabled = prefs[item.key];
-            return (
-              <div
-                key={item.key}
-                className="flex min-h-[48px] items-center justify-between gap-3 py-2 first:pt-1 last:pb-0"
-              >
-                <span className="text-[14px] font-medium text-[#1C1917]">
-                  {item.label}
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  aria-label={item.label}
-                  onClick={() => togglePref(item.key)}
-                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors ${
-                    enabled ? 'bg-[#1C1917]' : 'bg-[#E7E5E4]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-sm transition-transform ${
-                      enabled ? 'translate-x-6' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
       {/* Display Mode */}
       <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
         <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
@@ -171,11 +157,24 @@ export const TenantSettingsView: React.FC = () => {
       <button
         type="button"
         onClick={logout}
-        className="flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#B91C1C] active:scale-[0.98]"
+        className="flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#DC2626] px-4 text-[14px] font-semibold text-white transition-colors hover:bg-[#B91C1C] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C59B27]"
       >
-        <LogOut className="h-4 w-4 shrink-0" />
+        <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span>Sign Out</span>
       </button>
+
+      <ChangePasswordModal
+        isOpen={passwordModalOpen}
+        onClose={() => setPasswordModalOpen(false)}
+      />
+      <TenantRulesModal
+        isOpen={rulesModalOpen}
+        onClose={() => setRulesModalOpen(false)}
+      />
+      <PrivacyAboutModal
+        isOpen={privacyModalOpen}
+        onClose={() => setPrivacyModalOpen(false)}
+      />
     </div>
   );
 };
