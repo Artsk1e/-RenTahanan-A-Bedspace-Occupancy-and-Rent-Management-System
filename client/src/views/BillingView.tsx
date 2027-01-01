@@ -2,14 +2,12 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
-  CheckCircle2,
   FilePlus2,
-  Printer,
-  Receipt,
   Search,
   X,
 } from 'lucide-react';
 import { formatPeso } from '../components/BrandMark';
+import { DigitalReceiptModal } from '../components/DigitalReceiptModal';
 import { PageDots } from '../components/PageDots';
 import { SidePagers } from '../components/SidePagers';
 import { Modal } from '../components/Modal';
@@ -106,6 +104,24 @@ function formatFullShortDate(isoDate: string): string {
   return `${month} ${day}, ${year}`;
 }
 
+function resolveCoveredMonths(
+  payment: Payment,
+  statement: BillingStatement | null
+): string[] {
+  if (payment.covered_months && payment.covered_months.length > 0) {
+    return payment.covered_months;
+  }
+  const match = /Advance rent:\s*([^|—–(\n]+)/i.exec(payment.remarks ?? '');
+  if (match && match[1]) {
+    const parsed = match[1]
+      .split(/,\s*/)
+      .map((m) => m.trim())
+      .filter(Boolean);
+    if (parsed.length > 0) return parsed;
+  }
+  return statement?.billing_month ? [statement.billing_month] : [];
+}
+
 interface DigitalReceiptData {
   payment: Payment;
   statement: BillingStatement | null;
@@ -198,6 +214,13 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     (b) => b.status === BillingStatus.PAID
   ).length;
 
+  const findPaymentForStatement = (statementId: string): Payment | undefined =>
+    payments.find(
+      (p) =>
+        p.billing_statement_id === statementId ||
+        p.billing_statement_ids?.includes(statementId)
+    );
+
   const monthStatements = useMemo(() => {
     let result = activeMonthStatements;
     if (statusFilter !== 'ALL') {
@@ -211,7 +234,11 @@ export const BillingView: React.FC<BillingViewProps> = () => {
           ? `${tenant.first_name} ${tenant.last_name}`.toLowerCase()
           : '';
         const paidOr = payments
-          .find((p) => p.billing_statement_id === stmt.id)
+          .find(
+            (p) =>
+              p.billing_statement_id === stmt.id ||
+              p.billing_statement_ids?.includes(stmt.id)
+          )
           ?.or_number?.toLowerCase();
         return (
           tenantName.includes(query) ||
@@ -240,7 +267,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
 
   const goRowPage = (next: number) => {
     setRowPage(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.dispatchEvent(new Event('rentahanan:scroll-top'));
   };
 
   const swipeRowPages = useSwipePages(
@@ -275,7 +302,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
 
   const openStatement = (stmt: BillingStatement) => {
     if (stmt.status === BillingStatus.PAID) {
-      const payment = payments.find((p) => p.billing_statement_id === stmt.id);
+      const payment = findPaymentForStatement(stmt.id);
       if (payment) {
         const tenant = tenants.find((t) => t.id === stmt.tenant_id);
         setReceiptData({
@@ -346,7 +373,8 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     : null;
 
   return (
-    <div className={`space-y-4 pb-28 @4xl:pb-6 ${receiptData ? 'print:hidden' : ''}`}>
+    <>
+    <div className={`space-y-4 pb-4 ${receiptData ? 'print:hidden' : ''}`}>
       {/* Page Header: title + month summary + month select + view select */}
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -522,7 +550,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
                   const tenant = tenants.find((t) => t.id === stmt.tenant_id);
                   const isPaid = stmt.status === BillingStatus.PAID;
                   const isOverdue = stmt.status === BillingStatus.OVERDUE;
-                  const paidOr = payments.find((p) => p.billing_statement_id === stmt.id)?.or_number;
+                  const paidOr = findPaymentForStatement(stmt.id)?.or_number;
                   return (
                     <tr key={stmt.id} className="hover:bg-[#F6F3EA]/50">
                       <td className="px-4 py-2.5 font-semibold text-[#1C1917]">
@@ -654,7 +682,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
                 const tenant = tenants.find((t) => t.id === stmt.tenant_id);
                 const isPaid = stmt.status === BillingStatus.PAID;
                 const isOverdue = stmt.status === BillingStatus.OVERDUE;
-                const paidOr = payments.find((p) => p.billing_statement_id === stmt.id)?.or_number;
+                const paidOr = findPaymentForStatement(stmt.id)?.or_number;
 
                 return (
                   <button
@@ -904,16 +932,14 @@ export const BillingView: React.FC<BillingViewProps> = () => {
                 >
                   Payment Date
                 </label>
-                <div className="relative flex h-12 min-h-[48px] w-full items-center rounded-xl bg-[#EFE9DA] px-4 text-base text-[#1C1917] focus-within:ring-2 focus-within:ring-[#1C1917]">
-                  <span className="tabular-nums">{formatFullShortDate(paymentDate)}</span>
-                  <input
-                    id="pay-date"
-                    type="date"
-                    value={paymentDate}
-                    onChange={(e) => setPaymentDate(e.target.value)}
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                  />
-                </div>
+                <input
+                  id="pay-date"
+                  type="date"
+                  required
+                  value={paymentDate}
+                  onChange={(e) => setPaymentDate(e.target.value)}
+                  className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-medium text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                />
               </div>
 
               <div>
@@ -968,114 +994,25 @@ export const BillingView: React.FC<BillingViewProps> = () => {
           </>
         )}
       </Modal>
-
-      {/* Printable / PDF Digital Receipt Modal (No staff names) */}
-      <Modal
-        isOpen={Boolean(receiptData)}
-        onClose={() => setReceiptData(null)}
-        backdropClass="fixed inset-0 z-[100] flex items-end justify-center bg-black/45 backdrop-blur-[2px] sm:items-center sm:p-4 anim-fade-in print:static print:block print:bg-white print:p-0 print:backdrop-blur-none"
-        panelClass="w-full max-w-[390px] rounded-t-3xl bg-[#FFFFFF] p-6 shadow-2xl sm:rounded-2xl print:max-w-none print:w-full print:rounded-none print:shadow-none print:p-6"
-      >
-        {receiptData && (
-          <>
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#DCFCE7] text-[#15803D]">
-                  <Receipt className="h-5 w-5" />
-                </div>
-                <div className="text-left">
-                  <p className="text-[12px] font-normal text-[#57534E]">
-                    Evelyn&apos;s Lady&apos;s Dormitory
-                  </p>
-                  <h3 className="text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
-                    Digital Receipt
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReceiptData(null)}
-                aria-label="Close digital receipt"
-                className="flex h-12 min-h-[48px] w-12 min-w-[48px] items-center justify-center rounded-full bg-[#EFE9DA] text-[#1C1917] print:hidden"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <div className="mt-4 rounded-xl bg-[#F6F3EA] p-4 print:border print:border-[#1C1917]/15 print:bg-white">
-              <div className="flex items-center justify-between border-b border-dashed border-[#1C1917]/15 pb-3">
-                <span className="text-[12px] font-medium text-[#57534E]">OR Number</span>
-                <span className="tabular-nums text-[16px] font-semibold text-[#1C1917]">
-                  {receiptData.payment.or_number}
-                </span>
-              </div>
-
-              <dl className="mt-3 space-y-2 text-[14px]">
-                <div className="flex justify-between gap-3">
-                  <dt className="text-[#57534E]">Payment Date</dt>
-                  <dd className="tabular-nums font-medium text-[#1C1917]">
-                    {formatFullShortDate(receiptData.payment.payment_date)}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-[#57534E]">Tenant</dt>
-                  <dd className="text-right font-semibold text-[#1C1917]">
-                    {receiptData.tenant
-                      ? `${receiptData.tenant.first_name} ${receiptData.tenant.last_name}`
-                      : receiptData.payment.tenant_name ?? 'Boarder'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-[#57534E]">Bed</dt>
-                  <dd className="tabular-nums font-semibold text-[#1C1917]">
-                    {receiptData.payment.bed_code}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-[#57534E]">Billing Period</dt>
-                  <dd className="font-medium text-[#1C1917]">
-                    {receiptData.statement?.billing_month ?? '—'}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3 border-t border-dashed border-[#1C1917]/15 pt-3">
-                  <dt className="font-semibold text-[#1C1917]">Amount Paid (Cash)</dt>
-                  <dd className="tabular-nums text-right text-[17px] font-semibold text-[#15803D]">
-                    {formatPeso(receiptData.payment.amount_paid)}
-                  </dd>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <dt className="text-[#57534E]">Remaining Balance</dt>
-                  <dd
-                    className={`tabular-nums text-right font-semibold ${
-                      receiptData.remainingBalance > 0 ? 'text-[#DC2626]' : 'text-[#1C1917]'
-                    }`}
-                  >
-                    {formatPeso(receiptData.remainingBalance)}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
-            <div className="mt-4 flex items-center rounded-xl bg-[#DCFCE7] px-4 py-3 text-[13px] font-semibold text-[#15803D] print:border print:border-[#15803D]/30 print:bg-white">
-              <span className="inline-flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0" />
-                Cash Payment Verified
-              </span>
-            </div>
-
-            <div className="mt-4 print:hidden">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex h-12 min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#1C1917] px-4 text-[14px] font-semibold text-[#FFFFFF] transition-colors hover:bg-[#1C1917]/90 active:scale-[0.98]"
-              >
-                <Printer className="h-4 w-4 shrink-0" />
-                <span>Print / Save as PDF</span>
-              </button>
-            </div>
-          </>
-        )}
-      </Modal>
     </div>
+
+    <DigitalReceiptModal
+      isOpen={Boolean(receiptData)}
+      onClose={() => setReceiptData(null)}
+      payment={receiptData?.payment ?? null}
+      tenantName={
+        receiptData?.tenant
+          ? `${receiptData.tenant.first_name} ${receiptData.tenant.last_name}`
+          : receiptData?.payment.tenant_name ?? 'Boarder'
+      }
+      bedRoomDisplay={receiptData ? `Bed ${receiptData.payment.bed_code}` : ''}
+      coveredMonths={
+        receiptData
+          ? resolveCoveredMonths(receiptData.payment, receiptData.statement)
+          : []
+      }
+      remainingBalance={receiptData?.remainingBalance ?? 0}
+    />
+    </>
   );
 };

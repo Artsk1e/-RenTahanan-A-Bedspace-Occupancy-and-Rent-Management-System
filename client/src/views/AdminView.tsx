@@ -155,10 +155,16 @@ function parseAuditLogEntry(
 
   if (
     log.action === 'Recorded Cash Payment' ||
-    log.action === 'Recorded Walk-In Cash Payment'
+    log.action === 'Recorded Walk-In Cash Payment' ||
+    log.action === 'Recorded Advance Rent Payment'
   ) {
     filterGroup = 'PAYMENTS';
-    title = log.action === 'Recorded Walk-In Cash Payment' ? 'Walk-In Payment' : 'Cash Payment';
+    title =
+      log.action === 'Recorded Walk-In Cash Payment'
+        ? 'Walk-In Payment'
+        : log.action === 'Recorded Advance Rent Payment'
+        ? 'Advance Rent Payment'
+        : 'Cash Payment';
     categoryLabel = 'Payment';
     badgeClass = 'bg-[#DCFCE7] text-[#15803D]';
 
@@ -404,7 +410,8 @@ function parseAuditLogEntry(
 }
 
 function escapeCsvCell(value: string): string {
-  const safe = value.replace(/"/g, '""');
+  const neutralized = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  const safe = neutralized.replace(/"/g, '""');
   return `"${safe}"`;
 }
 
@@ -508,6 +515,7 @@ export const AdminView: React.FC = () => {
   const [quadRate, setQuadRate] = useState(String(currentQuadRate));
   const [doubleRate, setDoubleRate] = useState(String(currentDoubleRate));
   const [singleRate, setSingleRate] = useState(String(currentSingleRate));
+  const [applyToActiveContracts, setApplyToActiveContracts] = useState(false);
   const [ratesError, setRatesError] = useState<string | null>(null);
   const [adminToast, setAdminToast] = useState<string | null>(null);
 
@@ -582,21 +590,6 @@ export const AdminView: React.FC = () => {
     () => payments.filter((p) => p.payment_date.startsWith(selectedMonthKey)),
     [payments, selectedMonthKey]
   );
-
-  // Audit purpose (d): surface days with no cash logged, so gaps can't hide.
-  const monthGapDays = useMemo(() => {
-    const paidDays = new Set(monthPayments.map((p) => p.payment_date.slice(0, 10)));
-    const [year, month] = selectedMonthKey.split('-').map(Number);
-    const daysInMonth = new Date(year, month, 0).getDate();
-    const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const gaps: string[] = [];
-    for (let day = 1; day <= daysInMonth; day++) {
-      const iso = `${selectedMonthKey}-${String(day).padStart(2, '0')}`;
-      if (iso > CURRENT_DEMO_DATE || paidDays.has(iso)) continue;
-      gaps.push(`${shortMonths[(month ?? 1) - 1]} ${day}`);
-    }
-    return gaps;
-  }, [monthPayments, selectedMonthKey]);
 
   const monthOccupiedCount = useMemo(() => {
     const currentDemoMonthKey = CURRENT_DEMO_DATE.slice(0, 7);
@@ -704,6 +697,7 @@ export const AdminView: React.FC = () => {
       role: UserRole.CARETAKER,
       first_name: staffFirstName.trim(),
       last_name: staffLastName.trim(),
+      contact_number: staffContact.trim(),
     });
 
     if (!res.ok) {
@@ -758,7 +752,12 @@ export const AdminView: React.FC = () => {
       return;
     }
 
-    const res = updateRoomRatesByType({ quad, double, single });
+    const res = updateRoomRatesByType({
+      quad,
+      double,
+      single,
+      applyToActiveContracts,
+    });
     if (!res.ok) {
       setRatesError(
         res.error ?? 'All three monthly room rates must be positive numbers.'
@@ -868,7 +867,7 @@ export const AdminView: React.FC = () => {
 
   return (
     <>
-    <div className={`space-y-4 pb-24 @4xl:pb-6 ${printModalOpen ? 'print:hidden' : ''}`}>
+    <div className={`space-y-4 pb-4 ${printModalOpen ? 'print:hidden' : ''}`}>
       <div className="mt-5">
         <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Settings
@@ -879,7 +878,7 @@ export const AdminView: React.FC = () => {
       <div className="grid grid-cols-3 gap-1 rounded-xl bg-[#FFFFFF] p-1 shadow-xs">
         {(
           [
-            { id: 'USERS', label: 'Users' },
+            { id: 'USERS', label: 'Accounts' },
             { id: 'REPORTS', label: 'Reports' },
             { id: 'RATES', label: 'Room Rates' },
           ] as const
@@ -995,8 +994,6 @@ export const AdminView: React.FC = () => {
                     ? 'bg-[#DBEAFE] text-[#1D63DC]'
                     : 'bg-[#DCFCE7] text-[#15803D]';
                 const fullName = `${u.first_name} ${u.last_name}`.trim();
-                const isStaff =
-                  u.role === UserRole.OWNER || u.role === UserRole.CARETAKER;
 
                 return (
                   <div
@@ -1012,17 +1009,15 @@ export const AdminView: React.FC = () => {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      {isStaff && (
-                        <button
-                          type="button"
-                          onClick={() => openResetPasswordModal(u)}
-                          className="inline-flex h-9 min-h-[36px] items-center gap-1 rounded-lg bg-[#F6F3EA] px-2.5 text-[12px] font-semibold text-[#1C1917] transition-colors hover:bg-[#EFE9DA]"
-                          aria-label={`Reset password for ${u.username}`}
-                        >
-                          <KeyRound className="h-3.5 w-3.5 text-[#57534E]" />
-                          <span>Reset</span>
-                        </button>
-                      )}
+                      <button
+                        type="button"
+                        onClick={() => openResetPasswordModal(u)}
+                        className="inline-flex h-9 min-h-[36px] items-center gap-1 rounded-lg bg-[#F6F3EA] px-2.5 text-[12px] font-semibold text-[#1C1917] transition-colors hover:bg-[#EFE9DA]"
+                        aria-label={`Reset password for ${u.username}`}
+                      >
+                        <KeyRound className="h-3.5 w-3.5 text-[#57534E]" />
+                        <span>Reset</span>
+                      </button>
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${roleBadgeStyles}`}
                       >
@@ -1140,22 +1135,6 @@ export const AdminView: React.FC = () => {
             </button>
           </div>
 
-          {/* Cash Log Gaps — days in the month with no payment recorded */}
-          {monthPayments.length > 0 && monthGapDays.length > 0 && (
-            <div className="rounded-2xl bg-[#FEF3C7] p-4 shadow-xs">
-              <p className="text-left text-[13px] font-semibold text-[#92400E]">
-                Days with no cash logged ({monthGapDays.length})
-              </p>
-              <p className="tabular-nums mt-1 text-left text-[12.5px] leading-snug text-[#92400E]">
-                {monthGapDays.slice(0, 10).join(', ')}
-                {monthGapDays.length > 10 && ` · +${monthGapDays.length - 10} more`}
-              </p>
-              <p className="mt-1 text-left text-[12px] font-normal text-[#92400E]/80">
-                Check the paper ledger — days without an entry may mean missed collections or a day off.
-              </p>
-            </div>
-          )}
-
           {/* Monthly Audit Log Section */}
           <section className="rounded-2xl bg-[#FFFFFF] p-4 shadow-xs">
             <h2 className="text-left text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
@@ -1166,7 +1145,7 @@ export const AdminView: React.FC = () => {
             <div
               role="group"
               aria-label="Filter monthly audit log"
-              className="mt-2.5 flex items-center justify-between gap-1"
+              className="mt-2.5 flex items-center justify-between gap-1 overflow-x-auto no-scrollbar"
             >
               {(
                 [
@@ -1359,9 +1338,21 @@ export const AdminView: React.FC = () => {
             </div>
           </div>
 
+          <label className="mt-4 flex min-h-[44px] cursor-pointer items-start gap-3 rounded-xl bg-[#F6F3EA] p-3 text-left">
+            <input
+              type="checkbox"
+              checked={applyToActiveContracts}
+              onChange={(e) => setApplyToActiveContracts(e.target.checked)}
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[#1C1917]"
+            />
+            <span className="text-[13px] leading-snug text-[#1C1917]">
+              Also apply new rates to existing active contracts
+            </span>
+          </label>
+
           <button
             type="submit"
-            className="mt-6 flex h-12 w-full items-center justify-center rounded-full bg-[#1C1917] px-5 text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
+            className="mt-5 flex h-12 w-full items-center justify-center rounded-full bg-[#1C1917] px-5 text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
           >
             Save Rates
           </button>

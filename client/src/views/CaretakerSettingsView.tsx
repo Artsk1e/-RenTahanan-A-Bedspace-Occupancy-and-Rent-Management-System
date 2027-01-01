@@ -29,7 +29,7 @@ export const CaretakerSettingsView: React.FC = () => {
   const caretakerUsername = currentUser?.username ?? 'caretaker';
 
   return (
-    <div className="space-y-4 pb-24 @4xl:pb-6">
+    <div className="space-y-4 pb-4">
       <div className="mt-5">
         <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
           Settings

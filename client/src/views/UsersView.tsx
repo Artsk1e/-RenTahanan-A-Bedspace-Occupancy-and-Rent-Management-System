@@ -125,7 +125,7 @@ export const UsersView: React.FC = () => {
 
   const goListPage = (next: number) => {
     setListPage(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.dispatchEvent(new Event('rentahanan:scroll-top'));
   };
 
   const swipeListPages = useSwipePages(
@@ -157,10 +157,10 @@ export const UsersView: React.FC = () => {
   ];
 
   return (
-    <div className="min-w-0 space-y-4 pb-28 @4xl:pb-6">
+    <div className="min-w-0 space-y-4 pb-4">
       <div className="mt-5 flex items-center justify-between">
         <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
-          Users
+          Boarders
         </h1>
         <UsersIcon className="h-5 w-5 text-[#57534E]" aria-hidden="true" />
       </div>

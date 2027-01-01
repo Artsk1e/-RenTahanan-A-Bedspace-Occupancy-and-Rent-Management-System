@@ -84,6 +84,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
   const [pickerBedId, setPickerBedId] = useState('');
   const [pickerTenantId, setPickerTenantId] = useState('');
   const [startDate, setStartDate] = useState(CURRENT_DEMO_DATE);
+  const [endDate, setEndDate] = useState('');
   const [monthlyRate, setMonthlyRate] = useState(2800);
   const [advancePaid, setAdvancePaid] = useState(2800);
   const [depositPaid, setDepositPaid] = useState(2800);
@@ -144,9 +145,20 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     return map;
   }, [tenants]);
 
+  const roomStatusMap = useMemo(() => {
+    const map = new Map<string, RoomStatus>();
+    rooms.forEach((r) => map.set(r.id, r.status));
+    return map;
+  }, [rooms]);
+
   const occupiedCount = beds.filter((b) => b.status === BedStatus.OCCUPIED).length;
   const vacantCount = beds.filter((b) => b.status === BedStatus.VACANT).length;
   const overdueCount = beds.filter((b) => b.status === BedStatus.OVERDUE).length;
+  const unavailableCount = beds.filter(
+    (b) =>
+      b.status === BedStatus.UNAVAILABLE ||
+      (!b.tenant_id && roomStatusMap.get(b.room_id) !== RoomStatus.ACTIVE)
+  ).length;
   const totalOccupiedCount = occupiedCount + overdueCount;
   const totalBeds = beds.length;
   const occupancyPct = totalBeds > 0 ? Math.round((totalOccupiedCount / totalBeds) * 100) : 0;
@@ -204,7 +216,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
 
   const goRoomPage = (next: number) => {
     setRoomPage(next);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.dispatchEvent(new Event('rentahanan:scroll-top'));
   };
 
   const swipeRoomPages = useSwipePages(
@@ -221,6 +233,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     setPickerBedId('');
     setPickerTenantId('');
     setStartDate(CURRENT_DEMO_DATE);
+    setEndDate('');
     setMonthlyRate(2800);
     setAdvancePaid(2800);
     setDepositPaid(2800);
@@ -257,6 +270,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       setPickerBedId(bed.id);
       setPickerTenantId('');
       setStartDate(CURRENT_DEMO_DATE);
+      setEndDate('');
       setMonthlyRate(rate);
       setAdvancePaid(rate);
       setDepositPaid(rate);
@@ -325,7 +339,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       mode: 'PENDING',
       tenant_id: selectedBoarder.id,
       start_date: startDate,
-      end_date: null,
+      end_date: endDate || null,
       monthly_rate: Number(monthlyRate),
       advance_rent_paid: Number(advancePaid),
       deposit_paid: Number(depositPaid),
@@ -359,7 +373,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     : 0;
 
   return (
-    <div className="flex flex-col gap-4 pb-28 @4xl:pb-6">
+    <div className="flex flex-col gap-4 pb-4">
       {/* Page Header: title + live counts + assign action + view select */}
       <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -386,13 +400,21 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       {/* Pure Occupancy KPI Card (Static Outer Container) */}
       <div className="rounded-2xl bg-white p-4 shadow-sm">
         {/* Top Row: Stacked Occupancy Metric */}
-        <div>
-          <p className="font-display tabular-nums text-[28px] font-semibold leading-none tracking-[-0.02em] text-[#1C1917]">
-            {occupancyPct}%
-          </p>
-          <p className="tabular-nums mt-1.5 text-[13px] font-normal text-[#57534E]">
-            {totalOccupiedCount} of {totalBeds} beds occupied
-          </p>
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <p className="font-display tabular-nums text-[28px] font-semibold leading-none tracking-[-0.02em] text-[#1C1917]">
+              {occupancyPct}%
+            </p>
+            <p className="tabular-nums mt-1.5 text-[13px] font-normal text-[#57534E]">
+              {totalOccupiedCount} of {totalBeds} beds occupied ({overdueCount} overdue)
+            </p>
+          </div>
+          {unavailableCount > 0 && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#E7E5E4] px-2.5 py-1 text-[12px] font-semibold tabular-nums text-[#57534E]">
+              <span>{unavailableCount}</span>
+              <span>Unavailable</span>
+            </span>
+          )}
         </div>
 
         {/* Occupancy Progress Bar */}
@@ -426,7 +448,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 statusFilter === BedStatus.OCCUPIED ? 'font-semibold' : 'font-medium'
               }`}
             >
-              Occupied
+              On-Time
             </span>
           </button>
 
@@ -588,17 +610,30 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                           rowSpan={bedsWithMatchStatus.length}
                           className="px-4 py-2.5 align-top bg-[#F6F3EA]/40"
                         >
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="font-semibold text-[#1C1917]">Rm {room.room_number}</p>
-                            {!isRoomActive && (
-                              <span className="whitespace-nowrap rounded-full bg-[#E7E5E4] px-2 py-0.5 text-[10px] font-semibold text-[#57534E]">
-                                {getRoomStatusLabel(room.status)}
-                              </span>
-                            )}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <p className="font-semibold text-[#1C1917]">Rm {room.room_number}</p>
+                                {!isRoomActive && (
+                                  <span className="whitespace-nowrap rounded-full bg-[#E7E5E4] px-2 py-0.5 text-[10px] font-semibold text-[#57534E]">
+                                    {getRoomStatusLabel(room.status)}
+                                  </span>
+                                )}
+                              </div>
+                              <p className="mt-0.5 whitespace-nowrap text-[11px] tabular-nums text-[#57534E]">
+                                Floor {room.floor_level} · {formatPeso(room.monthly_rate)}/mo
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setRoomControlTarget(room)}
+                              aria-label={`Manage Room ${room.room_number} status`}
+                              title={`Manage Room ${room.room_number} status`}
+                              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white text-[#57534E] shadow-xs transition-colors hover:bg-[#EBDDB8] hover:text-[#1C1917]"
+                            >
+                              <Settings className="h-3.5 w-3.5" />
+                            </button>
                           </div>
-                          <p className="mt-0.5 whitespace-nowrap text-[11px] tabular-nums text-[#57534E]">
-                            Floor {room.floor_level} · {formatPeso(room.monthly_rate)}/mo
-                          </p>
                         </td>
                       )}
                       <td className="px-4 py-2.5 font-semibold">Bed {bed.bed_code}</td>
@@ -992,7 +1027,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       <Modal
         isOpen={assignModalOpen}
         onClose={() => setAssignModalOpen(false)}
-        panelClass="flex max-h-[90dvh] w-full max-w-[390px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl"
+        panelClass="flex max-h-[90dvh] w-full max-w-[390px] sm:max-w-[520px] flex-col overflow-hidden rounded-t-3xl bg-[#FFFFFF] shadow-2xl sm:rounded-2xl"
       >
             {/* Fixed Modal Header */}
             <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/[0.06] px-5 pt-5 pb-3.5">
@@ -1275,20 +1310,39 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                     </h4>
                   </div>
 
-                  <div>
-                    <label
-                      htmlFor="contract-checkin-date"
-                      className="mb-1.5 block text-left text-[12px] font-medium text-[#57534E]"
-                    >
-                      Check-in Date
-                    </label>
-                    <input
-                      id="contract-checkin-date"
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-white border border-[#1C1917]/12 px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                    />
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label
+                        htmlFor="contract-checkin-date"
+                        className="mb-1.5 block text-left text-[12px] font-medium text-[#57534E]"
+                      >
+                        Check-in Date
+                      </label>
+                      <input
+                        id="contract-checkin-date"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-white border border-[#1C1917]/12 px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      />
+                    </div>
+
+                    <div>
+                      <label
+                        htmlFor="contract-end-date"
+                        className="mb-1.5 block text-left text-[12px] font-medium text-[#57534E]"
+                      >
+                        Contract End Date (Optional)
+                      </label>
+                      <input
+                        id="contract-end-date"
+                        type="date"
+                        min={startDate || undefined}
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-white border border-[#1C1917]/12 px-4 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+                      />
+                    </div>
                   </div>
 
                   <div>
@@ -1543,7 +1597,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       onClick={() => {
                         setSelectedTenantForHistory(selectedTenant);
                         setSelectedBed(null);
-                        setActiveTab('Users');
+                        setActiveTab('Boarders');
                       }}
                       className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#EFE9DA] px-5 text-[14px] font-semibold text-[#1C1917] transition-colors hover:bg-[#EBDDB8] active:scale-[0.98]"
                     >
