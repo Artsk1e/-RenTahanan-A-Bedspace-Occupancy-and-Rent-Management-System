@@ -16,7 +16,7 @@ import {
   UserRole,
 } from '../types/dorm';
 
-export const BUNDLED_UTILITY_FEE = 450;
+export const BUNDLED_UTILITY_FEE = 0;
 export const BUNDLED_UTILITIES_LABEL =
   'Electricity, Water, Wi-Fi, Laptops, Phones, Rice Cookers included';
 
@@ -493,7 +493,7 @@ export const SEED_NOTIFICATIONS: AppNotification[] = [
     target_roles: [UserRole.TENANT],
     target_user_id: 'usr-tenant-1',
     title: 'Official Receipt Issued',
-    message: 'Payment of ₱3,250 for November 2026 (OR-2026-0141) has been verified.',
+    message: 'Payment of ₱3,500 for November 2026 (OR-2026-0141) has been verified.',
     category: 'PAYMENT',
     is_read: false,
     created_at: '2026-11-14T10:26:00Z',
@@ -549,9 +549,9 @@ function buildSeedActivityLogs(): ActivityLog[] {
       action: 'Updated Monthly Room Rates',
       entity_type: 'Room',
       old_value: 'Tier Rates',
-      new_value: 'Quad ₱2,600 · Double ₱2,800 · Single ₱4,200',
+      new_value: 'Quad ₱2,000 · Double ₱3,500 · Single ₱5,000',
       details:
-        'Updated monthly room rates across all Quad (₱2,600), Double (₱2,800), and Single (₱4,200) rooms.',
+        'Updated monthly room rates across all Quad (₱2,000), Double (₱3,500), and Single (₱5,000) rooms.',
       created_at: '2026-11-20T09:15:00Z',
     },
     {
@@ -574,7 +574,7 @@ function buildSeedActivityLogs(): ActivityLog[] {
       entity_type: 'Contract',
       old_value: 'VACANT',
       new_value: 'OCCUPIED (1-A)',
-      details: 'Assigned Angela Santos to Bed 1-A (₱2,800/mo).',
+      details: 'Assigned Angela Santos to Bed 1-A (₱3,500/mo).',
       created_at: '2026-10-02T09:00:00Z',
     },
   ];

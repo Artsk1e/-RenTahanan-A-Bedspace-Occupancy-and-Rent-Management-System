@@ -37,14 +37,48 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ value, onChange }) =
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(280, Math.floor(rect.width * dpr));
-    canvas.height = Math.max(112, Math.floor(rect.height * dpr));
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      configureContext(ctx, dpr);
+
+    const syncCanvasSize = () => {
+      const cssWidth = canvas.clientWidth;
+      const cssHeight = canvas.clientHeight;
+      if (cssWidth === 0 || cssHeight === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const nextWidth = Math.max(280, Math.floor(cssWidth * dpr));
+      const nextHeight = Math.max(112, Math.floor(cssHeight * dpr));
+
+      if (canvas.width === nextWidth && canvas.height === nextHeight) return;
+
+      // Preserve existing drawing if already stroked
+      let snapshot: HTMLCanvasElement | null = null;
+      if (pointsRef.current.length > 0 && canvas.width > 0 && canvas.height > 0) {
+        snapshot = document.createElement('canvas');
+        snapshot.width = canvas.width;
+        snapshot.height = canvas.height;
+        const snapCtx = snapshot.getContext('2d');
+        snapCtx?.drawImage(canvas, 0, 0);
+      }
+
+      canvas.width = nextWidth;
+      canvas.height = nextHeight;
+
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        configureContext(ctx, dpr);
+        if (snapshot) {
+          ctx.drawImage(snapshot, 0, 0, cssWidth, cssHeight);
+        }
+      }
+    };
+
+    syncCanvasSize();
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => syncCanvasSize());
+      observer.observe(canvas);
+      return () => observer.disconnect();
     }
+    return undefined;
   }, [configureContext]);
 
   useEffect(() => {
@@ -58,9 +92,11 @@ export const SignaturePad: React.FC<SignaturePadProps> = ({ value, onChange }) =
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? canvas.clientWidth / rect.width : 1;
+    const scaleY = rect.height > 0 ? canvas.clientHeight / rect.height : 1;
     return {
-      x: e.clientX - rect.left,
-      y: e.clientY - rect.top,
+      x: (e.clientX - rect.left) * scaleX,
+      y: (e.clientY - rect.top) * scaleY,
     };
   };
 

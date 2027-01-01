@@ -43,7 +43,7 @@ export const LoginScreen: React.FC = () => {
       </div>
 
       {/* Overlapping bottom-sheet card (mobile) / centered floating panel (desktop) */}
-      <div className="no-scrollbar relative z-10 -mt-7 flex flex-1 flex-col overflow-y-auto rounded-t-[32px] bg-[#FFFFFF] px-5 pt-5 pb-5 shadow-md @4xl:my-auto @4xl:mt-0 @4xl:max-h-[94dvh] @4xl:w-full @4xl:max-w-[420px] @4xl:flex-none @4xl:rounded-[24px] @4xl:p-[clamp(1.25rem,3vh,2rem)] @4xl:shadow-2xl">
+      <div className="no-scrollbar relative z-10 -mt-7 flex flex-1 flex-col rounded-t-[32px] bg-[#FFFFFF] px-5 pt-5 pb-5 shadow-md @4xl:my-auto @4xl:mt-0 @4xl:max-h-[94dvh] @4xl:w-full @4xl:max-w-[420px] @4xl:flex-none @4xl:overflow-y-auto @4xl:rounded-[24px] @4xl:p-[clamp(1.25rem,3vh,2rem)] @4xl:shadow-2xl">
         {/* Desktop-only brand moment above the form */}
         <div className="hidden @4xl:flex @4xl:items-center @4xl:gap-3">
           <BrandMark size={40} variant="charcoal" />
@@ -120,6 +120,9 @@ export const LoginScreen: React.FC = () => {
           >
             Log In
           </button>
+          <p className="mt-2.5 text-center text-[12px] font-normal text-[#57534E]">
+            Forgot your password? Visit the Dormitory Admin Desk for a reset.
+          </p>
         </form>
 
         {/* Quick Demo Access Pills */}

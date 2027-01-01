@@ -39,7 +39,7 @@ export enum BillingStatus {
 
 export type AppRoute = '/' | '/login' | '/signup' | '/app';
 
-export type StaffTab = 'Occupancy' | 'Billing' | 'Users' | 'Settings';
+export type StaffTab = 'Occupancy' | 'Billing' | 'Boarders' | 'Settings';
 export type TenantTab = 'My Room' | 'My Bills' | 'History' | 'Settings';
 export type AppTab = StaffTab | TenantTab;
 
@@ -123,6 +123,8 @@ export interface BillingStatement {
 export interface Payment {
   id: string;
   billing_statement_id: string | null;
+  billing_statement_ids?: string[];
+  covered_months?: string[];
   tenant_id: string;
   tenant_name?: string;
   bed_code: string;

@@ -39,6 +39,7 @@ export const Modal: React.FC<ModalProps> = ({
     if (openModalCount === 0) {
       savedBodyOverflow = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
+      document.body.dataset.modalOpen = 'true';
     }
     openModalCount += 1;
 
@@ -52,6 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
       if (openModalCount === 0) {
         document.body.style.overflow = savedBodyOverflow ?? '';
         savedBodyOverflow = null;
+        delete document.body.dataset.modalOpen;
       }
       window.removeEventListener('keydown', handleEsc);
     };

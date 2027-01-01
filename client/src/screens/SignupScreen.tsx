@@ -21,15 +21,16 @@ export const SignupScreen: React.FC = () => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
-  const [emergencyContact, setEmergencyContact] = useState('');
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [agreedToRules, setAgreedToRules] = useState(false);
 
-  // Username is derived from the name fields, lowercase (angela.santos),
+  // Username is derived from the name fields, lowercase alphanumeric (angela.santos),
   // with automatic numeric suffixing (-2, -3, ...) if already taken.
   const baseUsername = [firstName, lastName]
-    .map((name) => name.trim().toLowerCase().replace(/\s+/g, ''))
+    .map((name) => name.trim().toLowerCase().replace(/[^a-z0-9]/g, ''))
     .filter(Boolean)
     .join('.');
 
@@ -57,14 +58,23 @@ export const SignupScreen: React.FC = () => {
     setFormError(null);
 
     if (step === 1) {
+      const trimmedPassword = password.trim();
+      const trimmedConfirm = confirmPassword.trim();
+
       if (
         !firstName.trim() ||
         !lastName.trim() ||
         !contactNumber.trim() ||
-        !emergencyContact.trim() ||
-        !password
+        !emergencyContactName.trim() ||
+        !emergencyContactPhone.trim() ||
+        !trimmedPassword
       ) {
         setFormError('Please fill out all boarder details before continuing.');
+        return;
+      }
+
+      if (!derivedUsername) {
+        setFormError('Please enter a valid first and last name using letters or numbers.');
         return;
       }
 
@@ -73,17 +83,17 @@ export const SignupScreen: React.FC = () => {
         return;
       }
 
-      if (!isValidPhMobile(emergencyContact)) {
+      if (!isValidPhMobile(emergencyContactPhone)) {
         setFormError('Please enter a valid 11-digit Philippine emergency contact number starting with 09.');
         return;
       }
 
-      if (password.length < 6) {
-        setFormError('Password must be at least 6 characters long.');
+      if (trimmedPassword.length < 6) {
+        setFormError('Password must be at least 6 characters long (excluding leading/trailing spaces).');
         return;
       }
 
-      if (password !== confirmPassword) {
+      if (trimmedPassword !== trimmedConfirm) {
         setFormError('Passwords do not match. Please re-enter to confirm.');
         return;
       }
@@ -105,13 +115,15 @@ export const SignupScreen: React.FC = () => {
       return;
     }
 
+    const combinedEmergencyContact = `${emergencyContactName.trim()} · ${emergencyContactPhone.trim()}`;
+
     const res = registerBoarder({
       first_name: firstName,
       last_name: lastName,
       username: derivedUsername,
       contact_number: contactNumber,
-      emergency_contact: emergencyContact,
-      password,
+      emergency_contact: combinedEmergencyContact,
+      password: password.trim(),
     });
 
     if (!res.ok) {
@@ -120,7 +132,7 @@ export const SignupScreen: React.FC = () => {
   };
 
   return (
-    <div className={`flex h-full w-full flex-col ${step === 2 ? 'bg-[#F9F8F4]' : 'bg-[#F6F3EA]'}`}>
+    <div className="flex h-full w-full flex-col bg-[#F6F3EA]">
       {/* Sticky Top Bar */}
       <div className="mx-auto flex w-full max-w-[min(600px,100%)] shrink-0 items-center justify-between px-4 pt-3 pb-2 @4xl:pt-6">
         <button
@@ -144,10 +156,10 @@ export const SignupScreen: React.FC = () => {
         /* Page 2 — mirrors the tenant Rules & Regulations view */
         <div className="mx-auto flex w-full max-w-[min(600px,100%)] min-h-0 flex-1 flex-col overflow-hidden">
           <header className="shrink-0 px-4 pt-2 pb-3 text-left">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#2C221E]/65">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#C59B27]">
               EVELYN LADY&apos;S DORMITORY
             </p>
-            <h1 className="font-display mt-0.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#2C221E]">
+            <h1 className="font-display mt-0.5 text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
               Rules and Regulations
             </h1>
             <p className="mt-1 text-[13px] font-normal leading-snug text-[#57534E]">
@@ -183,15 +195,15 @@ export const SignupScreen: React.FC = () => {
                 />
                 <span
                   aria-hidden="true"
-                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#2C221E]/30 peer-focus-visible:ring-offset-2 ${
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-[#1C1917]/30 peer-focus-visible:ring-offset-2 ${
                     agreedToRules
-                      ? 'border-[#2C221E] bg-[#2C221E] text-white'
-                      : 'border-[#2C221E]/40 bg-white text-transparent'
+                      ? 'border-[#1C1917] bg-[#1C1917] text-white'
+                      : 'border-[#1C1917]/40 bg-white text-transparent'
                   }`}
                 >
                   <Check className="h-3.5 w-3.5 stroke-[3]" />
                 </span>
-                <span className="text-[13px] font-medium leading-snug text-[#2C221E]">
+                <span className="text-[13px] font-medium leading-snug text-[#1C1917]">
                   I have read the Rules and Regulations of Evelyn Lady&apos;s Dormitory and agree to its terms.
                 </span>
               </label>
@@ -201,8 +213,8 @@ export const SignupScreen: React.FC = () => {
                 disabled={!agreedToRules}
                 className={`mt-3.5 flex h-12 w-full items-center justify-center rounded-2xl text-[15px] font-semibold transition-all ${
                   agreedToRules
-                    ? 'bg-[#2C221E] text-white shadow-sm hover:bg-[#3A2D28] active:scale-[0.99]'
-                    : 'cursor-not-allowed bg-[#EAE5BD]/70 text-[#2C221E]/40'
+                    ? 'bg-[#1C1917] text-white shadow-sm hover:bg-[#292524] active:scale-[0.99]'
+                    : 'cursor-not-allowed bg-[#EBDDB8]/70 text-[#1C1917]/40'
                 }`}
               >
                 Sign Up
@@ -328,18 +340,36 @@ export const SignupScreen: React.FC = () => {
 
             <div>
               <label
-                htmlFor="emergency_contact"
+                htmlFor="emergency_contact_name"
                 className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
               >
-                Emergency Contact
+                Emergency Contact Name / Relationship
               </label>
               <input
-                id="emergency_contact"
-                name="emergency_contact"
+                id="emergency_contact_name"
+                name="emergency_contact_name"
+                type="text"
+                value={emergencyContactName}
+                onChange={(e) => setEmergencyContactName(e.target.value)}
+                placeholder="Maria Santos (Mother)"
+                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="emergency_contact_phone"
+                className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
+              >
+                Emergency Contact Mobile
+              </label>
+              <input
+                id="emergency_contact_phone"
+                name="emergency_contact_phone"
                 type="tel"
                 inputMode="numeric"
-                value={emergencyContact}
-                onChange={(e) => setEmergencyContact(formatPhone(e.target.value))}
+                value={emergencyContactPhone}
+                onChange={(e) => setEmergencyContactPhone(formatPhone(e.target.value))}
                 placeholder="0917 000 0000"
                 className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />

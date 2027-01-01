@@ -61,7 +61,7 @@ function getTabIcon(tab: AppTab) {
     case 'Billing':
     case 'My Bills':
       return CreditCard;
-    case 'Users':
+    case 'Boarders':
       return Users;
     case 'Settings':
       return Settings;
@@ -80,7 +80,8 @@ export const AppShell: React.FC = () => {
     visibleNotifications,
     unreadNotificationCount,
     markNotificationRead,
-    markAllNotificationsRead,
+    deleteNotification,
+    deleteAllNotifications,
     viewMode,
     selectedTenantForHistory,
     setSelectedTenantForHistory,
@@ -107,11 +108,25 @@ export const AppShell: React.FC = () => {
   const useNotifSheet = viewMode === 'mobile' || isNarrowViewport;
 
   const handleTabClick = (tab: AppTab) => {
-    if (tab === 'Users' && activeTab === 'Users') {
+    if (tab === 'Boarders' && activeTab === 'Boarders') {
       setSelectedTenantForHistory(null);
     }
     setActiveTab(tab);
   };
+
+  const mainRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const handleScrollTop = () => {
+      mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('rentahanan:scroll-top', handleScrollTop);
+    return () => window.removeEventListener('rentahanan:scroll-top', handleScrollTop);
+  }, []);
+
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [activeTab]);
 
   // Desktop sidebar preference persists across reloads.
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -186,7 +201,7 @@ export const AppShell: React.FC = () => {
         return (
           <BillingView />
         );
-      case 'Users':
+      case 'Boarders':
         return selectedTenantForHistory ? <TenantHistoryView /> : <UsersView />;
       case 'Settings':
         return currentUser.role === UserRole.OWNER ? (
@@ -358,10 +373,10 @@ export const AppShell: React.FC = () => {
             >
               <NotificationPanel
                 notifications={visibleNotifications}
-                unreadCount={unreadNotificationCount}
                 variant="popover"
                 onMarkRead={markNotificationRead}
-                onMarkAllRead={markAllNotificationsRead}
+                onDelete={deleteNotification}
+                onDeleteAll={deleteAllNotifications}
                 onClose={() => setNotifOpen(false)}
               />
             </div>
@@ -369,27 +384,21 @@ export const AppShell: React.FC = () => {
         </div>
       </header>
 
-      {/* Mobile / narrow viewport: dismissible in-container top sheet notifications */}
+      {/* Mobile / narrow viewport: full-screen notification shade */}
       {notifOpen && useNotifSheet && (
-        <div className="absolute inset-0 z-50 flex items-start bg-black/40 backdrop-blur-[2px] anim-fade-in">
-          <button
-            type="button"
-            aria-label="Close notifications"
-            onClick={() => setNotifOpen(false)}
-            className="absolute inset-0 h-full w-full cursor-default"
-          />
+        <div className="absolute inset-0 z-50 flex h-full w-full flex-col bg-[#F6F3EA] anim-fade-in">
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Notifications"
-            className="anim-slide-down relative z-10 w-full px-3 pt-3"
+            className="flex h-full w-full flex-col"
           >
             <NotificationPanel
               notifications={visibleNotifications}
-              unreadCount={unreadNotificationCount}
               variant="sheet"
               onMarkRead={markNotificationRead}
-              onMarkAllRead={markAllNotificationsRead}
+              onDelete={deleteNotification}
+              onDeleteAll={deleteAllNotifications}
               onClose={() => setNotifOpen(false)}
             />
           </div>
@@ -397,8 +406,14 @@ export const AppShell: React.FC = () => {
       )}
 
       {/* Main Scrollable Content — fluid width & gutters across 100%/125%/150% scaling and ultrawide */}
-      <main className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(1rem,3vw,2.5rem)] pt-2 pb-28 @4xl:mx-auto @4xl:w-full @4xl:max-w-[1200px] @4xl:px-[clamp(1.25rem,3.5vw,3.5rem)] @4xl:pt-5 @4xl:pb-12 print:overflow-visible print:p-0">
-        <div key={activeTab} className="anim-fade-up h-full">
+      <main
+        ref={mainRef}
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(1rem,3vw,2.5rem)] pt-2 @4xl:mx-auto @4xl:w-full @4xl:max-w-[1200px] @4xl:px-[clamp(1.25rem,3.5vw,3.5rem)] @4xl:pt-5 print:overflow-visible print:p-0"
+      >
+        <div
+          key={activeTab}
+          className="anim-fade-up min-h-full pb-32 @4xl:pb-12 print:pb-0"
+        >
           {renderTabContent()}
         </div>
       </main>
@@ -419,14 +434,14 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => handleTabClick(tab)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
+                  className={`flex min-h-[48px] flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
                     isActive
                       ? 'rounded-full bg-[#EBDDB8] px-2.5 py-1.5 font-semibold text-[#1C1917]'
                       : 'px-2 py-1.5 font-medium text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" />
-                  <span className="mt-1 whitespace-nowrap text-[10px] leading-none">
+                  <span className="mt-1 whitespace-nowrap text-[11px] leading-none">
                     {tab}
                   </span>
                 </button>
@@ -440,9 +455,15 @@ export const AppShell: React.FC = () => {
                 setPendingAssignPicker(true);
               }}
               aria-label="Assign Bed"
-              className="mx-1 -mt-5 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#1C1917] text-white shadow-md ring-4 ring-[#F6F3EA] transition-transform active:scale-95"
+              title="Assign Bed"
+              className="mx-1 flex min-h-[48px] shrink-0 flex-col items-center justify-center px-1 text-[#1C1917] transition-transform active:scale-95"
             >
-              <Plus className="h-5 w-5" />
+              <span className="-mt-6 flex h-11 w-11 items-center justify-center rounded-full bg-[#1C1917] text-white shadow-md ring-4 ring-[#F6F3EA]">
+                <Plus className="h-5 w-5" />
+              </span>
+              <span className="mt-0.5 whitespace-nowrap text-[11px] font-semibold leading-none text-[#1C1917]">
+                Assign
+              </span>
             </button>
 
             {roleTabs.slice(2).map((tab) => {
@@ -454,14 +475,14 @@ export const AppShell: React.FC = () => {
                   type="button"
                   onClick={() => handleTabClick(tab)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`flex flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
+                  className={`flex min-h-[48px] flex-1 min-w-0 flex-col items-center justify-center transition-colors ${
                     isActive
                       ? 'rounded-full bg-[#EBDDB8] px-2.5 py-1.5 font-semibold text-[#1C1917]'
                       : 'px-2 py-1.5 font-medium text-[#57534E] hover:text-[#1C1917]'
                   }`}
                 >
                   <Icon className="h-[18px] w-[18px] shrink-0" />
-                  <span className="mt-1 whitespace-nowrap text-[10px] leading-none">
+                  <span className="mt-1 whitespace-nowrap text-[11px] leading-none">
                     {tab}
                   </span>
                 </button>

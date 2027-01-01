@@ -23,7 +23,7 @@ export const SidePagers: React.FC<SidePagersProps> = ({ onPrev, onNext, canPrev,
   if (!canPrev && !canNext) return null;
 
   const buttonClass =
-    'hidden @6xl:flex absolute top-1/2 z-10 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#1C1917] shadow-md transition-transform hover:bg-[#F6F3EA] active:scale-95 disabled:pointer-events-none disabled:opacity-30';
+    'hidden @5xl:flex absolute top-1/2 z-10 h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white text-[#1C1917] shadow-md transition-transform hover:bg-[#F6F3EA] active:scale-95 disabled:pointer-events-none disabled:opacity-30';
 
   return (
     <>

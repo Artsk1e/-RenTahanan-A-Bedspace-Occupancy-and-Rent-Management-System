@@ -13,14 +13,14 @@ import { SignupScreen } from './screens/SignupScreen';
 const ScreenRouter: React.FC = () => {
   const { route, currentUser } = useApp();
 
+  if (currentUser) {
+    return <AppShell />;
+  }
   if (route === '/') {
     return <LaunchScreen />;
   }
   if (route === '/signup') {
     return <SignupScreen />;
-  }
-  if (route === '/app' && currentUser) {
-    return <AppShell />;
   }
   return <LoginScreen />;
 };
