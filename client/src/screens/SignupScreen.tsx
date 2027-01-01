@@ -111,7 +111,7 @@ export const SignupScreen: React.FC = () => {
     }
 
     if (!agreedToRules) {
-      setFormError('Please read the House Rules & Regulations and tick the agreement box.');
+      setFormError('Please read the House Rules and Regulations and tick the agreement box.');
       return;
     }
 
