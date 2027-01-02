@@ -347,25 +347,70 @@ export function mapNotification(raw: Record<string, unknown>, currentUserRole: U
   };
 }
 
+function parseAuditRecord(val: unknown): Record<string, unknown> | null {
+  if (!val) return null;
+  if (typeof val === 'object' && !Array.isArray(val)) {
+    return val as Record<string, unknown>;
+  }
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed.startsWith('{')) return null;
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function mapActivityLog(raw: Record<string, unknown>): ActivityLog {
-  const actorRole = (String(raw.role ?? UserRole.OWNER).toUpperCase() as UserRole) || UserRole.OWNER;
-  const newValObj =
-    raw.new_value && typeof raw.new_value === 'object'
-      ? (raw.new_value as Record<string, unknown>)
-      : null;
+  const hasRole = raw.role !== null && raw.role !== undefined && String(raw.role).trim() !== '';
+  const actorRole = hasRole
+    ? ((String(raw.role).toUpperCase() as UserRole) || UserRole.OWNER)
+    : UserRole.OWNER;
+  const actorLabel = raw.username
+    ? String(raw.username)
+    : !hasRole
+    ? 'System'
+    : actorRole === UserRole.OWNER
+    ? 'Owner'
+    : actorRole === UserRole.CARETAKER
+    ? 'Caretaker'
+    : 'Tenant';
+  const oldData = parseAuditRecord(raw.old_value);
+  const newData = parseAuditRecord(raw.new_value);
+  const data = newData ?? oldData;
+  const entityType = String(raw.entity_type ?? '');
+  const entityId =
+    raw.entity_id !== null && raw.entity_id !== undefined ? String(raw.entity_id) : undefined;
+  const rawAmount = data?.amount_paid ?? data?.amount_due ?? data?.monthly_rate;
+  const parsedAmount = rawAmount !== undefined && rawAmount !== null ? Number(rawAmount) : NaN;
   return {
     id: String(raw.log_id ?? raw.id ?? ''),
     actor_role: actorRole,
-    actor_label: String(raw.username ?? (actorRole === UserRole.OWNER ? 'Owner' : actorRole === UserRole.CARETAKER ? 'Caretaker' : 'System')),
+    actor_label: actorLabel,
     action: String(raw.action ?? ''),
-    entity_type: String(raw.entity_type ?? ''),
+    entity_type: entityType,
+    entity_id: entityId,
     old_value: stringifyAuditValue(raw.old_value),
     new_value: stringifyAuditValue(raw.new_value),
-    details: `${raw.action ?? ''} on ${raw.entity_type ?? ''}${raw.entity_id ? ` #${raw.entity_id}` : ''}`,
+    old_data: oldData,
+    new_data: newData,
+    details: `${raw.action ?? ''} on ${entityType}${entityId ? ` #${entityId}` : ''}`,
     created_at: String(raw.created_at ?? new Date().toISOString()),
-    or_number: newValObj?.or_number ? String(newValObj.or_number) : undefined,
-    amount: newValObj?.amount_paid !== undefined ? Number(newValObj.amount_paid) : undefined,
-    tenant_id: newValObj?.tenant_id !== undefined ? String(newValObj.tenant_id) : undefined,
+    or_number: data?.or_number ? String(data.or_number) : undefined,
+    amount: Number.isFinite(parsedAmount) ? parsedAmount : undefined,
+    tenant_id:
+      data?.tenant_id !== undefined && data?.tenant_id !== null
+        ? String(data.tenant_id)
+        : entityType.toLowerCase() === 'tenants'
+        ? entityId
+        : undefined,
+    bed_code: data?.bed_code ? String(data.bed_code) : undefined,
   };
 }
 

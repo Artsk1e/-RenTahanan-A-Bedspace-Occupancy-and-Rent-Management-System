@@ -26,9 +26,11 @@ import { ViewModeToggle } from '../components/ViewModeToggle';
 import { Modal } from '../components/Modal';
 import {
   ActivityLog,
+  Bed,
   BedStatus,
   BillingStatus,
   Payment,
+  Room,
   RoomType,
   Tenant,
   User,
@@ -127,17 +129,49 @@ function deriveBedRoomLabel(bedCode: string | null | undefined, roomNum?: string
   return null;
 }
 
+function safeParseJsonObject(
+  obj: Record<string, unknown> | null | undefined,
+  rawStr: string
+): Record<string, unknown> | null {
+  if (obj && typeof obj === 'object' && !Array.isArray(obj)) return obj;
+  if (typeof rawStr !== 'string') return null;
+  const trimmed = rawStr.trim();
+  if (!trimmed.startsWith('{')) return null;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function getStringField(
+  record: Record<string, unknown> | null,
+  key: string
+): string | null {
+  if (!record) return null;
+  const value = record[key];
+  if (value === null || value === undefined || value === '') return null;
+  return String(value);
+}
+
 function parseAuditLogEntry(
   log: ActivityLog,
   paymentByOr: Map<string, Payment>,
-  tenantById: Map<string, Tenant>
+  tenantById: Map<string, Tenant>,
+  bedById: Map<string, Bed>,
+  roomById: Map<string, Room>
 ): ParsedAuditEntry {
-  const roleName =
-    log.actor_role === UserRole.OWNER
-      ? 'Owner'
-      : log.actor_role === UserRole.CARETAKER
-      ? 'Caretaker'
-      : 'Tenant';
+  const isSystemActor = log.actor_label.trim().toLowerCase() === 'system';
+  const roleName = isSystemActor
+    ? 'System'
+    : log.actor_role === UserRole.OWNER
+    ? 'Owner'
+    : log.actor_role === UserRole.CARETAKER
+    ? 'Caretaker'
+    : 'Tenant';
   const performedBy = roleName;
   const formattedDate = formatLogTimestamp(log.created_at);
   const compactDate = formatCompactTimestamp(log.created_at);
@@ -153,7 +187,280 @@ function parseAuditLogEntry(
   let summaryText = formatLogValue(log.details);
   let line2Detail: string | null = null;
 
-  if (
+  const upperAction = log.action.trim().toUpperCase();
+  const lowerEntity = log.entity_type.trim().toLowerCase();
+  const isTriggerRow =
+    (upperAction === 'INSERT' ||
+      upperAction === 'UPDATE' ||
+      upperAction === 'DELETE' ||
+      upperAction === 'RULES_ACKNOWLEDGED') &&
+    (lowerEntity === 'payments' ||
+      lowerEntity === 'billing_statements' ||
+      lowerEntity === 'contracts' ||
+      lowerEntity === 'tenants' ||
+      lowerEntity === 'rooms' ||
+      lowerEntity === 'beds' ||
+      lowerEntity === 'users');
+
+  if (isTriggerRow) {
+    const oldData = safeParseJsonObject(log.old_data, log.old_value);
+    const newData = safeParseJsonObject(log.new_data, log.new_value);
+    const data = newData ?? oldData;
+    const resolveTenant = (tid: string | null | undefined) => {
+      if (!tid) return undefined;
+      return tenantById.get(tid);
+    };
+    const resolveNameFromData = (record: Record<string, unknown> | null) => {
+      const first = getStringField(record, 'first_name');
+      const last = getStringField(record, 'last_name');
+      const joined = [first, last].filter(Boolean).join(' ').trim();
+      return joined || null;
+    };
+    const resolveBedLabel = (bedId: string | null | undefined) => {
+      if (!bedId) return null;
+      const bed = bedById.get(bedId);
+      return bed ? deriveBedRoomLabel(bed.bed_code) : `Bed #${bedId}`;
+    };
+
+    if (lowerEntity === 'payments') {
+      filterGroup = 'PAYMENTS';
+      categoryLabel = 'Payment';
+      badgeClass = 'bg-[#DCFCE7] text-[#15803D]';
+      title =
+        upperAction === 'INSERT'
+          ? 'Cash Payment'
+          : upperAction === 'UPDATE'
+          ? 'Payment Updated'
+          : 'Payment Removed';
+      const orNum = getStringField(data, 'or_number') ?? log.or_number ?? null;
+      reference = orNum;
+      const matchedPayment = orNum ? paymentByOr.get(orNum) : undefined;
+      const tenant = resolveTenant(getStringField(data, 'tenant_id') ?? matchedPayment?.tenant_id);
+      boarderName =
+        matchedPayment?.tenant_name ??
+        (tenant ? `${tenant.first_name} ${tenant.last_name}` : null);
+      bedRoom =
+        deriveBedRoomLabel(matchedPayment?.bed_code ?? getStringField(data, 'bed_code')) ??
+        resolveBedLabel(tenant?.bed_id);
+      const rawPaid = data?.amount_paid ?? matchedPayment?.amount_paid;
+      if (rawPaid !== undefined && rawPaid !== null && Number.isFinite(Number(rawPaid))) {
+        amount = formatPeso(Number(rawPaid));
+      }
+      summaryText = [boarderName, bedRoom, amount, reference].filter(Boolean).join(' · ') || summaryText;
+    } else if (lowerEntity === 'billing_statements') {
+      filterGroup = 'PAYMENTS';
+      const oldStatus = getStringField(oldData, 'status')?.toUpperCase() ?? null;
+      const newStatus = getStringField(newData, 'status')?.toUpperCase() ?? null;
+      const oldWarn = Number(oldData?.overdue_warning_count ?? 0);
+      const newWarn = Number(newData?.overdue_warning_count ?? 0);
+
+      if (
+        (upperAction === 'UPDATE' && newStatus === 'OVERDUE' && oldStatus !== 'OVERDUE') ||
+        (upperAction === 'UPDATE' && Number.isFinite(newWarn) && Number.isFinite(oldWarn) && newWarn > oldWarn)
+      ) {
+        title = 'Overdue Statement Flagged';
+        categoryLabel = 'Billing';
+        badgeClass = 'bg-[#FEE2E2] text-[#DC2626]';
+        reference = newWarn > 0 ? `Warning #${newWarn}` : 'Overdue';
+      } else if (upperAction === 'UPDATE' && newStatus === 'PAID' && oldStatus !== 'PAID') {
+        title = 'Statement Marked Paid';
+        categoryLabel = 'Payment';
+        badgeClass = 'bg-[#DCFCE7] text-[#15803D]';
+        reference = 'Paid';
+      } else if (upperAction === 'INSERT') {
+        title = 'Billing Statement Created';
+        categoryLabel = 'Billing';
+        badgeClass = 'bg-[#EFE9DA] text-[#92400E]';
+        reference = newStatus ? formatReadableStatus(newStatus) : 'Unpaid';
+      } else {
+        title = upperAction === 'DELETE' ? 'Billing Statement Removed' : 'Billing Statement Updated';
+        categoryLabel = 'Billing';
+        badgeClass = 'bg-[#EFE9DA] text-[#92400E]';
+        reference = newStatus ? formatReadableStatus(newStatus) : null;
+      }
+
+      const tenant = resolveTenant(getStringField(data, 'tenant_id'));
+      boarderName = tenant ? `${tenant.first_name} ${tenant.last_name}` : null;
+      bedRoom = resolveBedLabel(tenant?.bed_id);
+      const rawDue = data?.amount_due;
+      if (rawDue !== undefined && rawDue !== null && Number.isFinite(Number(rawDue))) {
+        amount = formatPeso(Number(rawDue));
+      }
+      summaryText = [boarderName, bedRoom, amount, reference].filter(Boolean).join(' · ') || summaryText;
+    } else if (lowerEntity === 'tenants') {
+      const oldStatus = getStringField(oldData, 'status')?.toUpperCase() ?? null;
+      const newStatus = getStringField(newData, 'status')?.toUpperCase() ?? null;
+      const tenant = resolveTenant(log.entity_id ?? getStringField(data, 'tenant_id'));
+      boarderName =
+        resolveNameFromData(newData) ??
+        resolveNameFromData(oldData) ??
+        (tenant ? `${tenant.first_name} ${tenant.last_name}` : null);
+      bedRoom = resolveBedLabel(tenant?.bed_id);
+
+      // Check FLAGGED_DEBT transitions FIRST so debt events classify under DEBTS.
+      if (newStatus === 'FLAGGED_DEBT' && oldStatus !== 'FLAGGED_DEBT') {
+        filterGroup = 'DEBTS';
+        title = 'Unpaid Move-Out Debt';
+        categoryLabel = 'Debt';
+        badgeClass = 'bg-[#FEE2E2] text-[#DC2626]';
+        reference = 'Flagged Debt';
+      } else if (oldStatus === 'FLAGGED_DEBT' && newStatus !== null && newStatus !== 'FLAGGED_DEBT') {
+        filterGroup = 'DEBTS';
+        title = 'Debt Settled';
+        categoryLabel = 'Debt';
+        badgeClass = 'bg-[#DCFCE7] text-[#15803D]';
+        reference = 'Cleared';
+      } else if (upperAction === 'INSERT') {
+        filterGroup = 'MOVE_IN_OUT';
+        title = 'Boarder Registered';
+        categoryLabel = 'Move-In';
+        badgeClass = 'bg-[#DBEAFE] text-[#1D63DC]';
+        reference = 'Pending Assignment';
+      } else if (upperAction === 'UPDATE' && newStatus === 'MOVED_OUT' && oldStatus !== 'MOVED_OUT') {
+        filterGroup = 'MOVE_IN_OUT';
+        title = 'Move-Out Cleared';
+        categoryLabel = 'Move-Out';
+        badgeClass = 'bg-[#FEF3C7] text-[#92400E]';
+        reference = 'Moved Out';
+      } else if (upperAction === 'UPDATE' && oldStatus === 'MOVED_OUT' && newStatus === 'ACTIVE') {
+        filterGroup = 'MOVE_IN_OUT';
+        title = 'Returning Boarder Activated';
+        categoryLabel = 'Move-In';
+        badgeClass = 'bg-[#DBEAFE] text-[#1D63DC]';
+        reference = 'Active';
+      } else {
+        filterGroup = 'ADMIN';
+        title =
+          upperAction === 'DELETE' ? 'Boarder Record Deleted' : 'Boarder Profile Updated';
+        categoryLabel = 'Admin';
+        badgeClass = 'bg-[#EFE9DA] text-[#1C1917]';
+        reference = newStatus ? formatReadableStatus(newStatus) : null;
+      }
+      summaryText = [boarderName, bedRoom, reference].filter(Boolean).join(' · ') || summaryText;
+    } else if (lowerEntity === 'contracts') {
+      const oldStatus = getStringField(oldData, 'status')?.toUpperCase() ?? null;
+      const newStatus = getStringField(newData, 'status')?.toUpperCase() ?? null;
+      const oldRate = oldData?.monthly_rate !== undefined ? Number(oldData.monthly_rate) : NaN;
+      const newRate = newData?.monthly_rate !== undefined ? Number(newData.monthly_rate) : NaN;
+      const tenant = resolveTenant(getStringField(data, 'tenant_id'));
+      boarderName = tenant ? `${tenant.first_name} ${tenant.last_name}` : null;
+      bedRoom = resolveBedLabel(getStringField(data, 'bed_id'));
+      if (Number.isFinite(newRate)) {
+        amount = `${formatPeso(newRate)}/mo`;
+      } else if (Number.isFinite(oldRate)) {
+        amount = `${formatPeso(oldRate)}/mo`;
+      }
+
+      if (upperAction === 'INSERT') {
+        filterGroup = 'MOVE_IN_OUT';
+        title = 'Boarder Check-In';
+        categoryLabel = 'Move-In';
+        badgeClass = 'bg-[#DBEAFE] text-[#1D63DC]';
+        reference = 'Active Contract';
+      } else if (upperAction === 'UPDATE' && newStatus === 'COMPLETED' && oldStatus !== 'COMPLETED') {
+        filterGroup = 'MOVE_IN_OUT';
+        title = 'Move-Out Cleared';
+        categoryLabel = 'Move-Out';
+        badgeClass = 'bg-[#FEF3C7] text-[#92400E]';
+        reference = 'Completed';
+      } else if (upperAction === 'UPDATE' && newStatus === 'TERMINATED' && oldStatus !== 'TERMINATED') {
+        filterGroup = 'MOVE_IN_OUT';
+        title = 'Contract Terminated';
+        categoryLabel = 'Move-Out';
+        badgeClass = 'bg-[#FEF3C7] text-[#92400E]';
+        reference = 'Terminated';
+      } else if (
+        upperAction === 'UPDATE' &&
+        Number.isFinite(oldRate) &&
+        Number.isFinite(newRate) &&
+        oldRate !== newRate
+      ) {
+        filterGroup = 'ADMIN';
+        title = 'Contract Rate Updated';
+        categoryLabel = 'Admin';
+        badgeClass = 'bg-[#EFE9DA] text-[#1C1917]';
+        reference = `${formatPeso(oldRate)} → ${formatPeso(newRate)}`;
+      } else {
+        filterGroup = 'ADMIN';
+        title = upperAction === 'DELETE' ? 'Contract Deleted' : 'Contract Updated';
+        categoryLabel = 'Admin';
+        badgeClass = 'bg-[#EFE9DA] text-[#1C1917]';
+        reference = newStatus ? formatReadableStatus(newStatus) : null;
+      }
+      summaryText = [boarderName, bedRoom, amount, reference].filter(Boolean).join(' · ') || summaryText;
+    } else if (lowerEntity === 'rooms') {
+      filterGroup = 'ADMIN';
+      categoryLabel = 'Admin';
+      const roomNum =
+        getStringField(data, 'room_number') ??
+        (log.entity_id ? roomById.get(log.entity_id)?.room_number : null);
+      bedRoom = deriveBedRoomLabel(null, roomNum ?? log.entity_id ?? null);
+      const oldStatus = getStringField(oldData, 'status');
+      const newStatus = getStringField(newData, 'status');
+      if (upperAction === 'INSERT') {
+        title = 'Room Added';
+        reference = newStatus ? formatReadableStatus(newStatus) : 'Active';
+      } else if (upperAction === 'DELETE') {
+        title = 'Room Removed';
+        reference = 'Deleted';
+      } else if (oldStatus !== newStatus && newStatus) {
+        title = 'Room Status Updated';
+        reference = formatReadableStatus(newStatus);
+      } else {
+        title = 'Room Updated';
+        reference = newStatus ? formatReadableStatus(newStatus) : null;
+      }
+      summaryText = [bedRoom, reference].filter(Boolean).join(' · ') || summaryText;
+    } else if (lowerEntity === 'beds') {
+      filterGroup = 'ADMIN';
+      categoryLabel = 'Admin';
+      const bedCode =
+        getStringField(data, 'bed_code') ??
+        (log.entity_id ? bedById.get(log.entity_id)?.bed_code : null);
+      bedRoom = bedCode
+        ? deriveBedRoomLabel(bedCode)
+        : log.entity_id
+        ? `Bed #${log.entity_id}`
+        : null;
+      const oldStatus = getStringField(oldData, 'status');
+      const newStatus = getStringField(newData, 'status');
+      if (upperAction === 'INSERT') {
+        title = 'Bed Slot Added';
+        reference = newStatus ? formatReadableStatus(newStatus) : 'Vacant';
+      } else if (upperAction === 'DELETE') {
+        title = 'Bed Slot Removed';
+        reference = 'Deleted';
+      } else if (oldStatus !== newStatus && newStatus) {
+        title = 'Bed Status Updated';
+        reference = formatReadableStatus(newStatus);
+      } else {
+        title = 'Bed Updated';
+        reference = newStatus ? formatReadableStatus(newStatus) : null;
+      }
+      summaryText = [bedRoom, reference].filter(Boolean).join(' · ') || summaryText;
+    } else if (lowerEntity === 'users') {
+      filterGroup = 'ADMIN';
+      categoryLabel = 'Admin';
+      const username =
+        getStringField(data, 'username') ??
+        (log.actor_label && !isSystemActor ? log.actor_label : null);
+      boarderName = username ? `@${username}` : null;
+      if (upperAction === 'RULES_ACKNOWLEDGED') {
+        title = 'House Rules Accepted';
+        reference = 'Acknowledged';
+      } else if (upperAction === 'INSERT') {
+        title = 'Account Created';
+        reference = getStringField(newData, 'role');
+      } else if (upperAction === 'DELETE') {
+        title = 'Account Deleted';
+        reference = 'Removed';
+      } else {
+        title = 'Account Updated';
+        reference = getStringField(newData, 'role');
+      }
+      summaryText = [boarderName, reference].filter(Boolean).join(' · ') || summaryText;
+    }
+  } else if (
     log.action === 'Recorded Cash Payment' ||
     log.action === 'Recorded Walk-In Cash Payment' ||
     log.action === 'Recorded Advance Rent Payment'
@@ -361,19 +668,21 @@ function parseAuditLogEntry(
   }
 
   // Structured fields (new logs) beat regex guesses (legacy prose logs).
-  const structuredBed = log.bed_code ? deriveBedRoomLabel(log.bed_code) : null;
-  const structuredTenant = log.tenant_id ? tenantById.get(log.tenant_id) : undefined;
-  const structuredName = structuredTenant
-    ? `${structuredTenant.first_name} ${structuredTenant.last_name}`
-    : null;
-  const structuredAmount = log.amount != null ? formatPeso(log.amount) : null;
+  if (!isTriggerRow) {
+    const structuredBed = log.bed_code ? deriveBedRoomLabel(log.bed_code) : null;
+    const structuredTenant = log.tenant_id ? tenantById.get(log.tenant_id) : undefined;
+    const structuredName = structuredTenant
+      ? `${structuredTenant.first_name} ${structuredTenant.last_name}`
+      : null;
+    const structuredAmount = log.amount != null ? formatPeso(log.amount) : null;
 
-  if (structuredBed) bedRoom = structuredBed;
-  if (structuredName) boarderName = structuredName;
-  if (structuredAmount) amount = structuredAmount;
-  if (log.or_number) reference = log.or_number;
-  if (structuredName || structuredBed) {
-    summaryText = [boarderName, bedRoom, amount].filter(Boolean).join(' · ');
+    if (structuredBed) bedRoom = structuredBed;
+    if (structuredName) boarderName = structuredName;
+    if (structuredAmount) amount = structuredAmount;
+    if (log.or_number) reference = log.or_number;
+    if (structuredName || structuredBed) {
+      summaryText = [boarderName, bedRoom, amount].filter(Boolean).join(' · ');
+    }
   }
 
   const subjectPart =
@@ -579,9 +888,10 @@ export const AdminView: React.FC = () => {
   // Month-Scoped KPI Calculations
   const monthStatements = useMemo(
     () =>
-      billingStatements.filter(
-        (b) =>
-          b.billing_month === selectedMonthLabel || b.due_date.startsWith(selectedMonthKey)
+      billingStatements.filter((b) =>
+        b.billing_month
+          ? b.billing_month === selectedMonthLabel
+          : b.due_date.startsWith(selectedMonthKey)
       ),
     [billingStatements, selectedMonthLabel, selectedMonthKey]
   );
@@ -646,12 +956,24 @@ export const AdminView: React.FC = () => {
     return map;
   }, [tenants]);
 
+  const bedById = useMemo(() => {
+    const map = new Map<string, Bed>();
+    beds.forEach((b) => map.set(b.id, b));
+    return map;
+  }, [beds]);
+
+  const roomById = useMemo(() => {
+    const map = new Map<string, Room>();
+    rooms.forEach((r) => map.set(r.id, r));
+    return map;
+  }, [rooms]);
+
   const monthAuditEntries = useMemo(() => {
     return activityLogs
       .filter((log) => log.created_at.slice(0, 7) === selectedMonthKey)
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
-      .map((log) => parseAuditLogEntry(log, paymentByOr, tenantById));
-  }, [activityLogs, selectedMonthKey, paymentByOr, tenantById]);
+      .map((log) => parseAuditLogEntry(log, paymentByOr, tenantById, bedById, roomById));
+  }, [activityLogs, selectedMonthKey, paymentByOr, tenantById, bedById, roomById]);
 
   const filteredMonthAuditEntries = useMemo(() => {
     if (auditFilter === 'ALL') return monthAuditEntries;

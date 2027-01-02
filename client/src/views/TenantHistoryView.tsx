@@ -176,6 +176,9 @@ export const TenantHistoryView: React.FC = () => {
   const [receiptCoveredMonths, setReceiptCoveredMonths] = useState<string[] | null>(
     null
   );
+  const [receiptRemainingBalance, setReceiptRemainingBalance] = useState<number | null>(
+    null
+  );
 
   // Pay in Advance modal state
   const [advanceModalOpen, setAdvanceModalOpen] = useState(false);
@@ -392,7 +395,12 @@ export const TenantHistoryView: React.FC = () => {
     );
     closePaymentModal();
     if (res.payment) {
-      setReceiptCoveredMonths([paymentBillTarget.billing_month]);
+      setReceiptCoveredMonths([
+        res.statement?.billing_month || paymentBillTarget.billing_month,
+      ]);
+      setReceiptRemainingBalance(
+        typeof res.remainingBalance === 'number' ? res.remainingBalance : null
+      );
       setReceiptPayment(res.payment);
     }
   };
@@ -446,18 +454,27 @@ export const TenantHistoryView: React.FC = () => {
     closeAdvanceModal();
     if (res.payment) {
       setReceiptCoveredMonths(covered);
+      setReceiptRemainingBalance(
+        typeof res.remainingBalance === 'number' ? res.remainingBalance : 0
+      );
       setReceiptPayment(res.payment);
     }
   };
 
-  const openReceiptForPayment = (payment: Payment, coveredMonths?: string[] | null) => {
+  const openReceiptForPayment = (
+    payment: Payment,
+    coveredMonths?: string[] | null,
+    remainingBalance?: number | null
+  ) => {
     setReceiptCoveredMonths(coveredMonths ?? null);
+    setReceiptRemainingBalance(remainingBalance ?? null);
     setReceiptPayment(payment);
   };
 
   const closeReceiptModal = () => {
     setReceiptPayment(null);
     setReceiptCoveredMonths(null);
+    setReceiptRemainingBalance(null);
   };
 
   const handleBack = () => {
@@ -1317,7 +1334,7 @@ export const TenantHistoryView: React.FC = () => {
         coveredMonths={
           receiptCoveredMonths ?? receiptPayment?.covered_months ?? undefined
         }
-        remainingBalance={unpaidTotal}
+        remainingBalance={receiptRemainingBalance ?? unpaidTotal}
       />
     </>
   );

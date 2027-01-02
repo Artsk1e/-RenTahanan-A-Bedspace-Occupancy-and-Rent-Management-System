@@ -21,7 +21,8 @@ async function processPayment(req, res) {
         res.status(201).json({
             message: 'Payment processed successfully',
             payment: result.payment,
-            statement: result.statement
+            statement: result.statement,
+            remainingBalance: result.remainingBalance
         });
     } catch (error) {
         if (error.code === '23505' || error.message.includes('already exists')) {

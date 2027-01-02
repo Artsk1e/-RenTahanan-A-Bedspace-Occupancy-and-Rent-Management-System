@@ -84,6 +84,17 @@ class PaymentService {
 
             await this.billingRepo.markPaid(client, statement.billing_statement_id);
 
+            let remainingBalance = 0;
+            if (tenantId) {
+                const balRes = await client.query(
+                    `SELECT COALESCE(SUM(amount_due), 0)::numeric(10, 2) AS remaining_balance
+                     FROM billing_statements
+                     WHERE tenant_id = $1 AND status IN ('UNPAID', 'OVERDUE')`,
+                    [tenantId]
+                );
+                remainingBalance = Number(balRes.rows[0]?.remaining_balance || 0);
+            }
+
             // If tenant has no more OVERDUE statements AND contract is still ACTIVE, flip bed back to OCCUPIED
             if (contract && contract.bed_id && contract.status === 'ACTIVE') {
                 const overdueRes = await client.query(
@@ -112,14 +123,26 @@ class PaymentService {
             }
 
             return {
-                payment,
+                payment: {
+                    ...payment,
+                    bed_code: contract?.bed_code || null,
+                    first_name: contract?.first_name || null,
+                    last_name: contract?.last_name || null,
+                    recorded_by_role: userContext.role || null
+                },
                 statement: {
-                    billingStatementId: statement.billing_statement_id,
-                    billingDate: statement.billing_date,
-                    amountDue: statement.amount_due,
-                    amountPaid: paymentAmount,
-                    orNumber: cleanOr
-                }
+                    billing_statement_id: statement.billing_statement_id,
+                    contract_id: statement.contract_id,
+                    tenant_id: tenantId,
+                    bed_code: contract?.bed_code || null,
+                    billing_date: statement.billing_date,
+                    due_date: statement.due_date,
+                    amount_due: statement.amount_due,
+                    status: 'PAID',
+                    overdue_warning_count: statement.overdue_warning_count,
+                    eviction_eligible_date: statement.eviction_eligible_date
+                },
+                remainingBalance
             };
         });
     }
