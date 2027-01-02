@@ -1,8 +1,14 @@
 // server/repositories/paymentRepository.js
-// Payment data access: CRUD, unique OR number generation, receipt tracking
+// Payment data access: CRUD, unique OR number generation, receipt tracking (pure ERD)
 
 const BaseRepository = require('./baseRepository');
 const { generateUniqueOrNumber } = require('../utils/transaction');
+
+function normalizeMonthDate(month) {
+    if (!month) return new Date().toISOString().slice(0, 7) + '-01';
+    if (/^\d{4}-\d{2}$/.test(month)) return `${month}-01`;
+    return month;
+}
 
 class PaymentRepository extends BaseRepository {
     constructor(pool) {
@@ -13,62 +19,66 @@ class PaymentRepository extends BaseRepository {
         return 'payment_id';
     }
 
-    /**
-     * Create payment record with unique OR number.
-     * MUST be called INSIDE a transaction.
-     */
     async create({
         billingStatementId,
-        tenantId = null,
+        tenantId,
         loggedByUserId = null,
         amount,
         orNumber = null,
-        paymentDate = new Date(),
+        paymentDate = new Date().toISOString().slice(0, 10),
+        signatureVerified = false,
         remarks = null
     }, client = null) {
-        // Generate OR number if not provided
         const finalOrNumber = orNumber || await generateUniqueOrNumber(client);
 
         const sql = `
             INSERT INTO payments (
                 billing_statement_id, tenant_id, logged_by_user_id,
-                amount_paid, or_number, payment_date, remarks
+                amount_paid, or_number, payment_date, signature_verified, remarks
             )
-            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
             RETURNING payment_id, billing_statement_id, tenant_id, logged_by_user_id,
-                      amount_paid, or_number, payment_date, remarks, signature_verified, created_at
+                      amount_paid, or_number, payment_date, remarks, signature_verified, updated_at
         `;
-        const params = [billingStatementId, tenantId, loggedByUserId, amount, finalOrNumber, paymentDate, remarks];
+        const params = [
+            billingStatementId,
+            tenantId,
+            loggedByUserId,
+            amount,
+            finalOrNumber,
+            paymentDate,
+            Boolean(signatureVerified),
+            remarks
+        ];
 
         if (client) {
             const result = await this.queryWithClient(client, sql, params);
             return result.rows[0];
         }
-        const result = await this.query(sql, params);
-        return result[0];
+        const rows = await this.query(sql, params);
+        return rows[0];
     }
 
-    /**
-     * Find payment by OR number (for verification).
-     */
     async findByOrNumber(orNumber, client = null) {
         const sql = `
-            SELECT p.*, bs.contract_id, DATE_TRUNC('month', bs.billing_date) as billing_month
+            SELECT p.*, bs.contract_id, bs.billing_date, DATE_TRUNC('month', bs.billing_date) AS billing_month,
+                   t.first_name, t.last_name, b.bed_code, r.room_number
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
+            JOIN contracts c ON c.contract_id = bs.contract_id
+            JOIN tenants t ON t.tenant_id = c.tenant_id
+            JOIN beds b ON b.bed_id = c.bed_id
+            JOIN rooms r ON r.room_id = b.room_id
             WHERE p.or_number = $1
         `;
         if (client) {
             const result = await this.queryWithClient(client, sql, [orNumber]);
             return result.rows[0] || null;
         }
-        const result = await this.query(sql, [orNumber]);
-        return result[0] || null;
+        const rows = await this.query(sql, [orNumber]);
+        return rows[0] || null;
     }
 
-    /**
-     * Find payments by billing statement.
-     */
     async findByBillingStatementId(billingStatementId, client = null) {
         const sql = `
             SELECT * FROM payments
@@ -79,65 +89,51 @@ class PaymentRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, [billingStatementId]);
             return result.rows;
         }
-        const result = await this.query(sql, [billingStatementId]);
-        return result;
+        return this.query(sql, [billingStatementId]);
     }
 
-    /**
-     * Find payments by tenant (for portal/history).
-     */
-    async findByTenantId(tenantId, { limit = 50, offset = 0 } = {}, client = null) {
+    async findByTenantId(tenantId, { limit = 100, offset = 0 } = {}, client = null) {
         const sql = `
-            SELECT p.*, DATE_TRUNC('month', bs.billing_date) as billing_month, bs.amount_due, b.bed_code, r.room_number
+            SELECT p.*, DATE_TRUNC('month', bs.billing_date) AS billing_month,
+                   bs.amount_due, b.bed_code, r.room_number
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
             JOIN contracts c ON c.contract_id = bs.contract_id
             JOIN beds b ON b.bed_id = c.bed_id
             JOIN rooms r ON r.room_id = b.room_id
             WHERE c.tenant_id = $1
-            ORDER BY p.payment_date DESC
+            ORDER BY p.payment_date DESC, p.payment_id DESC
             LIMIT $2 OFFSET $3
         `;
         if (client) {
             const result = await this.queryWithClient(client, sql, [tenantId, limit, offset]);
             return result.rows;
         }
-        const result = await this.query(sql, [tenantId, limit, offset]);
-        return result;
+        return this.query(sql, [tenantId, limit, offset]);
     }
 
-    /**
-     * Get monthly collection summary (for reports).
-     */
     async getMonthlyCollections(month, client = null) {
+        const monthDate = normalizeMonthDate(month);
         const sql = `
             SELECT
-                SUM(p.amount_paid) as total_collected,
-                COUNT(*)::int as payment_count,
-                COUNT(DISTINCT p.logged_by_user_id)::int as collector_count
+                COALESCE(SUM(p.amount_paid), 0)::numeric(10, 2) AS total_collected,
+                COUNT(*)::int AS payment_count,
+                COUNT(DISTINCT p.logged_by_user_id)::int AS collector_count
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
             WHERE DATE_TRUNC('month', p.payment_date) = DATE_TRUNC('month', $1::date)
         `;
         if (client) {
-            const result = await this.queryWithClient(client, sql, [month]);
-            return result.rows;
+            const result = await this.queryWithClient(client, sql, [monthDate]);
+            return result.rows[0];
         }
-        const result = await this.query(sql, [month]);
-        return result;
+        const rows = await this.query(sql, [monthDate]);
+        return rows[0];
     }
 
-    /**
-     * Get all payments with filters (staff/admin).
-     */
-    async findAll({
-        startDate,
-        endDate,
-        limit = 100,
-        offset = 0
-    } = {}, client = null) {
+    async findAll({ startDate, endDate, limit = 100, offset = 0 } = {}, client = null) {
         let sql = `
-            SELECT p.*, DATE_TRUNC('month', bs.billing_date) as billing_month, bs.amount_due,
+            SELECT p.*, DATE_TRUNC('month', bs.billing_date) AS billing_month, bs.amount_due,
                    t.first_name, t.last_name, b.bed_code, r.room_number
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
@@ -151,38 +147,32 @@ class PaymentRepository extends BaseRepository {
         let paramIndex = 1;
 
         if (startDate) {
-            sql += ` AND p.payment_date >= $${paramIndex}`;
+            sql += ` AND p.payment_date >= $${paramIndex++}`;
             params.push(startDate);
-            paramIndex++;
         }
         if (endDate) {
-            sql += ` AND p.payment_date <= $${paramIndex}`;
+            sql += ` AND p.payment_date < ($${paramIndex++}::date + interval '1 day')`;
             params.push(endDate);
-            paramIndex++;
         }
 
-        sql += ` ORDER BY p.payment_date DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+        sql += ` ORDER BY p.payment_date DESC, p.payment_id DESC LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
         params.push(limit, offset);
 
         if (client) {
             const result = await this.queryWithClient(client, sql, params);
             return result.rows;
         }
-        const result = await this.query(sql, params);
-        return result;
+        return this.query(sql, params);
     }
 
-    /**
-     * Verify OR number uniqueness (called by generateUniqueOrNumber).
-     */
     async orNumberExists(orNumber, client = null) {
         const sql = `SELECT 1 FROM payments WHERE or_number = $1 LIMIT 1`;
         if (client) {
             const result = await this.queryWithClient(client, sql, [orNumber]);
             return result.rows.length > 0;
         }
-        const result = await this.query(sql, [orNumber]);
-        return result.length > 0;
+        const rows = await this.query(sql, [orNumber]);
+        return rows.length > 0;
     }
 }
 

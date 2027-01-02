@@ -1,7 +1,8 @@
 // server/services/roomService.js
-// Room business logic: CRUD, capacity management
+// Room business logic: CRUD, capacity management, occupancy protection (pure ERD + RLS)
 
 const { RoomRepository, BedRepository } = require('../repositories');
+const { withRls } = require('../utils/transaction');
 
 class RoomService {
     constructor(pool) {
@@ -9,52 +10,60 @@ class RoomService {
         this.bedRepo = new BedRepository(pool);
     }
 
-    async getAllActive({ limit = 100, offset = 0 } = {}) {
-        return this.roomRepo.findActive({ limit, offset });
+    async getAllActive({ limit = 100, offset = 0 } = {}, userContext = {}) {
+        return withRls(userContext, (client) =>
+            this.roomRepo.findActive({ limit, offset }, client)
+        );
     }
 
-    async getAll({ limit = 100, offset = 0 } = {}) {
-        return this.roomRepo.findAll({ limit, offset });
+    async getAll({ limit = 100, offset = 0 } = {}, userContext = {}) {
+        return withRls(userContext, (client) =>
+            this.roomRepo.findAll({ limit, offset, orderBy: 'room_number ASC' }, client)
+        );
     }
 
-    async getById(roomId) {
-        const room = await this.roomRepo.findById(roomId);
-        if (!room) {
-            throw new Error('Room not found');
-        }
-        return room;
+    async getById(roomId, userContext = {}) {
+        return withRls(userContext, async (client) => {
+            const room = await this.roomRepo.findById(roomId, client);
+            if (!room) {
+                throw new Error('Room not found');
+            }
+            if (userContext.role === 'TENANT' && room.status !== 'ACTIVE') {
+                throw new Error('Room not found');
+            }
+            return room;
+        });
     }
 
-    async getWithBedSummary(roomId) {
-        const summary = await this.roomRepo.findWithBedSummary(roomId);
-        if (!summary) {
-            throw new Error('Room not found');
-        }
-        return summary;
+    async getWithBedSummary(roomId, userContext = {}) {
+        return withRls(userContext, async (client) => {
+            const summary = await this.roomRepo.findWithBedSummary(roomId, client);
+            if (!summary) {
+                throw new Error('Room not found');
+            }
+            return summary;
+        });
     }
 
-    async create({ roomNumber, type, capacity, floorLevel, status = 'ACTIVE' }) {
-        // Validate required fields
+    async create({ roomNumber, type, capacity, floorLevel, status = 'ACTIVE' }, userContext = {}) {
         if (!roomNumber || !type || !capacity || !floorLevel) {
             throw new Error('roomNumber, type, capacity, and floorLevel are required');
         }
-
-        // Validate capacity and floorLevel are positive
         if (capacity <= 0 || floorLevel <= 0) {
             throw new Error('Capacity and floorLevel must be positive');
         }
-
-        // Validate room_number format
         if (!/^[A-Z0-9-]+$/i.test(roomNumber)) {
             throw new Error('roomNumber must contain only alphanumeric characters and hyphens');
         }
 
-        return this.roomRepo.create({ roomNumber, type, capacity, floorLevel, status });
+        return withRls(userContext, (client) =>
+            this.roomRepo.create({ roomNumber, type, capacity, floorLevel, status }, client)
+        );
     }
 
-    async update(roomId, data) {
+    async update(roomId, data, userContext = {}) {
         const allowedFields = ['room_number', 'type', 'capacity', 'floor_level', 'status'];
-        const hasValidField = Object.keys(data).some(key => {
+        const hasValidField = Object.keys(data).some((key) => {
             const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
             return allowedFields.includes(snakeKey);
         });
@@ -62,8 +71,6 @@ class RoomService {
         if (!hasValidField) {
             throw new Error('No valid fields to update');
         }
-
-        // Validate capacity if provided
         if (data.capacity !== undefined && data.capacity <= 0) {
             throw new Error('Capacity must be positive');
         }
@@ -71,25 +78,42 @@ class RoomService {
             throw new Error('Floor level must be positive');
         }
 
-        const updated = await this.roomRepo.update(roomId, data);
-        if (!updated) {
-            throw new Error('Room not found');
-        }
-        return updated;
+        return withRls(userContext, async (client) => {
+            const existing = await this.roomRepo.findById(roomId, client);
+            if (!existing) {
+                throw new Error('Room not found');
+            }
+            if (
+                data.status &&
+                ['UNDER_MAINTENANCE', 'DECOMMISSIONED'].includes(data.status) &&
+                existing.status !== data.status
+            ) {
+                const activeCount = await this.roomRepo.countActiveContractsInRoom(roomId, client);
+                if (activeCount > 0) {
+                    throw new Error('Cannot take room offline while beds have active contracts');
+                }
+            }
+
+            const updated = await this.roomRepo.update(roomId, data, client);
+            if (!updated) {
+                throw new Error('Room not found');
+            }
+            return updated;
+        });
     }
 
-    async delete(roomId) {
-        // Check if room has beds
-        const beds = await this.bedRepo.findByRoomId(roomId);
-        if (beds.length > 0) {
-            throw new Error('Cannot delete room with existing beds');
-        }
-
-        const deleted = await this.roomRepo.delete(roomId);
-        if (!deleted) {
-            throw new Error('Room not found');
-        }
-        return deleted;
+    async delete(roomId, userContext = {}) {
+        return withRls(userContext, async (client) => {
+            const existing = await this.roomRepo.findById(roomId, client);
+            if (!existing) {
+                throw new Error('Room not found');
+            }
+            const beds = await this.bedRepo.findByRoomId(roomId, {}, client);
+            if (beds.length > 0) {
+                throw new Error('Cannot delete room with existing beds');
+            }
+            return this.roomRepo.delete(roomId, client);
+        });
     }
 }
 

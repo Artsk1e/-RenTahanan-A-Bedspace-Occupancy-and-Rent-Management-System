@@ -11,14 +11,29 @@ const auditService = new AuditService(pool);
  * Parse and normalize audit log filters from query params.
  */
 function parseFilters(query) {
+    const parsedUserId = query.userId ? parseInt(query.userId, 10) : undefined;
+    const parsedLimit = query.limit ? parseInt(query.limit, 10) : 50;
+    const parsedOffset = query.offset ? parseInt(query.offset, 10) : 0;
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
+    if (query.startDate && !dateRegex.test(query.startDate)) {
+        throw new Error('Invalid startDate format (YYYY-MM-DD)');
+    }
+    if (query.endDate && !dateRegex.test(query.endDate)) {
+        throw new Error('Invalid endDate format (YYYY-MM-DD)');
+    }
+    if (query.userId && (!Number.isInteger(parsedUserId) || parsedUserId <= 0)) {
+        throw new Error('Invalid userId');
+    }
+
     return {
         startDate: query.startDate || undefined,
         endDate: query.endDate || undefined,
         entityType: query.entityType || undefined,
         action: query.action || undefined,
-        userId: query.userId ? parseInt(query.userId) : undefined,
-        limit: query.limit ? parseInt(query.limit) : 50,
-        offset: query.offset ? parseInt(query.offset) : 0
+        userId: parsedUserId,
+        limit: Number.isInteger(parsedLimit) && parsedLimit > 0 ? Math.min(parsedLimit, 500) : 50,
+        offset: Number.isInteger(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0
     };
 }
 
@@ -66,6 +81,9 @@ async function exportLogs(req, res) {
 async function getMonthlyReport(req, res) {
     try {
         const month = req.query.month; // optional YYYY-MM
+        if (month && !/^\d{4}-\d{2}$/.test(month)) {
+            return res.status(400).json({ error: 'Invalid month format (YYYY-MM)' });
+        }
         const report = await auditService.getMonthlyReport(month, req.user);
         res.json(report);
     } catch (error) {

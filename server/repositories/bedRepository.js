@@ -1,5 +1,5 @@
 // server/repositories/bedRepository.js
-// Bed data access: CRUD, assignment, vacancy, locking (CRITICAL for double-booking prevention)
+// Bed data access: occupancy derived via active contracts JOIN (pure ERD — no beds.tenant_id column)
 
 const BaseRepository = require('./baseRepository');
 const { lockBedForAssignment, lockBedsForAssignment } = require('../utils/transaction');
@@ -13,40 +13,54 @@ class BedRepository extends BaseRepository {
         return 'bed_id';
     }
 
-    /**
-     * Get beds by room (with occupancy status).
-     */
+    async findAll(client = null) {
+        const sql = `
+            SELECT b.bed_id, b.room_id, b.bed_code, b.status,
+                   c.tenant_id,
+                   b.created_at, b.updated_at
+            FROM beds b
+            LEFT JOIN contracts c ON c.bed_id = b.bed_id AND c.status = 'ACTIVE'
+            ORDER BY b.bed_id ASC
+        `;
+        if (client) {
+            const result = await this.queryWithClient(client, sql, []);
+            return result.rows;
+        }
+        return this.query(sql, []);
+    }
+
     async findByRoomId(roomId, { includeVacantOnly = false } = {}, client = null) {
         let sql = `
-            SELECT bed_id, room_id, bed_code, status, tenant_id, created_at, updated_at
-            FROM beds
-            WHERE room_id = $1
+            SELECT b.bed_id, b.room_id, b.bed_code, b.status,
+                   c.tenant_id,
+                   b.created_at, b.updated_at
+            FROM beds b
+            LEFT JOIN contracts c ON c.bed_id = b.bed_id AND c.status = 'ACTIVE'
+            WHERE b.room_id = $1
         `;
         const params = [roomId];
 
         if (includeVacantOnly) {
-            sql += ` AND status = 'VACANT'`;
+            sql += ` AND b.status = 'VACANT' AND c.contract_id IS NULL`;
         }
 
-        sql += ` ORDER BY bed_code`;
+        sql += ` ORDER BY b.bed_code`;
 
         if (client) {
             const result = await this.queryWithClient(client, sql, params);
             return result.rows;
         }
-        const result = await this.query(sql, params);
-        return result;
+        return this.query(sql, params);
     }
 
-    /**
-     * Find vacant beds across all active rooms (for assignment).
-     */
-    async findVacant({ limit = 50 } = {}, client = null) {
+    async findVacant({ limit = 100 } = {}, client = null) {
         const sql = `
-            SELECT b.bed_id, b.room_id, b.bed_code, b.status, r.room_number, r.type
+            SELECT b.bed_id, b.room_id, b.bed_code, b.status,
+                   r.room_number, r.type, r.floor_level
             FROM beds b
             JOIN rooms r ON r.room_id = b.room_id
-            WHERE b.status = 'VACANT' AND r.status = 'ACTIVE'
+            LEFT JOIN contracts c ON c.bed_id = b.bed_id AND c.status = 'ACTIVE'
+            WHERE b.status = 'VACANT' AND r.status = 'ACTIVE' AND c.contract_id IS NULL
             ORDER BY r.room_number, b.bed_code
             LIMIT $1
         `;
@@ -54,60 +68,17 @@ class BedRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, [limit]);
             return result.rows;
         }
-        const result = await this.query(sql, [limit]);
-        return result;
+        return this.query(sql, [limit]);
     }
 
-    /**
-     * Lock specific bed FOR UPDATE (prevents double-booking).
-     * MUST be called INSIDE a transaction.
-     */
     async lockForAssignment(client, bedId) {
         return lockBedForAssignment(client, bedId);
     }
 
-    /**
-     * Lock multiple beds FOR UPDATE (bulk operations).
-     * MUST be called INSIDE a transaction.
-     */
     async lockMultipleForAssignment(client, bedIds) {
         return lockBedsForAssignment(client, bedIds);
     }
 
-    /**
-     * Assign tenant to bed (updates bed status + tenant_id).
-     * MUST be called INSIDE a transaction with bed lock held.
-     */
-    async assignTenant(client, bedId, tenantId) {
-        const sql = `
-            UPDATE beds SET status = 'OCCUPIED', tenant_id = $1, updated_at = NOW()
-            WHERE bed_id = $2
-            RETURNING bed_id, room_id, bed_code, status, tenant_id
-        `;
-        const result = await this.queryWithClient(client, sql, [tenantId, bedId]);
-        return result.rows[0] || null;
-    }
-
-    /**
-     * Vacate bed (clear tenant, set status to VACANT).
-     */
-    async vacate(client, bedId) {
-        const sql = `
-            UPDATE beds SET status = 'VACANT', tenant_id = NULL, updated_at = NOW()
-            WHERE bed_id = $1
-            RETURNING bed_id, room_id, bed_code, status
-        `;
-        if (client) {
-            const result = await this.queryWithClient(client, sql, [bedId]);
-            return result.rows[0] || null;
-        }
-        const result = await this.query(sql, [bedId]);
-        return result[0] || null;
-    }
-
-    /**
-     * Create new bed (staff only).
-     */
     async create({ roomId, bedCode, status = 'VACANT' }, client = null) {
         const sql = `
             INSERT INTO beds (room_id, bed_code, status)
@@ -119,13 +90,10 @@ class BedRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, params);
             return result.rows[0];
         }
-        const result = await this.query(sql, params);
-        return result[0];
+        const rows = await this.query(sql, params);
+        return rows[0];
     }
 
-    /**
-     * Update bed status (staff only).
-     */
     async updateStatus(bedId, status, client = null) {
         const validStatuses = ['VACANT', 'OCCUPIED', 'OVERDUE', 'UNAVAILABLE'];
         if (!validStatuses.includes(status)) {
@@ -141,22 +109,24 @@ class BedRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, [status, bedId]);
             return result.rows[0] || null;
         }
-        const result = await this.query(sql, [status, bedId]);
-        return result[0] || null;
+        const rows = await this.query(sql, [status, bedId]);
+        return rows[0] || null;
     }
 
-    /**
-     * Delete bed (only if vacant).
-     */
     async delete(bedId, client = null) {
-        const checkSql = `SELECT status, tenant_id FROM beds WHERE bed_id = $1`;
-        const checkResult = client
-            ? await this.queryWithClient(client, checkSql, [bedId])
+        const checkSql = `
+            SELECT b.status, c.contract_id
+            FROM beds b
+            LEFT JOIN contracts c ON c.bed_id = b.bed_id AND c.status = 'ACTIVE'
+            WHERE b.bed_id = $1
+        `;
+        const rows = client
+            ? (await this.queryWithClient(client, checkSql, [bedId])).rows
             : await this.query(checkSql, [bedId]);
 
-        const bed = checkResult.rows[0];
+        const bed = rows[0];
         if (!bed) return null;
-        if (bed.status !== 'VACANT' || bed.tenant_id) {
+        if (bed.status !== 'VACANT' || bed.contract_id) {
             throw new Error('Cannot delete occupied or non-vacant bed');
         }
 
@@ -165,27 +135,26 @@ class BedRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, [bedId]);
             return result.rows[0] || null;
         }
-        const result = await this.query(sql, [bedId]);
-        return result[0] || null;
+        const deletedRows = await this.query(sql, [bedId]);
+        return deletedRows[0] || null;
     }
 
-    /**
-     * Get bed with room info (for display).
-     */
     async findWithRoom(bedId, client = null) {
         const sql = `
-            SELECT b.bed_id, b.bed_code, b.status, b.tenant_id,
-                   r.room_id, r.room_number, r.type, r.capacity
+            SELECT b.bed_id, b.bed_code, b.status,
+                   c.tenant_id,
+                   r.room_id, r.room_number, r.type, r.capacity, r.floor_level, r.status AS room_status
             FROM beds b
             JOIN rooms r ON r.room_id = b.room_id
+            LEFT JOIN contracts c ON c.bed_id = b.bed_id AND c.status = 'ACTIVE'
             WHERE b.bed_id = $1
         `;
         if (client) {
             const result = await this.queryWithClient(client, sql, [bedId]);
             return result.rows[0] || null;
         }
-        const result = await this.query(sql, [bedId]);
-        return result[0] || null;
+        const rows = await this.query(sql, [bedId]);
+        return rows[0] || null;
     }
 }
 

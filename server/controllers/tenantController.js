@@ -1,14 +1,21 @@
 // server/controllers/tenantController.js
 // Tenant HTTP handlers
 
-const tenantService = require('../services/tenantService');
-const { validateUpdateProfile, validateTenantId, validateAssignBed } = require('../validators/tenantValidator');
+const pool = require('../config/db');
+const TenantService = require('../services/tenantService');
+const {
+    validateUpdateProfile,
+    validateTenantId,
+    validateBedIdParam,
+    validateAssignBed,
+    validateForceMoveOut
+} = require('../validators/tenantValidator');
+
+const tenantService = new TenantService(pool);
 
 async function getProfile(req, res) {
     try {
-        const { userId, role } = req.user;
-        const isStaff = role !== 'TENANT';
-        const profile = await tenantService.getProfile(userId, isStaff);
+        const profile = await tenantService.getProfile(req.user.userId, req.user);
         res.json(profile);
     } catch (error) {
         if (error.message === 'Tenant profile not found') {
@@ -21,22 +28,17 @@ async function getProfile(req, res) {
 async function getById(req, res) {
     try {
         const { tenantId } = req.validated.params;
-        const { role } = req.user;
-        const isStaff = role !== 'TENANT';
-        
-        // TENANT can only view their own profile
-        if (!isStaff) {
-            const profile = await tenantService.getProfile(req.user.userId, false);
+        if (req.user.role === 'TENANT') {
+            const profile = await tenantService.getProfile(req.user.userId, req.user);
             if (profile.tenant_id !== tenantId) {
                 return res.status(403).json({ error: 'Cannot view other tenant profiles' });
             }
             return res.json(profile);
         }
-        
-        const tenant = await tenantService.getById(tenantId, true);
+        const tenant = await tenantService.getById(tenantId, req.user);
         res.json(tenant);
     } catch (error) {
-        if (error.message === 'Tenant not found') {
+        if (error.message === 'Tenant not found' || error.message === 'Tenant profile not found') {
             return res.status(404).json({ error: error.message });
         }
         res.status(500).json({ error: error.message });
@@ -46,21 +48,12 @@ async function getById(req, res) {
 async function updateProfile(req, res) {
     try {
         const { tenantId } = req.validated.params;
-        const data = req.validated.body;
-        const { role } = req.user;
-        const isStaff = role !== 'TENANT';
-        
-        // TENANT can only update their own profile
-        if (!isStaff) {
-            const profile = await tenantService.getProfile(req.user.userId, false);
-            if (profile.tenant_id !== tenantId) {
-                return res.status(403).json({ error: 'Cannot update other tenant profiles' });
-            }
-        }
-        
-        const updated = await tenantService.updateProfile(tenantId, data, isStaff);
+        const updated = await tenantService.updateProfile(tenantId, req.validated.body, req.user);
         res.json(updated);
     } catch (error) {
+        if (error.message === 'Tenant portal is read-only') {
+            return res.status(403).json({ error: error.message });
+        }
         if (error.message === 'Tenant not found') {
             return res.status(404).json({ error: error.message });
         }
@@ -74,11 +67,7 @@ async function updateProfile(req, res) {
 async function assignBed(req, res) {
     try {
         const { tenantId } = req.validated.params;
-        const { bedId } = req.validated.body;
-        const { userId, role } = req.user;
-        const encryptionKey = process.env.MASTER_KEY;
-        
-        const result = await tenantService.assignBed(tenantId, bedId, userId, role, encryptionKey);
+        const result = await tenantService.assignBed(tenantId, req.validated.body, req.user);
         res.status(201).json({
             message: 'Tenant assigned to bed successfully',
             bed: result.bed,
@@ -86,10 +75,13 @@ async function assignBed(req, res) {
             contract: result.contract
         });
     } catch (error) {
-        if (error.message.includes('not available') || error.message.includes('not found')) {
+        if (error.code === '23505' || error.message.includes('not available') || error.message.includes('already assigned')) {
             return res.status(409).json({ error: error.message });
         }
-        if (error.message.includes('not eligible') || error.message.includes('already assigned') || error.message.includes('not active')) {
+        if (error.message.includes('not found')) {
+            return res.status(404).json({ error: error.message });
+        }
+        if (error.message.includes('not active') || error.message.includes('positive') || error.message.includes('non-negative')) {
             return res.status(400).json({ error: error.message });
         }
         res.status(500).json({ error: error.message });
@@ -99,16 +91,19 @@ async function assignBed(req, res) {
 async function vacateBed(req, res) {
     try {
         const { tenantId } = req.validated.params;
-        const { userId, role } = req.user;
-        const encryptionKey = process.env.MASTER_KEY;
-        
-        const result = await tenantService.vacateBed(tenantId, userId, role, encryptionKey);
+        const result = await tenantService.vacateBed(tenantId, req.user);
         res.json({
-            message: 'Tenant vacated bed successfully',
+            message: 'Move-out cleared successfully',
             bed: result.bed,
-            tenant: result.tenant
+            tenant: result.tenant,
+            contract: result.contract,
+            refundAmount: result.refundAmount,
+            newStatus: result.newStatus
         });
     } catch (error) {
+        if (error.message.includes('Pay-before-leave')) {
+            return res.status(409).json({ error: error.message });
+        }
         if (error.message.includes('not assigned') || error.message.includes('not found')) {
             return res.status(404).json({ error: error.message });
         }
@@ -116,14 +111,56 @@ async function vacateBed(req, res) {
     }
 }
 
+async function forceMoveOut(req, res) {
+    try {
+        const { tenantId } = req.validated.params;
+        const reason = req.validated.body?.reason || '';
+        const result = await tenantService.forceMoveOut(tenantId, reason, req.user);
+        res.json({
+            message: 'Forced move-out completed',
+            tenant: result.tenant,
+            newStatus: result.newStatus,
+            refundAmount: result.refundAmount,
+            remainingDebt: result.remainingDebt
+        });
+    } catch (error) {
+        if (error.message.includes('not found') || error.message.includes('active contract')) {
+            return res.status(404).json({ error: error.message });
+        }
+        res.status(500).json({ error: error.message });
+    }
+}
+
+async function settleFlaggedDebt(req, res) {
+    try {
+        const { tenantId } = req.validated.params;
+        const result = await tenantService.settleFlaggedDebt(tenantId, req.user);
+        res.json({
+            message: 'Flagged debt settled and cleared',
+            tenant: result.tenant,
+            settledStatements: result.settledStatements,
+            newStatus: result.newStatus
+        });
+    } catch (error) {
+        if (error.message.includes('not found')) {
+            return res.status(404).json({ error: error.message });
+        }
+        if (error.message.includes('not flagged')) {
+            return res.status(409).json({ error: error.message });
+        }
+        res.status(500).json({ error: error.message });
+    }
+}
+
 async function getAll(req, res) {
     try {
-        const { limit = 100, offset = 0, status } = req.query;
-        const tenants = await tenantService.getAll({ 
-            limit: parseInt(limit), 
-            offset: parseInt(offset),
-            status
-        });
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+        const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+        const status = req.query.status;
+        if (status && !['ACTIVE', 'MOVED_OUT', 'FLAGGED_DEBT'].includes(status)) {
+            return res.status(400).json({ error: 'Invalid status filter' });
+        }
+        const tenants = await tenantService.getAll({ limit, offset, status }, req.user);
         res.json(tenants);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -133,14 +170,15 @@ async function getAll(req, res) {
 async function getByBed(req, res) {
     try {
         const { bedId } = req.validated.params;
-        const { role } = req.user;
-        const isStaff = role !== 'TENANT';
-        const tenant = await tenantService.getByBed(bedId, isStaff);
+        const tenant = await tenantService.getByBed(bedId, req.user);
         if (!tenant) {
             return res.status(404).json({ error: 'No tenant assigned to this bed' });
         }
         res.json(tenant);
     } catch (error) {
+        if (error.message === 'Forbidden') {
+            return res.status(403).json({ error: 'Cannot view other tenant profiles' });
+        }
         res.status(500).json({ error: error.message });
     }
 }
@@ -151,9 +189,13 @@ module.exports = {
     updateProfile,
     assignBed,
     vacateBed,
+    forceMoveOut,
+    settleFlaggedDebt,
     getAll,
     getByBed,
     validateUpdateProfile,
     validateTenantId,
-    validateAssignBed
+    validateBedIdParam,
+    validateAssignBed,
+    validateForceMoveOut
 };

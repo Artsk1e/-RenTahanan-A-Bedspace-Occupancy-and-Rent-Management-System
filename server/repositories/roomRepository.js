@@ -1,5 +1,5 @@
 // server/repositories/roomRepository.js
-// Room data access: CRUD, capacity, active rooms
+// Room data access: CRUD, capacity, active rooms (pure ERD schema)
 
 const BaseRepository = require('./baseRepository');
 
@@ -12,9 +12,6 @@ class RoomRepository extends BaseRepository {
         return 'room_id';
     }
 
-    /**
-     * Get all active rooms (for tenant viewing).
-     */
     async findActive({ limit = 100, offset = 0 } = {}, client = null) {
         const sql = `
             SELECT room_id, room_number, type, capacity, floor_level, status, created_at
@@ -27,20 +24,18 @@ class RoomRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, [limit, offset]);
             return result.rows;
         }
-        const result = await this.query(sql, [limit, offset]);
-        return result;
+        return this.query(sql, [limit, offset]);
     }
 
-    /**
-     * Get room with bed count summary.
-     */
     async findWithBedSummary(roomId, client = null) {
         const sql = `
             SELECT
                 r.room_id, r.room_number, r.type, r.capacity, r.floor_level, r.status,
-                COUNT(b.bed_id) as total_beds,
-                COUNT(CASE WHEN b.status = 'VACANT' THEN 1 END) as vacant_beds,
-                COUNT(CASE WHEN b.status = 'OCCUPIED' THEN 1 END) as occupied_beds
+                COUNT(b.bed_id)::int AS total_beds,
+                COUNT(CASE WHEN b.status = 'VACANT' THEN 1 END)::int AS vacant_beds,
+                COUNT(CASE WHEN b.status = 'OCCUPIED' THEN 1 END)::int AS occupied_beds,
+                COUNT(CASE WHEN b.status = 'OVERDUE' THEN 1 END)::int AS overdue_beds,
+                COUNT(CASE WHEN b.status = 'UNAVAILABLE' THEN 1 END)::int AS unavailable_beds
             FROM rooms r
             LEFT JOIN beds b ON b.room_id = r.room_id
             WHERE r.room_id = $1
@@ -50,13 +45,21 @@ class RoomRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, [roomId]);
             return result.rows[0] || null;
         }
-        const result = await this.query(sql, [roomId]);
-        return result[0] || null;
+        const rows = await this.query(sql, [roomId]);
+        return rows[0] || null;
     }
 
-    /**
-     * Create new room.
-     */
+    async countActiveContractsInRoom(roomId, client) {
+        const sql = `
+            SELECT COUNT(*)::int AS count
+            FROM contracts c
+            JOIN beds b ON b.bed_id = c.bed_id
+            WHERE b.room_id = $1 AND c.status = 'ACTIVE'
+        `;
+        const result = await this.queryWithClient(client, sql, [roomId]);
+        return result.rows[0]?.count || 0;
+    }
+
     async create({ roomNumber, type, capacity, floorLevel, status = 'ACTIVE' }, client = null) {
         const sql = `
             INSERT INTO rooms (room_number, type, capacity, floor_level, status)
@@ -68,13 +71,10 @@ class RoomRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, params);
             return result.rows[0];
         }
-        const result = await this.query(sql, params);
-        return result[0];
+        const rows = await this.query(sql, params);
+        return rows[0];
     }
 
-    /**
-     * Update room (staff only).
-     */
     async update(roomId, data, client = null) {
         const allowedFields = ['room_number', 'type', 'capacity', 'floor_level', 'status'];
         const setClauses = [];
@@ -83,7 +83,7 @@ class RoomRepository extends BaseRepository {
 
         for (const [key, value] of Object.entries(data)) {
             const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
-            if (allowedFields.includes(snakeKey)) {
+            if (allowedFields.includes(snakeKey) && value !== undefined) {
                 setClauses.push(`${snakeKey} = $${paramIndex}`);
                 params.push(value);
                 paramIndex++;
@@ -103,28 +103,34 @@ class RoomRepository extends BaseRepository {
             const result = await this.queryWithClient(client, sql, params);
             return result.rows[0] || null;
         }
-        const result = await this.query(sql, params);
-        return result[0] || null;
+        const rows = await this.query(sql, params);
+        return rows[0] || null;
     }
 
-    /**
-     * Delete room (only if no beds/tenants).
-     */
     async delete(roomId, client = null) {
-        // Check for existing beds first
-        const bedCheck = await this.queryWithClient(client || await this.pool.connect(),
-            `SELECT COUNT(*) as count FROM beds WHERE room_id = $1`, [roomId]);
-        if (bedCheck.rows[0].count > 0) {
-            throw new Error('Cannot delete room with existing beds');
-        }
+        const checkSql = `SELECT COUNT(*)::int AS count FROM beds WHERE room_id = $1`;
+        const deleteSql = `DELETE FROM rooms WHERE room_id = $1 RETURNING room_id`;
 
-        const sql = `DELETE FROM rooms WHERE room_id = $1 RETURNING room_id`;
         if (client) {
-            const result = await this.queryWithClient(client, sql, [roomId]);
+            const bedCheck = await this.queryWithClient(client, checkSql, [roomId]);
+            if (bedCheck.rows[0].count > 0) {
+                throw new Error('Cannot delete room with existing beds');
+            }
+            const result = await this.queryWithClient(client, deleteSql, [roomId]);
             return result.rows[0] || null;
         }
-        const result = await this.query(sql, [roomId]);
-        return result[0] || null;
+
+        const localClient = await this.pool.connect();
+        try {
+            const bedCheck = await localClient.query(checkSql, [roomId]);
+            if (bedCheck.rows[0].count > 0) {
+                throw new Error('Cannot delete room with existing beds');
+            }
+            const result = await localClient.query(deleteSql, [roomId]);
+            return result.rows[0] || null;
+        } finally {
+            localClient.release();
+        }
     }
 }
 

@@ -1,13 +1,19 @@
 // server/services/contractService.js
-// Contract business logic: lifecycle, termination, billing generation
+// Contract business logic: lifecycle, termination, billing coordination (pure ERD + RLS)
 
-const { 
-    ContractRepository, 
-    TenantRepository, 
-    BedRepository, 
-    BillingRepository 
+const {
+    ContractRepository,
+    TenantRepository,
+    BedRepository,
+    BillingRepository
 } = require('../repositories');
-const { withTransaction } = require('../utils/transaction');
+const { withRls, resolveTenantIdForUser } = require('../utils/transaction');
+
+function addMonthsIso(dateStr, months) {
+    const d = new Date(`${dateStr}T00:00:00Z`);
+    d.setUTCMonth(d.getUTCMonth() + months);
+    return d.toISOString().slice(0, 10);
+}
 
 class ContractService {
     constructor(pool) {
@@ -17,104 +23,130 @@ class ContractService {
         this.billingRepo = new BillingRepository(pool);
     }
 
-    async getActiveByTenant(tenantId) {
-        return this.contractRepo.findActiveByTenantId(tenantId);
+    async getActiveByTenant(tenantId, userContext = {}) {
+        return withRls(userContext, async (client) => {
+            if (userContext.role === 'TENANT') {
+                const ownTenantId = await resolveTenantIdForUser(client, userContext.userId);
+                if (!ownTenantId || ownTenantId !== Number(tenantId)) {
+                    throw new Error('Forbidden');
+                }
+            }
+            return this.contractRepo.findActiveByTenantId(tenantId, client);
+        });
     }
 
-    async getActiveByBed(bedId) {
-        return this.contractRepo.findActiveByBedId(bedId);
+    async getActiveByBed(bedId, userContext = {}) {
+        return withRls(userContext, async (client) => {
+            const contract = await this.contractRepo.findActiveByBedId(bedId, client);
+            if (!contract) return null;
+            if (userContext.role === 'TENANT') {
+                const ownTenantId = await resolveTenantIdForUser(client, userContext.userId);
+                if (!ownTenantId || contract.tenant_id !== ownTenantId) {
+                    throw new Error('Forbidden');
+                }
+            }
+            return contract;
+        });
     }
 
-    async getById(contractId) {
-        const contract = await this.contractRepo.findWithDetails(contractId);
-        if (!contract) {
-            throw new Error('Contract not found');
+    async getById(contractId, userContext = {}) {
+        return withRls(userContext, async (client) => {
+            const contract = await this.contractRepo.findWithDetails(contractId, client);
+            if (!contract) {
+                throw new Error('Contract not found');
+            }
+            return contract;
+        });
+    }
+
+    async getAllActive({ limit = 100, offset = 0, includeHistory = false } = {}, userContext = {}) {
+        return withRls(userContext, (client) =>
+            includeHistory
+                ? this.contractRepo.findAll({ limit, offset }, client)
+                : this.contractRepo.findAllActive({ limit, offset }, client)
+        );
+    }
+
+    async updateActiveRatesByRoomType({ quad, double, single }, userContext = {}) {
+        if (userContext.role !== 'OWNER') {
+            throw new Error('Forbidden');
         }
-        return contract;
+        const q = Number(quad);
+        const d = Number(double);
+        const s = Number(single);
+        if (!Number.isFinite(q) || q <= 0 || !Number.isFinite(d) || d <= 0 || !Number.isFinite(s) || s <= 0) {
+            throw new Error('All room rates must be positive numbers');
+        }
+        return withRls(userContext, (client) =>
+            this.contractRepo.updateActiveRatesByRoomType({ quad: q, double: d, single: s }, client)
+        );
     }
 
-    async getAllActive({ limit = 100, offset = 0 } = {}) {
-        return this.contractRepo.findAllActive({ limit, offset });
-    }
+    async create({
+        tenantId,
+        bedId,
+        monthlyRate,
+        advanceRentPaid = 0,
+        depositPaid = 0,
+        startDate,
+        endDate,
+        signatureBase64 = null
+    }, userContext = {}) {
+        if (monthlyRate <= 0) {
+            throw new Error('Monthly rate must be positive');
+        }
+        if (advanceRentPaid < 0 || depositPaid < 0) {
+            throw new Error('Advance rent and deposit must be non-negative');
+        }
 
-    async create({ tenantId, bedId, monthlyRate, advanceRentPaid = 1, depositPaid = 1 }, userId, role, encryptionKey) {
-        return withTransaction(async (client) => {
-            // Set RLS context
-            await this.contractRepo.setRlsContext(client, { userId, role, encryptionKey });
-            await this.tenantRepo.setRlsContext(client, { userId, role, encryptionKey });
-            await this.bedRepo.setRlsContext(client, { userId, role, encryptionKey });
-            await this.billingRepo.setRlsContext(client, { userId, role, encryptionKey });
+        const effectiveStart = startDate || new Date().toISOString().slice(0, 10);
+        const effectiveEnd = endDate || addMonthsIso(effectiveStart, 6);
 
-            // Validate tenant
+        return withRls(userContext, async (client) => {
+            // Canonical lock order: tenant FIRST, then bed
             const tenant = await this.tenantRepo.lockForUpdate(client, tenantId);
             if (!tenant || tenant.status !== 'ACTIVE') {
                 throw new Error('Tenant not found or not active');
             }
 
-            // Validate bed
-            const bed = await this.bedRepo.lockForAssignment(client, bedId);
-            if (!bed || bed.status !== 'VACANT') {
-                throw new Error('Bed not available');
-            }
-
-            // Check no existing active contract for tenant
             const existingContract = await this.contractRepo.findActiveByTenantId(tenantId, client);
             if (existingContract) {
                 throw new Error('Tenant already has an active contract');
             }
 
-            // Check no existing active contract for bed
+            const bed = await this.bedRepo.lockForAssignment(client, bedId);
+            if (!bed || bed.status !== 'VACANT') {
+                throw new Error('Bed not available');
+            }
+
             const bedContract = await this.contractRepo.findActiveByBedId(bedId, client);
             if (bedContract) {
                 throw new Error('Bed already has an active contract');
             }
 
-            // Validate amounts
-            if (monthlyRate <= 0) {
-                throw new Error('Monthly rate must be positive');
-            }
-            if (advanceRentPaid < 0 || depositPaid < 0) {
-                throw new Error('Advance rent and deposit must be non-negative');
-            }
+            const contract = await this.contractRepo.create(
+                {
+                    tenantId,
+                    bedId,
+                    createdByUserId: userContext.userId || null,
+                    monthlyRate,
+                    advanceRentPaid,
+                    depositPaid,
+                    startDate: effectiveStart,
+                    endDate: effectiveEnd,
+                    signatureBase64,
+                    status: 'ACTIVE'
+                },
+                client
+            );
 
-            // Create contract
-            const contract = await this.contractRepo.create(client, {
-                tenantId,
-                bedId,
-                monthlyRate,
-                advanceRentPaid,
-                depositPaid,
-                startDate: new Date(),
-                status: 'ACTIVE'
-            });
-
-            // Assign bed to tenant
-            await this.bedRepo.assignTenant(client, bedId, tenantId);
-            await this.tenantRepo.assignBed(client, tenantId, bedId);
-
-            // Generate first billing statement
-            const dueDate = this.calculateDueDate();
-            await this.billingRepo.create(client, {
-                contractId: contract.contract_id,
-                billingDate: new Date(),
-                amountDue: monthlyRate,
-                dueDate,
-                advanceRentApplied: advanceRentPaid,
-                status: 'UNPAID'
-            });
-
+            await this.bedRepo.updateStatus(bedId, 'OCCUPIED', client);
             return contract;
         });
     }
 
-    async terminate(contractId, userId, role, encryptionKey) {
-        return withTransaction(async (client) => {
-            // Set RLS context
-            await this.contractRepo.setRlsContext(client, { userId, role, encryptionKey });
-            await this.tenantRepo.setRlsContext(client, { userId, role, encryptionKey });
-            await this.bedRepo.setRlsContext(client, { userId, role, encryptionKey });
-
-            // Lock contract
+    async terminate(contractId, userContext = {}) {
+        return withRls(userContext, async (client) => {
             const contract = await this.contractRepo.lockForUpdate(client, contractId);
             if (!contract) {
                 throw new Error('Contract not found');
@@ -123,35 +155,19 @@ class ContractService {
                 throw new Error('Contract is not active');
             }
 
-            // Lock tenant
-            const tenant = await this.tenantRepo.lockForUpdate(client, contract.tenant_id);
-            if (!tenant) {
-                throw new Error('Tenant not found');
-            }
+            await this.tenantRepo.lockForUpdate(client, contract.tenant_id);
+            await this.bedRepo.lockForAssignment(client, contract.bed_id);
 
-            // Lock bed
-            if (contract.bed_id) {
-                await this.bedRepo.lockForAssignment(client, contract.bed_id);
-            }
+            const today = new Date().toISOString().slice(0, 10);
+            const terminated = await this.contractRepo.terminate(client, contractId, today);
+            await this.bedRepo.updateStatus(contract.bed_id, 'VACANT', client);
 
-            // Terminate contract
-            const terminated = await this.contractRepo.terminate(client, contractId, new Date());
+            const openStatements = await this.billingRepo.findOpenByTenantId(contract.tenant_id, client);
+            const nextStatus = openStatements.length > 0 ? 'FLAGGED_DEBT' : 'MOVED_OUT';
+            await this.tenantRepo.updateStatus(client, contract.tenant_id, nextStatus);
 
-            // Vacate bed
-            if (contract.bed_id) {
-                await this.bedRepo.vacate(client, contract.bed_id);
-                await this.tenantRepo.vacateBed(client, contract.tenant_id);
-            }
-
-            return terminated;
+            return { ...terminated, tenantStatus: nextStatus };
         });
-    }
-
-    calculateDueDate() {
-        const date = new Date();
-        date.setMonth(date.getMonth() + 1);
-        date.setDate(1);
-        return date;
     }
 }
 

@@ -4,7 +4,7 @@
 const BaseRepository = require('./baseRepository');
 
 const VALID_ENTITY_TYPES = ['users', 'rooms', 'beds', 'tenants', 'contracts', 'billing_statements', 'payments'];
-const VALID_ACTIONS = ['INSERT', 'UPDATE', 'DELETE'];
+const VALID_ACTIONS = ['INSERT', 'UPDATE', 'DELETE', 'RULES_ACKNOWLEDGED'];
 
 class AuditRepository extends BaseRepository {
     constructor(pool) {

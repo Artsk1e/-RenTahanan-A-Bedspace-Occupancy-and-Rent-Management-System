@@ -1,28 +1,20 @@
 // server/routes/billing.js
 const express = require('express');
 const router = express.Router();
-const { 
-    getOverdue, getMonthlyRevenue, getByTenant, generateMonthly, applyPenalties,
+const {
+    getAll, getOverdue, getMonthlyRevenue, getByTenant, generateMonthly, checkOverdue, applyPenalties,
     validateGenerateMonthly, validateApplyPenalties, validateTenantId, validateMonth
 } = require('../controllers/billingController');
 const { authenticateToken, requireRole } = require('../middleware/auth');
 
-// All routes require authentication
 router.use(authenticateToken);
 
-// GET /api/billing/overdue - Staff: overdue statements
+router.get('/', requireRole('OWNER', 'CARETAKER'), getAll);
 router.get('/overdue', requireRole('OWNER', 'CARETAKER'), getOverdue);
-
-// GET /api/billing/revenue?month=YYYY-MM - Staff: revenue report
-router.get('/revenue', validateMonth, requireRole('OWNER', 'CARETAKER'), getMonthlyRevenue);
-
-// GET /api/billing/tenant/:tenantId - Staff or self
-router.get('/tenant/:tenantId', validateTenantId, requireRole('OWNER', 'CARETAKER', 'TENANT'), getByTenant);
-
-// POST /api/billing/generate-monthly - Staff: batch generate monthly statements
-router.post('/generate-monthly', validateGenerateMonthly, requireRole('OWNER', 'CARETAKER'), generateMonthly);
-
-// POST /api/billing/apply-penalties - Staff: add penalty to overdue
-router.post('/apply-penalties', validateApplyPenalties, requireRole('OWNER', 'CARETAKER'), applyPenalties);
+router.get('/revenue', requireRole('OWNER', 'CARETAKER'), validateMonth, getMonthlyRevenue);
+router.get('/tenant/:tenantId', requireRole('OWNER', 'CARETAKER', 'TENANT'), validateTenantId, getByTenant);
+router.post('/generate-monthly', requireRole('OWNER', 'CARETAKER'), validateGenerateMonthly, generateMonthly);
+router.post('/check-overdue', requireRole('OWNER', 'CARETAKER'), checkOverdue);
+router.post('/apply-penalties', requireRole('OWNER', 'CARETAKER'), validateApplyPenalties, applyPenalties);
 
 module.exports = router;

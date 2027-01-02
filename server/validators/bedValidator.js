@@ -3,17 +3,25 @@
 
 const { z } = require('zod');
 
+const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
 const createBedSchema = z.object({
     body: z.object({
         roomId: z.number().int().positive(),
-        bedCode: z.string().regex(/^R[0-9]{3}-[A-Z]$/)
+        bedCode: z.string().trim().regex(/^R[0-9]{3}-[A-Z]$/)
     })
 });
 
 const assignTenantSchema = z.object({
     body: z.object({
         bedId: z.number().int().positive(),
-        tenantId: z.number().int().positive()
+        tenantId: z.number().int().positive(),
+        monthlyRate: z.number().positive(),
+        advanceRentPaid: z.number().min(0).optional().default(0),
+        depositPaid: z.number().min(0).optional().default(0),
+        startDate: z.string().regex(isoDateRegex).optional(),
+        endDate: z.string().regex(isoDateRegex).optional(),
+        signatureBase64: z.string().max(500000).optional()
     })
 });
 

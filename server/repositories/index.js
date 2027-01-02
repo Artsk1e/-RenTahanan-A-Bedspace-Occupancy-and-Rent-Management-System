@@ -9,6 +9,7 @@ const ContractRepository = require('./contractRepository');
 const BillingRepository = require('./billingRepository');
 const PaymentRepository = require('./paymentRepository');
 const AuditRepository = require('./auditRepository');
+const NotificationRepository = require('./notificationRepository');
 
 module.exports = {
     UserRepository,
@@ -18,5 +19,6 @@ module.exports = {
     ContractRepository,
     BillingRepository,
     PaymentRepository,
-    AuditRepository
+    AuditRepository,
+    NotificationRepository
 };

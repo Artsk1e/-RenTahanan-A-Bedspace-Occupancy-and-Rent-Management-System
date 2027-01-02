@@ -1,18 +1,30 @@
 // server/controllers/contractController.js
 // Contract HTTP handlers
 
-const contractService = require('../services/contractService');
-const { validateCreateContract, validateTerminateContract, validateContractId } = require('../validators/contractValidator');
+const pool = require('../config/db');
+const ContractService = require('../services/contractService');
+const {
+    validateCreateContract,
+    validateTerminateContract,
+    validateContractId,
+    validateTenantIdParam,
+    validateBedIdParam
+} = require('../validators/contractValidator');
+
+const contractService = new ContractService(pool);
 
 async function getActiveByTenant(req, res) {
     try {
         const { tenantId } = req.validated.params;
-        const contract = await contractService.getActiveByTenant(tenantId);
+        const contract = await contractService.getActiveByTenant(tenantId, req.user);
         if (!contract) {
             return res.status(404).json({ error: 'No active contract found for this tenant' });
         }
         res.json(contract);
     } catch (error) {
+        if (error.message === 'Forbidden') {
+            return res.status(403).json({ error: 'Cannot view other tenant contracts' });
+        }
         res.status(500).json({ error: error.message });
     }
 }
@@ -20,12 +32,15 @@ async function getActiveByTenant(req, res) {
 async function getActiveByBed(req, res) {
     try {
         const { bedId } = req.validated.params;
-        const contract = await contractService.getActiveByBed(bedId);
+        const contract = await contractService.getActiveByBed(bedId, req.user);
         if (!contract) {
             return res.status(404).json({ error: 'No active contract found for this bed' });
         }
         res.json(contract);
     } catch (error) {
+        if (error.message === 'Forbidden') {
+            return res.status(403).json({ error: 'Cannot view other tenant contracts' });
+        }
         res.status(500).json({ error: error.message });
     }
 }
@@ -33,7 +48,7 @@ async function getActiveByBed(req, res) {
 async function getById(req, res) {
     try {
         const { contractId } = req.validated.params;
-        const contract = await contractService.getById(contractId);
+        const contract = await contractService.getById(contractId, req.user);
         res.json(contract);
     } catch (error) {
         if (error.message === 'Contract not found') {
@@ -45,27 +60,48 @@ async function getById(req, res) {
 
 async function getAllActive(req, res) {
     try {
-        const { limit = 100, offset = 0 } = req.query;
-        const contracts = await contractService.getAllActive({ 
-            limit: parseInt(limit), 
-            offset: parseInt(offset) 
-        });
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+        const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+        const includeHistory = req.query.all === 'true';
+        const contracts = await contractService.getAllActive({ limit, offset, includeHistory }, req.user);
         res.json(contracts);
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
 }
 
+async function updateRates(req, res) {
+    try {
+        const { quad, double, single } = req.body || {};
+        const updated = await contractService.updateActiveRatesByRoomType(
+            { quad, double, single },
+            req.user
+        );
+        res.json({
+            message: 'Active contract rates updated',
+            updatedCount: updated.length,
+            contracts: updated
+        });
+    } catch (error) {
+        if (error.message === 'Forbidden') {
+            return res.status(403).json({ error: 'Only the owner can update contract rates' });
+        }
+        if (error.message.includes('positive')) {
+            return res.status(400).json({ error: error.message });
+        }
+        res.status(500).json({ error: error.message });
+    }
+}
+
 async function create(req, res) {
     try {
-        const data = req.validated.body;
-        const { userId, role } = req.user;
-        const encryptionKey = process.env.MASTER_KEY;
-        
-        const contract = await contractService.create(data, userId, role, encryptionKey);
+        const contract = await contractService.create(req.validated.body, req.user);
         res.status(201).json(contract);
     } catch (error) {
-        if (error.message.includes('not found') || error.message.includes('not active') || error.message.includes('already has') || error.message.includes('not available') || error.message.includes('positive') || error.message.includes('non-negative')) {
+        if (error.code === '23505' || error.message.includes('already has') || error.message.includes('not available')) {
+            return res.status(409).json({ error: error.message });
+        }
+        if (error.message.includes('not found') || error.message.includes('not active') || error.message.includes('positive') || error.message.includes('non-negative')) {
             return res.status(400).json({ error: error.message });
         }
         res.status(500).json({ error: error.message });
@@ -75,16 +111,13 @@ async function create(req, res) {
 async function terminate(req, res) {
     try {
         const { contractId } = req.validated.params;
-        const { userId, role } = req.user;
-        const encryptionKey = process.env.MASTER_KEY;
-        
-        const result = await contractService.terminate(contractId, userId, role, encryptionKey);
+        const result = await contractService.terminate(contractId, req.user);
         res.json({ message: 'Contract terminated successfully', contract: result });
     } catch (error) {
         if (error.message === 'Contract not found') {
             return res.status(404).json({ error: error.message });
         }
-        if (error.message.includes('not active') || error.message.includes('not found')) {
+        if (error.message.includes('not active')) {
             return res.status(400).json({ error: error.message });
         }
         res.status(500).json({ error: error.message });
@@ -96,9 +129,12 @@ module.exports = {
     getActiveByBed,
     getById,
     getAllActive,
+    updateRates,
     create,
     terminate,
     validateCreateContract,
     validateTerminateContract,
-    validateContractId
+    validateContractId,
+    validateTenantIdParam,
+    validateBedIdParam
 };

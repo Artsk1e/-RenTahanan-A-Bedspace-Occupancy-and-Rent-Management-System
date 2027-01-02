@@ -3,18 +3,37 @@
 
 const { z } = require('zod');
 
+const isoDateRegex = /^\d{4}-\d{2}-\d{2}$/;
+
 const processPaymentSchema = z.object({
     body: z.object({
         billingStatementId: z.number().int().positive(),
         amount: z.number().positive(),
-        orNumber: z.string().optional(),
-        remarks: z.string().max(500).optional()
+        orNumber: z.string().trim().min(1, 'Official Receipt (OR) number is required').max(50),
+        signatureVerified: z.literal(true, {
+            errorMap: () => ({ message: 'Tenant acknowledgement of cash payment and OR is required' })
+        }),
+        paymentDate: z.string().regex(isoDateRegex).optional(),
+        remarks: z.string().trim().max(500).optional()
+    })
+});
+
+const advancePaymentSchema = z.object({
+    body: z.object({
+        tenantId: z.number().int().positive(),
+        monthsCount: z.number().int().min(1).max(6),
+        orNumber: z.string().trim().min(1, 'Official Receipt (OR) number is required').max(45),
+        signatureVerified: z.literal(true, {
+            errorMap: () => ({ message: 'Tenant acknowledgement of advance payment and OR is required' })
+        }),
+        paymentDate: z.string().regex(isoDateRegex).optional(),
+        remarks: z.string().trim().max(500).optional()
     })
 });
 
 const orNumberSchema = z.object({
     params: z.object({
-        orNumber: z.string().min(1)
+        orNumber: z.string().trim().min(1)
     })
 });
 
@@ -32,21 +51,30 @@ const tenantIdSchema = z.object({
 
 const filterSchema = z.object({
     query: z.object({
-        startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-        endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-        limit: z.string().regex(/^\d+$/).transform(Number).optional().default('100'),
-        offset: z.string().regex(/^\d+$/).transform(Number).optional().default('0')
+        startDate: z.string().regex(isoDateRegex).optional(),
+        endDate: z.string().regex(isoDateRegex).optional(),
+        limit: z.string().regex(/^\d+$/).default('100').transform(Number),
+        offset: z.string().regex(/^\d+$/).default('0').transform(Number)
     })
 });
 
 const monthSchema = z.object({
     query: z.object({
-        month: z.string().regex(/^\d{4}-\d{2}$/).optional() // YYYY-MM format
+        month: z.string().regex(/^\d{4}-\d{2}$/).optional()
     })
 });
 
 function validateProcessPayment(req, res, next) {
     const result = processPaymentSchema.safeParse(req);
+    if (!result.success) {
+        return res.status(400).json({ error: 'Validation failed', details: result.error.flatten() });
+    }
+    req.validated = result.data;
+    next();
+}
+
+function validateAdvancePayment(req, res, next) {
+    const result = advancePaymentSchema.safeParse(req);
     if (!result.success) {
         return res.status(400).json({ error: 'Validation failed', details: result.error.flatten() });
     }
@@ -101,6 +129,7 @@ function validateMonth(req, res, next) {
 
 module.exports = {
     validateProcessPayment,
+    validateAdvancePayment,
     validateOrNumber,
     validateStatementId,
     validateTenantId,
