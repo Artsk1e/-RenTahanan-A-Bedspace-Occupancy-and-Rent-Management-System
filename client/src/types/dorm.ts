@@ -170,8 +170,11 @@ export interface ActivityLog {
   actor_label: string;
   action: string;
   entity_type: string;
+  entity_id?: string;
   old_value: string;
   new_value: string;
+  old_data?: Record<string, unknown> | null;
+  new_data?: Record<string, unknown> | null;
   details: string;
   created_at: string;
   // Structured fields so the audit never depends on parsing prose (NFR-13).

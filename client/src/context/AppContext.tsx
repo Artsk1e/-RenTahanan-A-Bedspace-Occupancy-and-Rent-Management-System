@@ -1557,14 +1557,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           const mappedPayment = mapPayment(res.payment);
           if (!mappedPayment.bed_code) mappedPayment.bed_code = payload.bed_code;
           const mappedStmt = res.statement ? mapBillingStatement(res.statement) : null;
+          if (mappedStmt && !mappedStmt.bed_code) mappedStmt.bed_code = payload.bed_code;
           const matchedTenant = tenants.find((t) => t.id === payload.tenant_id);
+          const remainingBalance =
+            typeof res.remainingBalance === 'number' && Number.isFinite(res.remainingBalance)
+              ? res.remainingBalance
+              : Math.max(0, getTenantUnpaidTotal(payload.tenant_id) - Number(payload.amount_paid));
           if (currentUser) await hydrateWorkspace(currentUser);
           return {
             ok: true,
             payment: mappedPayment,
             statement: mappedStmt,
             tenant: matchedTenant,
-            remainingBalance: Number(res.remainingBalance ?? 0),
+            remainingBalance,
           };
         } catch (err) {
           return {
@@ -1731,7 +1736,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         remainingBalance: remainingAfter,
       };
     },
-    [requireRole, billingStatements, payments, tenants, currentUser, appendLog, hydrateWorkspace]
+    [requireRole, billingStatements, payments, tenants, currentUser, appendLog, hydrateWorkspace, getTenantUnpaidTotal]
   );
 
   const recordAdvanceRentPayment = useCallback(
