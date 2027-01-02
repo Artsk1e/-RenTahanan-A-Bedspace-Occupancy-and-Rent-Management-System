@@ -11,7 +11,7 @@ const processPaymentSchema = z.object({
         amount: z.number().positive(),
         orNumber: z.string().trim().min(1, 'Official Receipt (OR) number is required').max(50),
         signatureVerified: z.literal(true, {
-            errorMap: () => ({ message: 'Tenant acknowledgement of cash payment and OR is required' })
+            error: 'Tenant acknowledgement of cash payment and OR is required'
         }),
         paymentDate: z.string().regex(isoDateRegex).optional(),
         remarks: z.string().trim().max(500).optional()
@@ -24,7 +24,7 @@ const advancePaymentSchema = z.object({
         monthsCount: z.number().int().min(1).max(6),
         orNumber: z.string().trim().min(1, 'Official Receipt (OR) number is required').max(45),
         signatureVerified: z.literal(true, {
-            errorMap: () => ({ message: 'Tenant acknowledgement of advance payment and OR is required' })
+            error: 'Tenant acknowledgement of advance payment and OR is required'
         }),
         paymentDate: z.string().regex(isoDateRegex).optional(),
         remarks: z.string().trim().max(500).optional()

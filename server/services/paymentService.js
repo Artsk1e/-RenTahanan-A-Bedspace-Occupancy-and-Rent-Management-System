@@ -248,7 +248,7 @@ class PaymentService {
                     },
                     client
                 );
-                createdPayments.push(pay);
+                createdPayments.push({ ...pay, bed_code: contract.bed_code });
             }
 
             if (tenant.user_id) {
@@ -265,10 +265,24 @@ class PaymentService {
                 );
             }
 
+            let nextMonth = cursorMonth + 1;
+            let nextYear = cursorYear;
+            if (nextMonth >= 12) {
+                nextMonth = 0;
+                nextYear += 1;
+            }
+            const nextLastDay = new Date(Date.UTC(nextYear, nextMonth + 1, 0)).getUTCDate();
+            const nextUnpaidMonth = `${MONTH_NAMES[nextMonth]} ${nextYear}`;
+            const nextDueDate = `${nextYear}-${String(nextMonth + 1).padStart(2, '0')}-${String(Math.min(anchorDay, nextLastDay)).padStart(2, '0')}`;
+
             return {
                 baseOrNumber: cleanOr,
                 totalPaid: rate * monthsCount,
                 coveredMonths,
+                coveredUntil: coveredMonths[coveredMonths.length - 1] || null,
+                nextUnpaidMonth,
+                nextDueDate,
+                remainingBalance: 0,
                 statements: createdStatements,
                 payments: createdPayments
             };

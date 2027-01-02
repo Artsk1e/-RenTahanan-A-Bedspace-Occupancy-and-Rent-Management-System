@@ -113,20 +113,20 @@ All changes strictly follow the pure ERD and Class Diagram with zero schema edit
 
 ---
 
-## 5. Phase 3 — End-to-End Smoke Test & Real Data Readiness (Next)
+## 5. Phase 3 — End-to-End Smoke Test & Real Data Readiness ✅ Completed (2027-01-02)
 
 ### Required `server/.env` Keys (Names Only — Never Commit Values)
 - `DATABASE_URL` — Must start with `DATABASE_URL=` and use Supabase's **IPv4 Session Pooler** URI on port `5432` (not `6543`, and not direct IPv6 `db.<ref>.supabase.co` on IPv4-only networks). Recommended role: `rentahanan_app.<project-ref>` (preserves RLS least-privilege).
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
+- `SUPABASE_URL` *(optional for PostgreSQL smoke testing; used only by `supabaseStorage.js`)*
+- `SUPABASE_SERVICE_ROLE_KEY` *(optional for PostgreSQL smoke testing; used only by `supabaseStorage.js`)*
 - `JWT_SECRET`
-- `PORT` (default `5000` to match Vite proxy)
+- `PORT` (set `5000` to match Vite proxy)
 - `MASTER_KEY` (base64 key used by `encrypt_tenant_pii()` and `tenants_pii_*` decryption views)
 
 ### Start Commands
 ```bash
 # Terminal 1 — Backend (port 5000)
-node server/server.js
+PORT=5000 node server/server.js
 
 # Terminal 2 — Frontend (port 3000, proxies /api → localhost:5000)
 npm run dev --prefix client
@@ -141,26 +141,42 @@ find server -maxdepth 3 -name "*.js" ! -path "*/node_modules/*" -exec node --che
 npm run lint --prefix client && npm run build --prefix client
 ```
 
-### Smoke-Test Checklist (Use 1–2 Dummy Boarders First!)
-- [ ] Backend logs confirm Supabase PostgreSQL connected (no `ENETUNREACH`, no `password authentication failed`, no `SASL` error).
-- [ ] Log in as `owner_evelyn` and verify `50` rooms + `100` vacant beds load.
-- [ ] Add a test caretaker account in Owner Settings → Accounts, then log in as that caretaker.
-- [ ] Sign up Dummy Boarder 1 (2-step signup + house rules) — verify same-name signup auto-suffixes (`-2`).
-- [ ] Log in as Dummy Boarder 1 → verify read-only portal, rules already acknowledged, notifications delete works.
-- [ ] Assign Dummy Boarder 1 to a vacant bed with touch signature — verify bed flips to `OCCUPIED` and double-booking is blocked (`409`).
-- [ ] Generate monthly bill (`POST /api/billing/generate-monthly`).
-- [ ] Record exact cash payment with OR number — verify duplicate OR is rejected (`409`) and receipt prints cleanly.
-- [ ] Record advance rent (1–6 months) — verify blocked when unpaid/overdue bills exist, succeeds when clear.
-- [ ] Run **Check Overdue** (`POST /api/billing/check-overdue`) and verify warning count / eviction date.
-- [ ] Test normal move-out clearance (pay-before-leave rule) on Dummy Boarder 1.
-- [ ] Test Owner forced move-out + `FLAGGED_DEBT` re-registration blacklist + settle debt on Dummy Boarder 2.
-- [ ] Confirm Owner Audit Log records triggers properly without PII leaks.
-- [ ] Only **after** every box passes, delete dummy test records and enter real Evelyn Lady's Dormitory data.
+### Smoke-Test Checklist (37/37 Live API Checks Passed via Vite `/api` Proxy → Express → Supabase `rentahanan_app`)
+- [x] Backend logs confirm Supabase PostgreSQL connected via IPv4 Session Pooler (`rentahanan_app.hseedaysdtldwisgkcok`, port `5432`, PostgreSQL `17.12`, no `ENETUNREACH`/`SASL`/auth error).
+- [x] Log in as `owner_evelyn` and verify `50` rooms + `100` vacant beds load.
+- [x] Add a test caretaker account (`smoke_caretaker`), log in as that caretaker, and verify RBAC (`rooms` readable, `PATCH /api/contracts/rates` → `403`, `POST /api/tenants/:id/force-move-out` → `403`).
+- [x] Sign up Dummy Boarder 1 (2-step signup + house rules) — verify duplicate username returns `409` and `-2` suffix succeeds for Dummy Boarder 2.
+- [x] Log in as Dummy Boarder 1 → verify strictly read-only portal + IDOR blocks (`403`), `rulesAcknowledged: true`, decrypted PII, and notifications read/single-delete/delete-all work under RLS.
+- [x] Assign Dummy Boarder 1 to `R201-A` with >100 KB touch signature — verify bed flips to `OCCUPIED`, `"Bed Assigned"` notification arrives, and double-booking bed/tenant is blocked (`409`).
+- [x] Generate monthly bill (`POST /api/billing/generate-monthly`) — returns `createdCount` and readable `billingMonth` (`January 2027`), flat-rate `₱5,000.00`.
+- [x] Record exact cash payment with OR number — verify partial (`400`), overpay (`400`), unchecked signature (`400` Zod v4 message), duplicate OR (`409`), and accurate `recorded_by_role`.
+- [x] Record advance rent (1–6 months) — verify blocked (`409`) when `UNPAID`/`OVERDUE` bills exist, succeeds when clear with receipt metadata (`coveredMonths`, `coveredUntil`, `nextUnpaidMonth`, `nextDueDate`, `bed_code`).
+- [x] Run **Check Overdue** (`POST /api/billing/check-overdue`) — verified `markedCount`, `overdue_warning_count = 1`, `eviction_eligible_date = due_date + 3 months` (`2027-04-01`), bed `OVERDUE`, and notifications.
+- [x] Test normal move-out clearance (pay-before-leave rule `409` when owed; clears when `₱0` unpaid: `MOVED_OUT`, `COMPLETED`, `R201-A` → `VACANT`, `₱5,000` deposit refundable) on Dummy Boarder 1.
+- [x] Test Owner forced move-out (`₱1,000` deposit offset → `₱4,000` remaining debt, `FLAGGED_DEBT`, bill stays `OVERDUE`, `R202-A` → `VACANT`) + `FLAGGED_DEBT` re-registration blacklist (`403`) + settle debt (`MOVED_OUT`) on Dummy Boarder 2.
+- [x] Confirm Owner Audit Log records triggers across tables (`beds`, `billing_statements`, `contracts`, `payments`, `tenants`, `users`, `RULES_ACKNOWLEDGED`) with accurate `role` and **0** PII/hash leaks.
+- [x] Dummy test records deleted (`users: 2`, `rooms: 50`, `beds: 100` all `VACANT`, `tenants/contracts/billing_statements/payments/notifications: 0`; `activity_logs` immutable for `rentahanan_app`, currently `50` rows — optional `TRUNCATE activity_logs RESTART IDENTITY;` in Supabase SQL Editor if you want a 0-row audit log).
+
+### Phase 3 Fixes Applied
+- **Backend (`server/`):**
+  1. `server/server.js`: raised `express.json` / `express.urlencoded` limits to `1mb` so touch signatures (`signatureBase64`) never hit `413 Payload Too Large`.
+  2. `server/validators/paymentValidator.js`: updated Zod v4 `z.literal(true, { error: ... })` (replaced deprecated `errorMap`).
+  3. `server/services/contractService.js`: added `room.status === 'ACTIVE'` guard and `"Bed Assigned"` tenant notification in `create()` to match `BedService.assignTenant()`.
+  4. `server/repositories/auditRepository.js` & `server/repositories/paymentRepository.js`: included `u.role` in audit logs and `u.role AS recorded_by_role` in payment queries.
+  5. `server/services/billingService.js` & `server/services/paymentService.js`: returned `createdCount` + readable `billingMonth` on monthly billing generation, and `bed_code`, `coveredUntil`, `nextUnpaidMonth`, `nextDueDate`, and `remainingBalance` on advance rent.
+  6. `server/middleware/auth.js`: changed invalid/expired JWT response from `403` to `401` so client auto-logout fires.
+- **Live Supabase SQL Patch (Zero ERD Changes):**
+  - Executed `ALTER FUNCTION public.encrypt_tenant_pii() SET search_path = public, extensions;` because Supabase installs `pgcrypto` in `extensions`.
+
+### Live Browser UI Verification Note
+- Landing (`/`) and Login (`/login`) screens rendered cleanly on `http://localhost:3000` with zero app errors (minor cosmetic `404` on `/favicon.ico`). Automated login submission inside the sandboxed browser subagent was blocked by the sandbox proxy (`403`), while identical `POST http://localhost:3000/api/auth/login` requests with browser `Origin`/`Referer`/`Sec-Fetch-*` headers returned `200 OK` JSON directly through Vite → Express → Supabase.
 
 ---
 
-## 6. Resume Prompt for Cloud Session
+## 6. Phase 4 — Ready for Real Evelyn Lady's Dormitory Data ✅
 
-Copy-paste this into a new session to pick up Phase 3 cleanly:
+All Phase 1–3 gates passed with the pure 9-table ERD intact and Migration 006 NOT applied. **Before onboarding real tenants:**
+1. Rotate `rentahanan_app`'s password and `MASTER_KEY` if you used dev/shared values (older docs/SQL files in the repo contain legacy dev credentials). Keep `MASTER_KEY` identical between local `server/.env` and any cloud deployment once real boarder records exist.
+2. *(Optional)* Run `TRUNCATE activity_logs RESTART IDENTITY;` in Supabase SQL Editor to clear the 50 smoke-test audit rows.
+3. Update `server/security/02_p0_column_encryption.sql` if re-initializing from scratch so `encrypt_tenant_pii()` includes `SET search_path = public, extensions;`.
 
-> Read `docs/CLIENT_SERVER_INTEGRATION_PLAN.md` and `AGENTS.md`. Phases 1 (backend alignment) and 2 (client ERD alignment + live API wiring) are already implemented and verified (`tsc --noEmit` + `vite build` + backend syntax pass). Do NOT change the ERD/Class Diagram and do NOT run Migration 006. Help me run Phase 3: verify live Supabase connectivity, execute the smoke-test checklist with 1–2 dummy boarders, fix any runtime bugs discovered, and confirm when we are ready to input real dormitory data. Always ask explicit permission before any `git commit` or `git push`.

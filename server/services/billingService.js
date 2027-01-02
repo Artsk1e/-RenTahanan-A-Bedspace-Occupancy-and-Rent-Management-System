@@ -96,11 +96,17 @@ class BillingService {
                 results.push(statement);
             }
 
+            const MONTH_NAMES = [
+                'January', 'February', 'March', 'April', 'May', 'June',
+                'July', 'August', 'September', 'October', 'November', 'December'
+            ];
+
             return {
                 generated: results.length,
+                createdCount: results.length,
                 skipped,
                 statements: results,
-                billingMonth: billingDate.slice(0, 7)
+                billingMonth: `${MONTH_NAMES[monthIndex]} ${year}`
             };
         });
     }

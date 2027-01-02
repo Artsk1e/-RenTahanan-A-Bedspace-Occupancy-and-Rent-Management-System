@@ -62,13 +62,15 @@ class PaymentRepository extends BaseRepository {
     async findByOrNumber(orNumber, client = null) {
         const sql = `
             SELECT p.*, bs.contract_id, bs.billing_date, DATE_TRUNC('month', bs.billing_date) AS billing_month,
-                   t.first_name, t.last_name, b.bed_code, r.room_number
+                   t.first_name, t.last_name, b.bed_code, r.room_number,
+                   u.role AS recorded_by_role
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
             JOIN contracts c ON c.contract_id = bs.contract_id
             JOIN tenants t ON t.tenant_id = c.tenant_id
             JOIN beds b ON b.bed_id = c.bed_id
             JOIN rooms r ON r.room_id = b.room_id
+            LEFT JOIN users u ON u.user_id = p.logged_by_user_id
             WHERE p.or_number = $1
         `;
         if (client) {
@@ -95,12 +97,14 @@ class PaymentRepository extends BaseRepository {
     async findByTenantId(tenantId, { limit = 100, offset = 0 } = {}, client = null) {
         const sql = `
             SELECT p.*, DATE_TRUNC('month', bs.billing_date) AS billing_month,
-                   bs.amount_due, b.bed_code, r.room_number
+                   bs.amount_due, b.bed_code, r.room_number,
+                   u.role AS recorded_by_role
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
             JOIN contracts c ON c.contract_id = bs.contract_id
             JOIN beds b ON b.bed_id = c.bed_id
             JOIN rooms r ON r.room_id = b.room_id
+            LEFT JOIN users u ON u.user_id = p.logged_by_user_id
             WHERE c.tenant_id = $1
             ORDER BY p.payment_date DESC, p.payment_id DESC
             LIMIT $2 OFFSET $3
@@ -134,13 +138,15 @@ class PaymentRepository extends BaseRepository {
     async findAll({ startDate, endDate, limit = 100, offset = 0 } = {}, client = null) {
         let sql = `
             SELECT p.*, DATE_TRUNC('month', bs.billing_date) AS billing_month, bs.amount_due,
-                   t.first_name, t.last_name, b.bed_code, r.room_number
+                   t.first_name, t.last_name, b.bed_code, r.room_number,
+                   u.role AS recorded_by_role
             FROM payments p
             JOIN billing_statements bs ON bs.billing_statement_id = p.billing_statement_id
             JOIN contracts c ON c.contract_id = bs.contract_id
             JOIN tenants t ON t.tenant_id = c.tenant_id
             JOIN beds b ON b.bed_id = c.bed_id
             JOIN rooms r ON r.room_id = b.room_id
+            LEFT JOIN users u ON u.user_id = p.logged_by_user_id
             WHERE 1=1
         `;
         const params = [];

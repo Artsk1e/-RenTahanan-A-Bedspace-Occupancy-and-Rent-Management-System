@@ -51,7 +51,7 @@ class AuditRepository extends BaseRepository {
         const offsetIdx = params.length;
 
         const sql = `
-            SELECT al.log_id, al.user_id, u.username, al.action, al.entity_type,
+            SELECT al.log_id, al.user_id, u.username, u.role, al.action, al.entity_type,
                    al.entity_id, al.old_value, al.new_value, al.created_at
             FROM activity_logs al
             LEFT JOIN users u ON u.user_id = al.user_id

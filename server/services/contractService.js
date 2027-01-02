@@ -5,7 +5,9 @@ const {
     ContractRepository,
     TenantRepository,
     BedRepository,
-    BillingRepository
+    RoomRepository,
+    BillingRepository,
+    NotificationRepository
 } = require('../repositories');
 const { withRls, resolveTenantIdForUser } = require('../utils/transaction');
 
@@ -20,7 +22,9 @@ class ContractService {
         this.contractRepo = new ContractRepository(pool);
         this.tenantRepo = new TenantRepository(pool);
         this.bedRepo = new BedRepository(pool);
+        this.roomRepo = new RoomRepository(pool);
         this.billingRepo = new BillingRepository(pool);
+        this.notifRepo = new NotificationRepository(pool);
     }
 
     async getActiveByTenant(tenantId, userContext = {}) {
@@ -124,6 +128,11 @@ class ContractService {
                 throw new Error('Bed already has an active contract');
             }
 
+            const room = await this.roomRepo.findById(bed.room_id, client);
+            if (!room || room.status !== 'ACTIVE') {
+                throw new Error('Room is not active');
+            }
+
             const contract = await this.contractRepo.create(
                 {
                     tenantId,
@@ -141,6 +150,21 @@ class ContractService {
             );
 
             await this.bedRepo.updateStatus(bedId, 'OCCUPIED', client);
+
+            if (tenant.user_id) {
+                await this.notifRepo.create(
+                    {
+                        userId: tenant.user_id,
+                        title: 'Bed Assigned',
+                        message: `You have been assigned to Room ${room.room_number}, Bed ${bed.bed_code} starting ${effectiveStart}.`,
+                        type: 'SYSTEM',
+                        linkedEntityType: 'contracts',
+                        linkedEntityId: contract.contract_id
+                    },
+                    client
+                );
+            }
+
             return contract;
         });
     }
