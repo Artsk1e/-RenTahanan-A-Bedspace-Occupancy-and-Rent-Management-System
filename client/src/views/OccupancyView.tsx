@@ -411,7 +411,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               {occupancyPct}%
             </p>
             <p className="tabular-nums mt-1.5 text-[13px] font-normal text-[#57534E]">
-              {totalOccupiedCount} of {totalBeds} beds occupied ({overdueCount} overdue)
+              {totalOccupiedCount} of {totalBeds} beds occupied
             </p>
           </div>
           {unavailableCount > 0 && (
@@ -1311,7 +1311,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 <section className="rounded-2xl bg-[#F6F3EA]/80 border border-[#1C1917]/[0.08] p-4 space-y-3">
                   <div className="border-b border-[#1C1917]/[0.06] pb-2">
                     <h4 className="text-[13px] font-bold uppercase tracking-[0.04em] text-[#1C1917]">
-                      Check-in &amp; Financial Terms
+                      Check-in and Financial Terms
                     </h4>
                   </div>
 
@@ -1606,7 +1606,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       }}
                       className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#EFE9DA] px-5 text-[14px] font-semibold text-[#1C1917] transition-colors hover:bg-[#EBDDB8] active:scale-[0.98]"
                     >
-                      View Tenant History &amp; Ledger
+                      View Tenant History and Ledger
                     </button>
                   )}
                 </div>

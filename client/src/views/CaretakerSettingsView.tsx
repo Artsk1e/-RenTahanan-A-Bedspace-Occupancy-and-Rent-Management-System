@@ -109,7 +109,7 @@ export const CaretakerSettingsView: React.FC = () => {
               </span>
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-semibold text-[#1C1917]">
-                  House Rules &amp; Regulations
+                  House Rules and Regulations
                 </p>
                 <p className="truncate text-[12px] font-normal text-[#57534E]">
                   Dormitory guidelines and resident policies
@@ -130,7 +130,7 @@ export const CaretakerSettingsView: React.FC = () => {
               </span>
               <div className="min-w-0">
                 <p className="truncate text-[14px] font-semibold text-[#1C1917]">
-                  Privacy Policy &amp; About
+                  Privacy Policy and About
                 </p>
                 <p className="truncate text-[12px] font-normal text-[#57534E]">
                   Data privacy and RenTahanan system info

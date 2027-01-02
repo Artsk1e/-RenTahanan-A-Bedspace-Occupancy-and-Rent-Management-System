@@ -802,7 +802,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         id: `notif-${Date.now()}-staff`,
         target_roles: [UserRole.OWNER, UserRole.CARETAKER],
         title: 'New Boarder Registration',
-        message: `${newTenant.first_name} ${newTenant.last_name} created a boarder account and awaits on-site bed assignment & contract signing.`,
+        message: `${newTenant.first_name} ${newTenant.last_name} created a boarder account and awaits on-site bed assignment and contract signing.`,
         category: 'SIGNUP',
         is_read: false,
         created_at: now,
@@ -1580,7 +1580,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!payload.signature_verified) {
         return {
           ok: false,
-          error: 'Please check the confirmation that the tenant confirmed cash payment & OR issuance.',
+          error: 'Please check the confirmation that the tenant confirmed cash payment and OR issuance.',
         };
       }
 

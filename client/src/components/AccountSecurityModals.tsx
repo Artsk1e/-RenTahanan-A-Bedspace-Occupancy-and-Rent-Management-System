@@ -263,7 +263,7 @@ export const PrivacyAboutModal: React.FC<{
           </span>
           <div>
             <h2 className="text-[17px] font-semibold leading-tight text-[#1C1917]">
-              Privacy &amp; About
+              Privacy and About
             </h2>
             <p className="mt-0.5 text-[12.5px] text-[#57534E]">
               Evelyn Lady&rsquo;s Dormitory
@@ -322,7 +322,7 @@ export const PrivacyAboutModal: React.FC<{
             <div className="flex items-center justify-between gap-3">
               <dt className="text-[#57534E]">System</dt>
               <dd className="text-right font-medium text-[#1C1917]">
-                Bedspace Occupancy &amp; Rent Ledger
+                Bedspace Occupancy and Rent Ledger
               </dd>
             </div>
             <div className="flex items-center justify-between gap-3">

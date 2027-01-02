@@ -47,7 +47,7 @@ export const TenantSettingsView: React.FC = () => {
       <section className="overflow-hidden rounded-2xl bg-[#FFFFFF] text-left shadow-xs">
         <div className="border-b border-[#1C1917]/[0.06] px-4 py-3">
           <h2 className="text-[14px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-            Account &amp; Policies
+            Account and Policies
           </h2>
         </div>
         <div className="divide-y divide-[#1C1917]/[0.06]">
@@ -83,7 +83,7 @@ export const TenantSettingsView: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <p className="text-[14px] font-semibold leading-snug text-[#1C1917]">
-                  House Rules &amp; Regulations
+                  House Rules and Regulations
                 </p>
                 <p className="text-[12.5px] font-normal text-[#57534E]">
                   {DORMITORY_NAME} guidelines
@@ -104,7 +104,7 @@ export const TenantSettingsView: React.FC = () => {
               </div>
               <div className="min-w-0">
                 <p className="text-[14px] font-semibold leading-snug text-[#1C1917]">
-                  Privacy Policy &amp; About
+                  Privacy Policy and About
                 </p>
                 <p className="text-[12.5px] font-normal text-[#57534E]">
                   Data privacy notice and app info
