@@ -76,6 +76,9 @@ async function update(req, res) {
         const room = await roomService.update(roomId, req.validated.body, req.user);
         res.json(room);
     } catch (error) {
+        if (error.message.startsWith('Forbidden')) {
+            return res.status(403).json({ error: error.message });
+        }
         if (error.message === 'Room not found') {
             return res.status(404).json({ error: error.message });
         }

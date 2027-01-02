@@ -126,6 +126,9 @@ async function terminate(req, res) {
         const result = await contractService.terminate(contractId, req.user);
         res.json({ message: 'Contract terminated successfully', contract: result });
     } catch (error) {
+        if (error.message.startsWith('Forbidden')) {
+            return res.status(403).json({ error: error.message });
+        }
         if (error.message === 'Contract not found') {
             return res.status(404).json({ error: error.message });
         }

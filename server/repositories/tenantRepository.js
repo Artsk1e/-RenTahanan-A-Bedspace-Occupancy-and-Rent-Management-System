@@ -89,7 +89,7 @@ class TenantRepository extends BaseRepository {
 
     async update(tenantId, data, { isStaff = false } = {}, client = null) {
         const allowedFields = isStaff
-            ? ['first_name', 'last_name', 'contact_number', 'emergency_contact', 'status']
+            ? ['first_name', 'last_name', 'contact_number', 'emergency_contact']
             : [];
 
         const setClauses = [];

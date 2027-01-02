@@ -47,7 +47,10 @@ class TenantService {
         if (userContext.role === 'TENANT') {
             throw new Error('Tenant portal is read-only');
         }
-        const allowedStaff = ['firstName', 'lastName', 'contactNumber', 'emergencyContact', 'status'];
+        if (data && Object.prototype.hasOwnProperty.call(data, 'status') && data.status !== undefined) {
+            throw new Error('Forbidden: Tenant status cannot be changed via profile update');
+        }
+        const allowedStaff = ['firstName', 'lastName', 'contactNumber', 'emergencyContact'];
         const hasValidField = Object.keys(data).some((key) => allowedStaff.includes(key));
         if (!hasValidField) {
             throw new Error('No valid fields to update');
@@ -91,19 +94,27 @@ class TenantService {
             await this.contractRepo.lockForUpdate(client, contract.contract_id);
 
             const openStatements = await this.billingRepo.findOpenByTenantId(tenantId, client);
-            let remainingDeposit = Number(contract.deposit_paid || 0);
-            let remainingDebt = 0;
+            let remainingDepositCents = Math.round(Number(contract.deposit_paid || 0) * 100);
+            let remainingDebtCents = 0;
 
             for (const stmt of openStatements) {
-                const due = Number(stmt.amount_due);
-                if (remainingDeposit >= due) {
-                    remainingDeposit -= due;
+                const dueCents = Math.round(Number(stmt.amount_due) * 100);
+                if (remainingDepositCents >= dueCents) {
+                    remainingDepositCents -= dueCents;
                     await this.billingRepo.markPaid(client, stmt.billing_statement_id);
+                } else if (remainingDepositCents > 0) {
+                    const reducedDueCents = dueCents - remainingDepositCents;
+                    const reducedDue = (reducedDueCents / 100).toFixed(2);
+                    await this.billingRepo.updateAmountDue(client, stmt.billing_statement_id, reducedDue);
+                    remainingDebtCents += reducedDueCents;
+                    remainingDepositCents = 0;
                 } else {
-                    remainingDebt += due - remainingDeposit;
-                    remainingDeposit = 0;
+                    remainingDebtCents += dueCents;
                 }
             }
+
+            const remainingDeposit = remainingDepositCents / 100;
+            const remainingDebt = remainingDebtCents / 100;
 
             const today = new Date().toISOString().slice(0, 10);
             await this.contractRepo.terminate(client, contract.contract_id, today);

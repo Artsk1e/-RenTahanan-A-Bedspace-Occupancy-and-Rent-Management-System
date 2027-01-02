@@ -14,8 +14,7 @@ const updateProfileSchema = z.object({
         firstName: z.string().trim().min(1).max(100).optional(),
         lastName: z.string().trim().min(1).max(100).optional(),
         contactNumber: z.string().trim().regex(phoneRegex, 'Contact number must be 10-15 digits').optional(),
-        emergencyContact: z.string().trim().regex(phoneRegex, 'Emergency contact must be 10-15 digits').optional(),
-        status: z.enum(['ACTIVE', 'MOVED_OUT', 'FLAGGED_DEBT']).optional()
+        emergencyContact: z.string().trim().regex(phoneRegex, 'Emergency contact must be 10-15 digits').optional()
     }).refine(data => Object.keys(data).length > 0, 'At least one field required')
 });
 
@@ -56,6 +55,11 @@ const forceMoveOutSchema = z.object({
 });
 
 function validateUpdateProfile(req, res, next) {
+    if (req.body && Object.prototype.hasOwnProperty.call(req.body, 'status')) {
+        return res.status(403).json({
+            error: 'Tenant status cannot be modified directly; use lifecycle or debt-settlement endpoints'
+        });
+    }
     const result = updateProfileSchema.safeParse(req);
     if (!result.success) {
         return res.status(400).json({ error: 'Validation failed', details: result.error.flatten() });

@@ -200,6 +200,9 @@ class ContractService {
     }
 
     async terminate(contractId, userContext = {}) {
+        if (userContext.role !== 'OWNER') {
+            throw new Error('Forbidden: Only the owner can terminate contracts');
+        }
         return withRls(userContext, async (client) => {
             const contract = await this.contractRepo.lockForUpdate(client, contractId);
             if (!contract) {

@@ -51,7 +51,7 @@ async function updateProfile(req, res) {
         const updated = await tenantService.updateProfile(tenantId, req.validated.body, req.user);
         res.json(updated);
     } catch (error) {
-        if (error.message === 'Tenant portal is read-only') {
+        if (error.message === 'Tenant portal is read-only' || error.message.startsWith('Forbidden')) {
             return res.status(403).json({ error: error.message });
         }
         if (error.message === 'Tenant not found') {
