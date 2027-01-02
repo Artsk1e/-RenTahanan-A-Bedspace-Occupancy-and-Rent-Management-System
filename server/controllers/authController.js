@@ -98,13 +98,16 @@ async function registerTenant(req, res) {
             });
 
             // Flagged-debt blacklist check (prevent re-registration while owing exit debt)
+            const normalizedPhone = String(contactNumber || '').replace(/\D/g, '');
             const flaggedRes = await client.query(
-                `SELECT tenant_id FROM tenants
-                 WHERE LOWER(first_name) = LOWER($1)
-                   AND LOWER(last_name) = LOWER($2)
-                   AND status = 'FLAGGED_DEBT'
+                `SELECT tenant_id FROM tenants_pii_staff
+                 WHERE status = 'FLAGGED_DEBT'
+                   AND (
+                       (LOWER(first_name) = LOWER($1) AND LOWER(last_name) = LOWER($2))
+                       OR ($3 <> '' AND LENGTH($3) >= 7 AND regexp_replace(COALESCE(contact_number, ''), '\\D', '', 'g') = $3)
+                   )
                  LIMIT 1`,
-                [firstName, lastName]
+                [firstName, lastName, normalizedPhone]
             );
             if (flaggedRes.rows.length > 0) {
                 const err = new Error('Account cannot be registered due to an unsettled exit balance. Please contact the dormitory office.');

@@ -100,7 +100,14 @@ async function assignTenant(req, res) {
         if (error.message.includes('not found')) {
             return res.status(404).json({ error: error.message });
         }
-        if (error.message.includes('not active') || error.message.includes('positive') || error.message.includes('non-negative')) {
+        if (
+            error.message.includes('not active') ||
+            error.message.includes('flagged debt') ||
+            error.message.includes('not eligible') ||
+            error.message.includes('unpaid or overdue') ||
+            error.message.includes('positive') ||
+            error.message.includes('non-negative')
+        ) {
             return res.status(400).json({ error: error.message });
         }
         res.status(500).json({ error: error.message });

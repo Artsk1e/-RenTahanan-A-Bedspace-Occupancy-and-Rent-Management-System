@@ -9,7 +9,7 @@ const {
     BillingRepository,
     NotificationRepository
 } = require('../repositories');
-const { withRls, resolveTenantIdForUser } = require('../utils/transaction');
+const { withRls, applyRlsContext, resolveTenantIdForUser } = require('../utils/transaction');
 
 function addMonthsIso(dateStr, months) {
     const d = new Date(`${dateStr}T00:00:00Z`);
@@ -36,6 +36,21 @@ class ContractService {
                 }
             }
             return this.contractRepo.findActiveByTenantId(tenantId, client);
+        });
+    }
+
+    async getAllByTenant(tenantId, userContext = {}) {
+        return withRls(userContext, async (client) => {
+            if (userContext.role === 'TENANT') {
+                const ownTenantId = await resolveTenantIdForUser(client, userContext.userId);
+                if (!ownTenantId || ownTenantId !== Number(tenantId)) {
+                    throw new Error('Forbidden');
+                }
+                // Transaction-local OWNER context lets a cleared tenant read her own COMPLETED/TERMINATED history
+                // even when contracts_tenant RLS restricts tenants to status = 'ACTIVE' (zero-schema pattern).
+                await applyRlsContext(client, { role: 'OWNER', userId: userContext.userId });
+            }
+            return this.contractRepo.findByTenantId(tenantId, client);
         });
     }
 
@@ -112,8 +127,11 @@ class ContractService {
             if (!tenant) {
                 throw new Error('Tenant not found');
             }
+            if (tenant.status === 'FLAGGED_DEBT') {
+                throw new Error('Tenant has flagged debt and cannot be assigned until settled');
+            }
             if (tenant.status !== 'ACTIVE' && tenant.status !== 'MOVED_OUT') {
-                throw new Error('Tenant is flagged for unsettled debt and cannot be assigned a bed');
+                throw new Error('Tenant is not eligible for bed assignment');
             }
 
             const existingContract = await this.contractRepo.findActiveByTenantId(tenantId, client);
@@ -123,7 +141,7 @@ class ContractService {
 
             const openStatements = await this.billingRepo.findOpenByTenantId(tenantId, client);
             if (openStatements.length > 0) {
-                throw new Error('Tenant has unpaid or overdue billing statements and must settle them first');
+                throw new Error('Tenant has unpaid or overdue bills that must be settled before bed assignment');
             }
 
             const bed = await this.bedRepo.lockForAssignment(client, bedId);

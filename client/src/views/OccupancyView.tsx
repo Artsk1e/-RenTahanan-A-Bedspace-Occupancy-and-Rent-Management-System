@@ -68,6 +68,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     updateRoomStatus,
     toggleBedAvailability,
     assignBedWithContract,
+    getTenantUnpaidTotal,
     setSelectedTenantForHistory,
     setActiveTab,
   } = useApp();
@@ -299,7 +300,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     [beds, pickerBedId]
   );
 
-  // Boarders registered online (Pending) or previously moved out with ₱0 owed (Returning)
+  // Eligible boarders: Pending (new ACTIVE signup awaiting bed) or Returning (MOVED_OUT with ₱0 unpaid).
   const activeTenantIds = useMemo(() => {
     const set = new Set<string>();
     for (const c of contracts) {
@@ -310,14 +311,24 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
 
   const unassignedBoarders = useMemo(
     () =>
-      tenants.filter(
-        (t) =>
-          !t.bed_id &&
-          !activeTenantIds.has(t.id) &&
-          (t.status === TenantStatus.ACTIVE ||
-            (t.status === TenantStatus.MOVED_OUT && (t.unpaid_balance ?? 0) === 0))
-      ),
-    [tenants, activeTenantIds]
+      tenants
+        .filter(
+          (t) =>
+            !t.bed_id &&
+            !activeTenantIds.has(t.id) &&
+            (t.status === TenantStatus.ACTIVE || t.status === TenantStatus.MOVED_OUT) &&
+            (t.unpaid_balance ?? 0) <= 0 &&
+            getTenantUnpaidTotal(t.id) <= 0
+        )
+        .sort((a, b) => {
+          const rankA = a.status === TenantStatus.ACTIVE ? 0 : 1;
+          const rankB = b.status === TenantStatus.ACTIVE ? 0 : 1;
+          if (rankA !== rankB) return rankA - rankB;
+          return `${a.first_name} ${a.last_name}`.localeCompare(
+            `${b.first_name} ${b.last_name}`
+          );
+        }),
+    [tenants, activeTenantIds, getTenantUnpaidTotal]
   );
 
   const selectedBoarder = useMemo(
@@ -1304,11 +1315,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       <option value="">
                         {unassignedBoarders.length
                           ? 'Select a boarder…'
-                          : 'No registered boarders awaiting a bed'}
+                          : 'No eligible pending or returning boarders'}
                       </option>
                       {unassignedBoarders.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.first_name} {t.last_name} · {t.status === TenantStatus.MOVED_OUT ? 'Returning' : 'Pending'} · {t.contact_number}
+                          {t.first_name} {t.last_name} —{' '}
+                          {t.status === TenantStatus.MOVED_OUT ? 'Returning' : 'Pending'} ·{' '}
+                          {t.contact_number}
                         </option>
                       ))}
                     </select>
