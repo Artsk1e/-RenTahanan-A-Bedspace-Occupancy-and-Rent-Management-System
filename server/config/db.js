@@ -1,7 +1,11 @@
 // server/config/db.js
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
+
+// Return PostgreSQL DATE (OID 1082) as raw 'YYYY-MM-DD' string so local timezones (e.g. UTC+8)
+// never shift calendar dates backward by one day during JSON serialization.
+types.setTypeParser(1082, (val) => val);
 
 const connectionString = process.env.DATABASE_URL;
 

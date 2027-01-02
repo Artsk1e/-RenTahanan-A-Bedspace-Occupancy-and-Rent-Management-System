@@ -1215,10 +1215,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   // Shared computation so preview and generation never disagree.
-  // Anchored to dormBillingCycle so one tenant paying advance rent never skips
-  // intermediate months for the rest of the dormitory.
+  // Respects contract start_date and check-in advance_rent_paid prepaid months.
   const computeNextBillingTarget = useCallback(() => {
     const activeContracts = contracts.filter((c) => c.status === 'ACTIVE');
+
+    const isEligibleForCycle = (c: Contract, year: number, monthIndex: number, cycleLabel: string): boolean => {
+      if (billingStatements.some((b) => b.contract_id === c.id && b.billing_month === cycleLabel)) {
+        return false;
+      }
+      if (c.start_date && c.start_date.length >= 10) {
+        const [sy, sm] = c.start_date.slice(0, 7).split('-').map(Number);
+        const startTotalMonths = sy * 12 + (sm - 1);
+        const targetTotalMonths = year * 12 + monthIndex;
+        // Skip future move-ins that have not started yet
+        if (targetTotalMonths < startTotalMonths) return false;
+        // Skip months already covered by check-in advance_rent_paid
+        const prepaidMonths =
+          c.monthly_rate > 0 && c.advance_rent_paid > 0
+            ? Math.floor(c.advance_rent_paid / c.monthly_rate)
+            : 0;
+        if (prepaidMonths > 0 && targetTotalMonths < startTotalMonths + prepaidMonths) {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    if (!IS_DEMO_MODE) {
+      // Live mode always targets the current Asia/Manila calendar month (matching backend generateMonthly)
+      const [yStr, mStr] = getTodayIsoDate().split('-');
+      const targetYear = Number(yStr);
+      const targetMonthIndex = Number(mStr) - 1;
+      const targetCycle = buildBillingCycle(targetYear, targetMonthIndex);
+      const pending = activeContracts.filter((c) =>
+        isEligibleForCycle(c, targetYear, targetMonthIndex, targetCycle.label)
+      );
+      return { targetCycle, targetYear, targetMonthIndex, pending };
+    }
 
     let cursorYear = dormBillingCycle.year;
     let cursorMonthIndex = dormBillingCycle.monthIndex;
@@ -1226,11 +1259,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     if (activeContracts.length > 0) {
       for (let step = 0; step < 24; step += 1) {
-        const hasUnbilled = activeContracts.some(
-          (c) =>
-            !billingStatements.some(
-              (b) => b.contract_id === c.id && b.billing_month === targetCycle.label
-            )
+        const hasUnbilled = activeContracts.some((c) =>
+          isEligibleForCycle(c, cursorYear, cursorMonthIndex, targetCycle.label)
         );
         if (hasUnbilled) break;
         cursorMonthIndex += 1;
@@ -1242,11 +1272,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    const pending = activeContracts.filter(
-      (c) =>
-        !billingStatements.some(
-          (b) => b.contract_id === c.id && b.billing_month === targetCycle.label
-        )
+    const pending = activeContracts.filter((c) =>
+      isEligibleForCycle(c, cursorYear, cursorMonthIndex, targetCycle.label)
     );
 
     return { targetCycle, targetYear: cursorYear, targetMonthIndex: cursorMonthIndex, pending };

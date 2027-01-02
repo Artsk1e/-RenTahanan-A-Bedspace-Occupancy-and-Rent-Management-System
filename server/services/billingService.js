@@ -55,14 +55,25 @@ class BillingService {
 
     async generateMonthly(userContext = {}) {
         return withRls(userContext, async (client) => {
-            const now = new Date();
-            const year = now.getUTCFullYear();
-            const monthIndex = now.getUTCMonth();
-            const monthNum = monthIndex + 1;
-            const billingDate = `${year}-${String(monthNum).padStart(2, '0')}-01`;
+            // Use Asia/Manila (UTC+8) calendar date so midnight PHT never drifts into the previous month
+            const manilaToday = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Manila',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).format(new Date());
+            const [yearStr, monthStr] = manilaToday.split('-');
+            const year = Number(yearStr);
+            const monthNum = Number(monthStr);
+            const monthIndex = monthNum - 1;
+            const billingDate = `${yearStr}-${monthStr}-01`;
             const lastDay = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
 
-            // Single set-based round-trip: inserts missing bills for all ACTIVE contracts and counts total active
+            // Single set-based round-trip:
+            // - Skips contracts that haven't started yet (start_date >= next month)
+            // - Skips contracts whose check-in advance_rent_paid already covers this billing month
+            //   (e.g., check-in Oct 21 with 2 months advance covers Oct & Nov; first bill is Dec)
+            // - Idempotent via NOT EXISTS + ON CONFLICT DO NOTHING (paired with uq_billing_contract_month)
             const res = await client.query(
                 `WITH ins AS (
                     INSERT INTO billing_statements (
@@ -81,6 +92,14 @@ class BillingService {
                         'UNPAID'
                     FROM contracts c
                     WHERE c.status = 'ACTIVE'
+                      AND c.start_date < ($1::date + INTERVAL '1 month')::date
+                      AND (
+                          COALESCE(c.advance_rent_paid, 0) <= 0
+                          OR $1::date >= (
+                              DATE_TRUNC('month', c.start_date)
+                              + (FLOOR(c.advance_rent_paid / NULLIF(c.monthly_rate, 0))::int * INTERVAL '1 month')
+                          )::date
+                      )
                       AND NOT EXISTS (
                           SELECT 1
                           FROM billing_statements bs
@@ -88,6 +107,7 @@ class BillingService {
                             AND bs.billing_date >= $1::date
                             AND bs.billing_date < ($1::date + INTERVAL '1 month')::date
                       )
+                    ON CONFLICT DO NOTHING
                     RETURNING billing_statement_id, contract_id, tenant_id, billing_date,
                               amount_due, due_date, status, overdue_warning_count,
                               eviction_eligible_date, created_at

@@ -150,5 +150,7 @@ vite.config.ts.timestamp-*
 
 # Graphify build output
 graphify-out/
+# Local ITD 104 backup drill output
+backups/
 # hunkwise
 .vscode/hunkwise/

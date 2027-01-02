@@ -86,6 +86,38 @@ app.listen(PORT, () => {
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
 });
 
+// Automatic 1st-of-month billing scheduler (Asia/Manila, idempotent)
+// Checks hourly; only triggers on day 01 of each new month so mid-month restarts never surprise staff.
+if (process.env.AUTO_BILLING_ENABLED !== 'false') {
+  const BillingService = require('./services/billingService');
+  const autoBillingService = new BillingService(pool);
+  let lastAutoBilledYm = null;
+
+  const checkAutoMonthlyBilling = async () => {
+    try {
+      const manilaToday = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Manila',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit'
+      }).format(new Date());
+      const ym = manilaToday.slice(0, 7);
+      const day = manilaToday.slice(8, 10);
+      if (day === '01' && lastAutoBilledYm !== ym) {
+        const res = await autoBillingService.generateMonthly({ role: 'OWNER', userId: 1 });
+        lastAutoBilledYm = ym;
+        if (res.createdCount > 0) {
+          console.log(`[AutoBilling] Generated ${res.createdCount} bill(s) for ${res.billingMonth}`);
+        }
+      }
+    } catch (err) {
+      console.error('[AutoBilling] Scheduled check failed:', err.message);
+    }
+  };
+
+  setInterval(checkAutoMonthlyBilling, 60 * 60 * 1000).unref();
+}
+
 // Graceful shutdown
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully');
