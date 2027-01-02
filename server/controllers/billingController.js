@@ -25,7 +25,7 @@ async function getAll(req, res) {
 
 async function getOverdue(req, res) {
     try {
-        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 500, 1), 1000);
         const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
         const overdue = await billingService.getOverdue({ limit, offset }, req.user);
         res.json(overdue);

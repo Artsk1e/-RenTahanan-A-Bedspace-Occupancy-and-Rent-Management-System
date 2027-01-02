@@ -154,7 +154,7 @@ async function settleFlaggedDebt(req, res) {
 
 async function getAll(req, res) {
     try {
-        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 500, 1), 1000);
         const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
         const status = req.query.status;
         if (status && !['ACTIVE', 'MOVED_OUT', 'FLAGGED_DEBT'].includes(status)) {

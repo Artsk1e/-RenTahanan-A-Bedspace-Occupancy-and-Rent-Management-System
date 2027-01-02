@@ -2657,11 +2657,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       const roomBeds = beds.filter((b) => b.room_id === roomId);
       const existingCodes = new Set(roomBeds.map((b) => b.bed_code.toUpperCase()));
+      const paddedRoom = room.room_number.trim().padStart(3, '0').toUpperCase();
       const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
       let nextSuffix = '';
       for (let i = 0; i < alphabet.length; i += 1) {
-        const candidate = `${room.room_number}-${alphabet[i]}`.toUpperCase();
-        if (!existingCodes.has(candidate)) {
+        const bareCandidate = `${room.room_number}-${alphabet[i]}`.toUpperCase();
+        const erdCandidate = `R${paddedRoom}-${alphabet[i]}`;
+        if (!existingCodes.has(bareCandidate) && !existingCodes.has(erdCandidate)) {
           nextSuffix = alphabet[i];
           break;
         }
@@ -2673,9 +2675,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const bedCode = `${room.room_number}-${nextSuffix}`;
       if (!IS_DEMO_MODE) {
         try {
-          const erdBedCode = /^R\d{3}-[A-Z]$/.test(bedCode)
-            ? bedCode
-            : `R${room.room_number.padStart(3, '0')}-${nextSuffix}`;
+          const erdBedCode = /^R\d{3}-[A-Z]$/.test(bedCode.toUpperCase())
+            ? bedCode.toUpperCase()
+            : `R${paddedRoom}-${nextSuffix}`;
           await api.createBed({ roomId: Number(roomId), bedCode: erdBedCode });
           await hydrateWorkspace(currentUser);
           return { ok: true, bedCode: erdBedCode };

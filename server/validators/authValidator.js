@@ -16,8 +16,8 @@ const registerSchema = z.object({
     body: z.object({
         username: z.string().trim().min(3, 'Username must be at least 3 characters').max(50).regex(/^[a-z0-9._-]+$/i, 'Username contains invalid characters'),
         password: z.string().trim().min(6, 'Password must be at least 6 characters').max(100),
-        firstName: z.string().trim().min(1, 'First name is required').max(100),
-        lastName: z.string().trim().min(1, 'Last name is required').max(100),
+        firstName: z.string().trim().min(1, 'First name is required').max(50),
+        lastName: z.string().trim().min(1, 'Last name is required').max(50),
         contactNumber: z.string().trim().regex(phoneRegex, 'Contact number must be 10-15 digits (optional leading +)'),
         emergencyContact: z.string().trim().regex(phoneRegex, 'Emergency contact must be 10-15 digits (optional leading +)'),
         agreedToRules: z.boolean().optional()

@@ -60,7 +60,7 @@ async function getById(req, res) {
 
 async function getAllActive(req, res) {
     try {
-        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 100, 1), 500);
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 500, 1), 1000);
         const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
         const includeHistory = req.query.all === 'true';
         const contracts = await contractService.getAllActive({ limit, offset, includeHistory }, req.user);

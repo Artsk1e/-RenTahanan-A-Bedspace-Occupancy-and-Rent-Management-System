@@ -448,7 +448,9 @@ export const api = {
 
   // Rooms
   getRooms: (all = false) =>
-    apiRequest<Record<string, unknown>[]>(all ? '/api/rooms/all' : '/api/rooms'),
+    apiRequest<Record<string, unknown>[]>(
+      all ? '/api/rooms/all?limit=500' : '/api/rooms?limit=500'
+    ),
 
   createRoom: (payload: {
     roomNumber: string;
@@ -502,7 +504,7 @@ export const api = {
     }),
 
   // Tenants
-  getTenants: () => apiRequest<Record<string, unknown>[]>('/api/tenants'),
+  getTenants: () => apiRequest<Record<string, unknown>[]>('/api/tenants?limit=500'),
 
   getMyTenantProfile: () => apiRequest<Record<string, unknown>>('/api/tenants/profile'),
 
@@ -531,7 +533,9 @@ export const api = {
 
   // Contracts
   getContracts: (all = true) =>
-    apiRequest<Record<string, unknown>[]>(all ? '/api/contracts?all=true' : '/api/contracts'),
+    apiRequest<Record<string, unknown>[]>(
+      all ? '/api/contracts?all=true&limit=500' : '/api/contracts?limit=500'
+    ),
 
   getContractsByTenant: (tenantId: string) =>
     apiRequest<Record<string, unknown>>(`/api/contracts/tenant/${Number(tenantId)}`),
@@ -558,7 +562,7 @@ export const api = {
     }),
 
   // Billing
-  getAllBilling: () => apiRequest<Record<string, unknown>[]>('/api/billing'),
+  getAllBilling: () => apiRequest<Record<string, unknown>[]>('/api/billing?limit=1000'),
 
   getBillingByTenant: (tenantId: string) =>
     apiRequest<Record<string, unknown>[]>(`/api/billing/tenant/${Number(tenantId)}`),
@@ -582,7 +586,7 @@ export const api = {
     }>('/api/billing/check-overdue', { method: 'POST' }),
 
   // Payments
-  getAllPayments: () => apiRequest<Record<string, unknown>[]>('/api/payments?limit=500'),
+  getAllPayments: () => apiRequest<Record<string, unknown>[]>('/api/payments?limit=1000'),
 
   getPaymentsByTenant: (tenantId: string) =>
     apiRequest<Record<string, unknown>[]>(`/api/payments/tenant/${Number(tenantId)}`),
