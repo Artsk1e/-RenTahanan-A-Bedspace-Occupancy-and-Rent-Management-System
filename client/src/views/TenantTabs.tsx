@@ -677,7 +677,7 @@ export const HistoryTab: React.FC = () => {
               <p className="mt-1 text-[13px] font-normal leading-snug text-[#57534E]">
                 {isMovedOut
                   ? 'Your tenancy is completed and no deposit is currently held by the dorm.'
-                  : 'Held by the dorm during your stay; refundable upon move-out clearance'}
+                  : 'Refundable after move-out clearance'}
               </p>
             </div>
             <p className="font-display tabular-nums shrink-0 text-right text-[20px] font-semibold text-[#15803D]">
