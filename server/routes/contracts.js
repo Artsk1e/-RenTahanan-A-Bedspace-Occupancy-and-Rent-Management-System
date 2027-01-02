@@ -15,6 +15,6 @@ router.get('/tenant/:tenantId', requireRole('OWNER', 'CARETAKER', 'TENANT'), val
 router.get('/bed/:bedId', requireRole('OWNER', 'CARETAKER', 'TENANT'), validateBedIdParam, getActiveByBed);
 router.get('/:contractId', requireRole('OWNER', 'CARETAKER'), validateContractId, getById);
 router.post('/', requireRole('OWNER', 'CARETAKER'), validateCreateContract, create);
-router.post('/:contractId/terminate', requireRole('OWNER', 'CARETAKER'), validateTerminateContract, terminate);
+router.post('/:contractId/terminate', requireRole('OWNER'), validateTerminateContract, terminate);
 
 module.exports = router;

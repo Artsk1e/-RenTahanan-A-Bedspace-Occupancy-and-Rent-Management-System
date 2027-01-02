@@ -147,6 +147,17 @@ class BillingRepository extends BaseRepository {
         return result.rows[0] || null;
     }
 
+    async updateAmountDue(client, statementId, newAmountDue) {
+        const sql = `
+            UPDATE billing_statements
+            SET amount_due = $1::numeric(10, 2), updated_at = NOW()
+            WHERE billing_statement_id = $2
+            RETURNING billing_statement_id, contract_id, tenant_id, amount_due, status, updated_at
+        `;
+        const result = await this.queryWithClient(client, sql, [newAmountDue, statementId]);
+        return result.rows[0] || null;
+    }
+
     async lockForPayment(client, statementId) {
         return lockBillingStatementForPayment(client, statementId);
     }

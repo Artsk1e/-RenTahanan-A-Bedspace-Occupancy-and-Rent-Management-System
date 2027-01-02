@@ -62,6 +62,9 @@ class RoomService {
     }
 
     async update(roomId, data, userContext = {}) {
+        if (data.status === 'DECOMMISSIONED' && userContext.role !== 'OWNER') {
+            throw new Error('Forbidden: Only the owner can decommission rooms');
+        }
         const allowedFields = ['room_number', 'type', 'capacity', 'floor_level', 'status'];
         const hasValidField = Object.keys(data).some((key) => {
             const snakeKey = key.replace(/([A-Z])/g, '_$1').toLowerCase();
@@ -82,6 +85,14 @@ class RoomService {
             const existing = await this.roomRepo.findById(roomId, client);
             if (!existing) {
                 throw new Error('Room not found');
+            }
+            if (
+                existing.status === 'DECOMMISSIONED' &&
+                data.status &&
+                data.status !== 'DECOMMISSIONED' &&
+                userContext.role !== 'OWNER'
+            ) {
+                throw new Error('Forbidden: Only the owner can modify a decommissioned room');
             }
             if (
                 data.status &&
