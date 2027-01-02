@@ -1,7 +1,6 @@
 // server/repositories/index.js
 // Export all repositories
 
-const UserRepository = require('./userRepository');
 const TenantRepository = require('./tenantRepository');
 const RoomRepository = require('./roomRepository');
 const BedRepository = require('./bedRepository');
@@ -12,7 +11,6 @@ const AuditRepository = require('./auditRepository');
 const NotificationRepository = require('./notificationRepository');
 
 module.exports = {
-    UserRepository,
     TenantRepository,
     RoomRepository,
     BedRepository,
