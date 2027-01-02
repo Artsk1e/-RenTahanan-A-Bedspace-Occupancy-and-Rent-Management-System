@@ -299,17 +299,25 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     [beds, pickerBedId]
   );
 
-  // Boarders registered online, awaiting a bed — mirrors the PENDING checks in
-  // assignBedWithContract (AppContext) so the picker only lists assignable boarders.
+  // Boarders registered online (Pending) or previously moved out with ₱0 owed (Returning)
+  const activeTenantIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const c of contracts) {
+      if (c.status === 'ACTIVE') set.add(c.tenant_id);
+    }
+    return set;
+  }, [contracts]);
+
   const unassignedBoarders = useMemo(
     () =>
       tenants.filter(
         (t) =>
           !t.bed_id &&
-          t.status === TenantStatus.ACTIVE &&
-          !contracts.some((c) => c.tenant_id === t.id && c.status === 'ACTIVE')
+          !activeTenantIds.has(t.id) &&
+          (t.status === TenantStatus.ACTIVE ||
+            (t.status === TenantStatus.MOVED_OUT && (t.unpaid_balance ?? 0) === 0))
       ),
-    [tenants, contracts]
+    [tenants, activeTenantIds]
   );
 
   const selectedBoarder = useMemo(
@@ -1300,7 +1308,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       </option>
                       {unassignedBoarders.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.first_name} {t.last_name} · {t.contact_number}
+                          {t.first_name} {t.last_name} · {t.status === TenantStatus.MOVED_OUT ? 'Returning' : 'Pending'} · {t.contact_number}
                         </option>
                       ))}
                     </select>

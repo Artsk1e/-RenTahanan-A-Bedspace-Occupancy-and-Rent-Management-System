@@ -7,6 +7,7 @@ import {
 import { TenantRulesModal } from '../components/TenantRulesViews';
 import { ViewModeToggle } from '../components/ViewModeToggle';
 import { useApp } from '../context/AppContext';
+import { TenantStatus } from '../types/dorm';
 
 const DORMITORY_NAME = "Evelyn Lady's Dormitory";
 const DORM_CONTACTS = {
@@ -22,6 +23,13 @@ export const TenantSettingsView: React.FC = () => {
 
   const tenant = tenants.find((t) => t.user_id === currentUser?.id);
   const bed = tenant?.bed_id ? beds.find((b) => b.id === tenant.bed_id) : null;
+  const statusLabel = bed
+    ? `Bed ${bed.bed_code}`
+    : tenant?.status === TenantStatus.MOVED_OUT
+    ? 'Moved Out'
+    : tenant?.status === TenantStatus.FLAGGED_DEBT
+    ? 'Flagged Debt'
+    : 'Unassigned Bed';
 
   const fullName = tenant
     ? `${tenant.first_name} ${tenant.last_name}`
@@ -39,7 +47,7 @@ export const TenantSettingsView: React.FC = () => {
       <section className="rounded-2xl bg-[#FFFFFF] p-4 text-left shadow-xs">
         <p className="text-[16px] font-semibold leading-snug text-[#1C1917]">{fullName}</p>
         <p className="tabular-nums mt-0.5 truncate text-[12.5px] font-normal text-[#57534E]">
-          Tenant · {bed ? `Bed ${bed.bed_code}` : 'Unassigned Bed'} · {DORMITORY_NAME}
+          Tenant · {statusLabel} · {DORMITORY_NAME}
         </p>
       </section>
 

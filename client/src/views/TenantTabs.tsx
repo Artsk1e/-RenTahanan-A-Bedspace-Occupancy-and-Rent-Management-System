@@ -16,7 +16,7 @@ import { formatPeso } from '../components/BrandMark';
 import { DigitalReceiptModal } from '../components/DigitalReceiptModal';
 import { TenantRulesModal } from '../components/TenantRulesViews';
 import { useApp } from '../context/AppContext';
-import { BillingStatement, BillingStatus, formatRoomType, Payment } from '../types/dorm';
+import { BillingStatement, BillingStatus, formatRoomType, Payment, TenantStatus } from '../types/dorm';
 
 const DORMITORY_NAME = "Evelyn Lady's Dormitory";
 
@@ -93,12 +93,27 @@ export const MyRoomTab: React.FC = () => {
   const contract = tenant
     ? contracts.find((c) => c.tenant_id === tenant.id && c.status === 'ACTIVE')
     : null;
+  const lastCompletedContract = tenant
+    ? contracts
+        .filter((c) => c.tenant_id === tenant.id && c.status === 'COMPLETED')
+        .sort((a, b) => Date.parse(b.end_date || b.start_date) - Date.parse(a.end_date || a.start_date))[0] ?? null
+    : null;
+  const lastBed = lastCompletedContract
+    ? beds.find((b) => b.id === lastCompletedContract.bed_id) ?? null
+    : null;
+  const lastRoom = lastBed ? rooms.find((r) => r.id === lastBed.room_id) ?? null : null;
+  const isMovedOut = tenant?.status === TenantStatus.MOVED_OUT;
+  const isFlaggedDebt = tenant?.status === TenantStatus.FLAGGED_DEBT;
   const tenantFullName = tenant
     ? `${tenant.first_name} ${tenant.last_name}`.trim()
     : `${currentUser?.first_name ?? ''} ${currentUser?.last_name ?? ''}`.trim() || 'My Room';
   const roomSubtitle =
     bed && room
       ? `My Room · Room ${room.room_number} · Bed ${bed.bed_code}`
+      : isFlaggedDebt
+      ? 'My Room · Flagged Debt'
+      : isMovedOut
+      ? 'My Room · Moved Out'
       : 'My Room · Pending Bed Assignment';
 
   return (
@@ -160,6 +175,68 @@ export const MyRoomTab: React.FC = () => {
               </dd>
             </div>
           </dl>
+        </section>
+      ) : isFlaggedDebt ? (
+        <div className="rounded-2xl bg-[#FEE2E2] p-5 text-left shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-semibold text-[#DC2626]">
+              Account flagged — unsettled balance
+            </span>
+            <AlertTriangle className="h-5 w-5 text-[#DC2626]" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-2 text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+            Unsettled Exit Balance
+          </p>
+          <p className="mt-2 text-[14px] font-normal leading-snug text-[#1C1917]/85">
+            Your previous stay closed with an unpaid balance. Visit the dormitory desk to settle your account before applying for a new bedspace.
+          </p>
+        </div>
+      ) : isMovedOut ? (
+        <section className="rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="rounded-full bg-[#EFE9DA] px-3 py-1 text-[12px] font-semibold text-[#57534E]">
+              Moved out
+            </span>
+            <ShieldCheck className="h-5 w-5 text-[#57534E]" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-3 text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+            Tenancy Completed
+          </p>
+          <p className="mt-1.5 text-[14px] font-normal leading-snug text-[#57534E]">
+            Your past receipts remain available in My Bills. Planning to return? Visit the dormitory desk with a valid ID to start a new contract on this account.
+          </p>
+          {lastCompletedContract && (
+            <dl className="mt-4 space-y-2.5 border-t border-[#1C1917]/[0.06] pt-4">
+              {lastBed && lastRoom && (
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-[13px] font-normal text-[#57534E]">Previous bed</dt>
+                  <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                    Room {lastRoom.room_number} · Bed {lastBed.bed_code}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[13px] font-normal text-[#57534E]">Check-in date</dt>
+                <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                  {formatDisplayDate(lastCompletedContract.start_date)}
+                </dd>
+              </div>
+              {lastCompletedContract.end_date && (
+                <div className="flex items-baseline justify-between gap-4">
+                  <dt className="text-[13px] font-normal text-[#57534E]">Move-out / end date</dt>
+                  <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                    {formatDisplayDate(lastCompletedContract.end_date)}
+                  </dd>
+                </div>
+              )}
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[13px] font-normal text-[#57534E]">Previous rate</dt>
+                <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                  {formatPeso(lastCompletedContract.monthly_rate)}/mo
+                </dd>
+              </div>
+            </dl>
+          )}
         </section>
       ) : (
         <div className="rounded-2xl bg-[#DBEAFE] p-5 text-left shadow-xs">
