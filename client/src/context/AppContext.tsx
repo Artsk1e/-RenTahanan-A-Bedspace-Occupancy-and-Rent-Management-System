@@ -30,8 +30,32 @@ import {
   User,
   UserRole,
 } from '../types/dorm';
+import {
+  api,
+  ApiError,
+  clearAuthToken,
+  getAuthToken,
+  loadTierRates,
+  mapActivityLog,
+  mapBed,
+  mapBillingStatement,
+  mapContract,
+  mapNotification,
+  mapPayment,
+  mapRoom,
+  mapTenant,
+  mapUser,
+  saveTierRates,
+  setAuthToken,
+  setOnUnauthorized,
+} from '../services/api';
 
+export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 export const CURRENT_DEMO_DATE = '2026-11-26';
+
+export function getTodayIsoDate(): string {
+  return IS_DEMO_MODE ? CURRENT_DEMO_DATE : new Date().toISOString().slice(0, 10);
+}
 
 export type ViewMode = 'mobile' | 'desktop';
 
@@ -150,6 +174,8 @@ export interface AdvanceRentPaymentResult {
 }
 
 interface AppContextValue {
+  isDemoMode: boolean;
+  isLoading: boolean;
   route: AppRoute;
   navigate: (to: AppRoute, options?: { replace?: boolean }) => void;
   viewMode: ViewMode;
@@ -173,19 +199,20 @@ interface AppContextValue {
   totalUnpaidBalances: number;
   selectedTenantForHistory: Tenant | null;
   setSelectedTenantForHistory: (tenant: Tenant | null) => void;
-  login: (identifier: string, password: string) => { ok: boolean; error?: string };
+  login: (identifier: string, password: string) => Promise<{ ok: boolean; error?: string }>;
   quickDemoLogin: (role: UserRole) => void;
-  registerBoarder: (payload: SignupPayload) => SignupResult;
+  registerBoarder: (payload: SignupPayload) => Promise<SignupResult>;
+  acknowledgeHouseRules: () => Promise<{ ok: boolean; error?: string }>;
   checkFlaggedDebt: (firstName: string, lastName: string, contactNumber?: string) => Tenant | undefined;
   logout: () => void;
   markNotificationRead: (id: string) => void;
   markAllNotificationsRead: () => void;
   deleteNotification: (id: string) => void;
   deleteAllNotifications: () => void;
-  updateRoomStatus: (roomId: string, status: RoomStatus) => void;
-  toggleBedAvailability: (bedId: string) => void;
-  assignBedWithContract: (payload: AssignBedContractPayload) => AssignBedContractResult;
-  generateMonthlyBills: () => { createdCount: number; billingMonth: string };
+  updateRoomStatus: (roomId: string, status: RoomStatus) => Promise<void>;
+  toggleBedAvailability: (bedId: string) => Promise<void>;
+  assignBedWithContract: (payload: AssignBedContractPayload) => Promise<AssignBedContractResult>;
+  generateMonthlyBills: () => Promise<{ createdCount: number; billingMonth: string }>;
   previewNextBillingCycle: () => {
     billingMonth: string;
     dueDate: string;
@@ -194,17 +221,17 @@ interface AppContextValue {
     totalAmount: number;
     complete: boolean;
   };
-  checkOverdueBills: () => { markedCount: number; warnedCount: number };
-  recordCashPayment: (payload: CashPaymentPayload) => CashPaymentResult;
-  recordAdvanceRentPayment: (input: AdvanceRentPaymentPayload) => AdvanceRentPaymentResult;
+  checkOverdueBills: () => Promise<{ markedCount: number; warnedCount: number }>;
+  recordCashPayment: (payload: CashPaymentPayload) => Promise<CashPaymentResult>;
+  recordAdvanceRentPayment: (input: AdvanceRentPaymentPayload) => Promise<AdvanceRentPaymentResult>;
   nextSuggestedOrNumber: string;
   getTenantUnpaidTotal: (tenantId: string) => number;
-  processNormalMoveOut: (tenantId: string) => MoveOutResult;
-  processForcedMoveOut: (tenantId: string, reason?: string) => MoveOutResult;
-  settleFlaggedDebt: (tenantId: string) => void;
-  addStaffAccount: (payload: AddStaffPayload) => { ok: boolean; error?: string };
-  resetUserPassword: (userId: string, newPassword: string) => { ok: boolean; error?: string };
-  changeOwnPassword: (currentPassword: string, newPassword: string) => { ok: boolean; error?: string };
+  processNormalMoveOut: (tenantId: string) => Promise<MoveOutResult>;
+  processForcedMoveOut: (tenantId: string, reason?: string) => Promise<MoveOutResult>;
+  settleFlaggedDebt: (tenantId: string) => Promise<void>;
+  addStaffAccount: (payload: AddStaffPayload) => Promise<{ ok: boolean; error?: string }>;
+  resetUserPassword: (userId: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
+  changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   updateRoomRate: (roomId: string, monthlyRate: number) => void;
   updateRoomRatesByType: (
     rates: {
@@ -214,12 +241,12 @@ interface AppContextValue {
       applyToActiveContracts?: boolean;
     },
     applyToActiveContracts?: boolean
-  ) => AdminActionResult;
-  deleteTenantAccount: (userId: string) => AdminActionResult;
-  createRoom: (payload: CreateRoomPayload) => AdminActionResult;
-  deleteRoom: (roomId: string) => AdminActionResult;
-  createBedSlot: (roomId: string) => AdminActionResult & { bedCode?: string };
-  deleteBedSlot: (bedId: string) => AdminActionResult;
+  ) => Promise<AdminActionResult>;
+  deleteTenantAccount: (userId: string) => Promise<AdminActionResult>;
+  createRoom: (payload: CreateRoomPayload) => Promise<AdminActionResult>;
+  deleteRoom: (roomId: string) => Promise<AdminActionResult>;
+  createBedSlot: (roomId: string) => Promise<AdminActionResult & { bedCode?: string }>;
+  deleteBedSlot: (bedId: string) => Promise<AdminActionResult>;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -310,19 +337,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, []);
 
-  const [users, setUsers] = useState<User[]>(SEED_USERS);
-  const [rooms, setRooms] = useState<Room[]>(SEED_ROOMS);
-  const [beds, setBeds] = useState<Bed[]>(SEED_BEDS);
-  const [tenants, setTenants] = useState<Tenant[]>(SEED_TENANTS);
-  const [contracts, setContracts] = useState<Contract[]>(SEED_CONTRACTS);
-  const [billingStatements, setBillingStatements] = useState<BillingStatement[]>(SEED_BILLING_STATEMENTS);
-  const [payments, setPayments] = useState<Payment[]>(SEED_PAYMENTS);
-  const [notifications, setNotifications] = useState<AppNotification[]>(SEED_NOTIFICATIONS);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(SEED_ACTIVITY_LOGS);
+  const [users, setUsers] = useState<User[]>(IS_DEMO_MODE ? SEED_USERS : []);
+  const [rooms, setRooms] = useState<Room[]>(IS_DEMO_MODE ? SEED_ROOMS : []);
+  const [beds, setBeds] = useState<Bed[]>(IS_DEMO_MODE ? SEED_BEDS : []);
+  const [tenants, setTenants] = useState<Tenant[]>(IS_DEMO_MODE ? SEED_TENANTS : []);
+  const [contracts, setContracts] = useState<Contract[]>(IS_DEMO_MODE ? SEED_CONTRACTS : []);
+  const [billingStatements, setBillingStatements] = useState<BillingStatement[]>(
+    IS_DEMO_MODE ? SEED_BILLING_STATEMENTS : []
+  );
+  const [payments, setPayments] = useState<Payment[]>(IS_DEMO_MODE ? SEED_PAYMENTS : []);
+  const [notifications, setNotifications] = useState<AppNotification[]>(
+    IS_DEMO_MODE ? SEED_NOTIFICATIONS : []
+  );
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>(
+    IS_DEMO_MODE ? SEED_ACTIVITY_LOGS : []
+  );
+  const [isLoading, setIsLoading] = useState<boolean>(!IS_DEMO_MODE && Boolean(getAuthToken()));
   const [selectedTenantForHistory, setSelectedTenantForHistory] = useState<Tenant | null>(null);
   const [dormBillingCycle, setDormBillingCycle] = useState<{ year: number; monthIndex: number }>(() => {
-    const [demoYear, demoMonth] = CURRENT_DEMO_DATE.split('-').map(Number);
-    return { year: demoYear, monthIndex: demoMonth - 1 };
+    const [y, m] = getTodayIsoDate().split('-').map(Number);
+    return { year: y, monthIndex: m - 1 };
   });
 
   const navigate = useCallback((to: AppRoute, options?: { replace?: boolean }) => {
@@ -351,13 +385,188 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  const resetWorkspaceData = useCallback(() => {
+    setUsers([]);
+    setRooms([]);
+    setBeds([]);
+    setTenants([]);
+    setContracts([]);
+    setBillingStatements([]);
+    setPayments([]);
+    setNotifications([]);
+    setActivityLogs([]);
+    setSelectedTenantForHistory(null);
+  }, []);
+
+  const hydrateWorkspace = useCallback(
+    async (user: User, tenantProfile?: Record<string, unknown> | null) => {
+      if (IS_DEMO_MODE) return;
+      const tierRates = loadTierRates();
+      const bedCodeById = new Map<string, string>();
+
+      if (user.role === UserRole.OWNER || user.role === UserRole.CARETAKER) {
+        const [
+          rawRooms,
+          rawBeds,
+          rawTenants,
+          rawContracts,
+          rawBilling,
+          rawPayments,
+          rawNotifs,
+          rawUsers,
+          rawAudit,
+        ] = await Promise.all([
+          api.getRooms(true),
+          api.getBeds(),
+          api.getTenants(),
+          api.getContracts(true),
+          api.getAllBilling(),
+          api.getAllPayments(),
+          api.getNotifications(),
+          user.role === UserRole.OWNER ? api.getUsers().catch(() => []) : Promise.resolve([]),
+          user.role === UserRole.OWNER ? api.getAuditLogs().catch(() => ({ logs: [] })) : Promise.resolve({ logs: [] }),
+        ]);
+
+        const mappedBeds = rawBeds.map(mapBed);
+        mappedBeds.forEach((b) => bedCodeById.set(b.id, b.bed_code));
+        const mappedContracts = rawContracts.map(mapContract);
+        const mappedBilling = rawBilling.map((b) => {
+          const stmt = mapBillingStatement(b);
+          if (!stmt.bed_code) {
+            const ctr = mappedContracts.find((c) => c.id === stmt.contract_id);
+            if (ctr) stmt.bed_code = bedCodeById.get(ctr.bed_id) ?? '';
+          }
+          return stmt;
+        });
+        const mappedTenants = rawTenants.map((t) => {
+          const mapped = mapTenant(t);
+          const openBills = mappedBilling.filter(
+            (b) => b.tenant_id === mapped.id && (b.status === BillingStatus.OVERDUE || b.status === BillingStatus.UNPAID)
+          );
+          const overdueBills = openBills.filter((b) => b.status === BillingStatus.OVERDUE);
+          mapped.overdue_warning_count = overdueBills.reduce((max, b) => Math.max(max, b.overdue_warning_count), 0);
+          const evictionDates = overdueBills.map((b) => b.eviction_eligible_date).filter((d): d is string => Boolean(d)).sort();
+          mapped.eviction_eligible_date = evictionDates[0] ?? null;
+          return mapped;
+        });
+        const mappedPayments = rawPayments.map((p) => {
+          const pay = mapPayment(p);
+          if (!pay.bed_code && pay.billing_statement_id) {
+            const stmt = mappedBilling.find((b) => b.id === pay.billing_statement_id);
+            if (stmt) pay.bed_code = stmt.bed_code;
+          }
+          return pay;
+        });
+
+        setRooms(rawRooms.map((r) => mapRoom(r, tierRates)));
+        setBeds(mappedBeds);
+        setTenants(mappedTenants);
+        setContracts(mappedContracts);
+        setBillingStatements(mappedBilling);
+        setPayments(mappedPayments);
+        setNotifications(rawNotifs.map((n) => mapNotification(n, user.role)));
+        if (user.role === UserRole.OWNER) {
+          setUsers(rawUsers.map((u) => mapUser(u)));
+          setActivityLogs((rawAudit.logs ?? []).map(mapActivityLog));
+        } else {
+          setUsers([user]);
+          setActivityLogs([]);
+        }
+        return;
+      }
+
+      // TENANT read-only portal hydration
+      const profileRaw = tenantProfile ?? (await api.getMyTenantProfile().catch(() => null));
+      const mappedTenant = profileRaw ? mapTenant(profileRaw) : null;
+
+      const [rawRooms, rawBeds, rawNotifs, rawContract, rawBilling, rawPayments] = await Promise.all([
+        api.getRooms(false).catch(() => []),
+        api.getBeds().catch(() => []),
+        api.getNotifications().catch(() => []),
+        mappedTenant ? api.getContractsByTenant(mappedTenant.id).catch(() => null) : Promise.resolve(null),
+        mappedTenant ? api.getBillingByTenant(mappedTenant.id).catch(() => []) : Promise.resolve([]),
+        mappedTenant ? api.getPaymentsByTenant(mappedTenant.id).catch(() => []) : Promise.resolve([]),
+      ]);
+
+      const mappedBeds = rawBeds.map(mapBed);
+      mappedBeds.forEach((b) => bedCodeById.set(b.id, b.bed_code));
+      const mappedContracts = rawContract ? [mapContract(rawContract)] : [];
+      const mappedBilling = rawBilling.map((b) => {
+        const stmt = mapBillingStatement(b);
+        if (!stmt.bed_code && mappedContracts[0]) {
+          stmt.bed_code = bedCodeById.get(mappedContracts[0].bed_id) ?? '';
+        }
+        return stmt;
+      });
+      if (mappedTenant) {
+        const overdueBills = mappedBilling.filter((b) => b.status === BillingStatus.OVERDUE);
+        mappedTenant.overdue_warning_count = overdueBills.reduce((max, b) => Math.max(max, b.overdue_warning_count), 0);
+        const evictionDates = overdueBills.map((b) => b.eviction_eligible_date).filter((d): d is string => Boolean(d)).sort();
+        mappedTenant.eviction_eligible_date = evictionDates[0] ?? null;
+      }
+
+      setUsers([user]);
+      setRooms(rawRooms.map((r) => mapRoom(r, tierRates)));
+      setBeds(mappedBeds);
+      setTenants(mappedTenant ? [mappedTenant] : []);
+      setContracts(mappedContracts);
+      setBillingStatements(mappedBilling);
+      setPayments(rawPayments.map(mapPayment));
+      setNotifications(rawNotifs.map((n) => mapNotification(n, UserRole.TENANT)));
+      setActivityLogs([]);
+    },
+    []
+  );
+
   useEffect(() => {
+    if (IS_DEMO_MODE) return;
+    setOnUnauthorized(() => {
+      setCurrentUser(null);
+      resetWorkspaceData();
+      navigate('/login', { replace: true });
+    });
+    return () => setOnUnauthorized(null);
+  }, [navigate, resetWorkspaceData]);
+
+  useEffect(() => {
+    if (IS_DEMO_MODE) return;
+    const token = getAuthToken();
+    if (!token) {
+      setIsLoading(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = await api.getMe();
+        if (cancelled) return;
+        const user = mapUser(me.user, me.tenantProfile);
+        setCurrentUser(user);
+        setActiveTab(user.role === UserRole.TENANT ? 'My Room' : 'Occupancy');
+        await hydrateWorkspace(user, me.tenantProfile);
+      } catch {
+        clearAuthToken();
+        if (!cancelled) {
+          setCurrentUser(null);
+          resetWorkspaceData();
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrateWorkspace, resetWorkspaceData]);
+
+  useEffect(() => {
+    if (isLoading) return;
     if (route === '/app' && !currentUser) {
       navigate('/login', { replace: true });
     } else if (currentUser && (route === '/' || route === '/login' || route === '/signup')) {
       navigate('/app', { replace: true });
     }
-  }, [route, currentUser, navigate]);
+  }, [route, currentUser, isLoading, navigate]);
 
   const appendLog = useCallback(
     (
@@ -418,14 +627,38 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const login = useCallback(
-    (identifier: string, password: string): { ok: boolean; error?: string } => {
-      const cleanId = identifier.trim().toLowerCase();
+    async (identifier: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      const cleanId = identifier.trim();
       if (!cleanId || !password) {
-        return { ok: false, error: 'Please enter both your username/email and password.' };
+        return { ok: false, error: 'Please enter both your username and password.' };
       }
 
+      if (!IS_DEMO_MODE) {
+        try {
+          setIsLoading(true);
+          const res = await api.login(cleanId, password);
+          setAuthToken(res.token);
+          const me = await api.getMe();
+          const user = mapUser(me.user, me.tenantProfile);
+          setCurrentUser(user);
+          setActiveTab(user.role === UserRole.TENANT ? 'My Room' : 'Occupancy');
+          await hydrateWorkspace(user, me.tenantProfile);
+          navigate('/app');
+          return { ok: true };
+        } catch (err) {
+          clearAuthToken();
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Unable to log in. Please check your credentials.',
+          };
+        } finally {
+          setIsLoading(false);
+        }
+      }
+
+      const lowerId = cleanId.toLowerCase();
       const matched = users.find(
-        (u) => u.username.toLowerCase() === cleanId || u.email.toLowerCase() === cleanId
+        (u) => u.username.toLowerCase() === lowerId || (u.email ?? '').toLowerCase() === lowerId
       );
 
       if (!matched || matched.password !== password) {
@@ -447,11 +680,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       navigate('/app');
       return { ok: true };
     },
-    [users, tenants, navigate]
+    [users, tenants, navigate, hydrateWorkspace]
   );
 
   const quickDemoLogin = useCallback(
     (role: UserRole) => {
+      if (!IS_DEMO_MODE) return;
       const demoUser = users.find((u) => u.role === role);
       if (!demoUser) return;
       setCurrentUser(demoUser);
@@ -462,7 +696,47 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const registerBoarder = useCallback(
-    (payload: SignupPayload): SignupResult => {
+    async (payload: SignupPayload): Promise<SignupResult> => {
+      if (!IS_DEMO_MODE) {
+        const cleanContact = normalizePhone(payload.contact_number);
+        const cleanEmergency = normalizePhone(payload.emergency_contact);
+        const baseUsername = payload.username.trim().toLowerCase();
+        const candidates = [baseUsername, ...Array.from({ length: 9 }, (_, i) => `${baseUsername}-${i + 2}`)];
+
+        let lastError = 'Could not complete registration.';
+        for (const candidateUsername of candidates) {
+          try {
+            const res = await api.registerTenant({
+              username: candidateUsername,
+              password: payload.password.trim(),
+              firstName: payload.first_name.trim(),
+              lastName: payload.last_name.trim(),
+              contactNumber: cleanContact,
+              emergencyContact: cleanEmergency,
+              agreedToRules: true,
+            });
+            setAuthToken(res.token);
+            const me = await api.getMe();
+            const user = mapUser(me.user, me.tenantProfile);
+            setCurrentUser(user);
+            setActiveTab('My Room');
+            await hydrateWorkspace(user, me.tenantProfile);
+            navigate('/app');
+            return { ok: true };
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 409 && /username/i.test(err.message)) {
+              lastError = err.message;
+              continue;
+            }
+            return {
+              ok: false,
+              error: err instanceof Error ? err.message : 'Could not complete registration.',
+            };
+          }
+        }
+        return { ok: false, error: lastError };
+      }
+
       const flagged = checkFlaggedDebt(
         payload.first_name,
         payload.last_name,
@@ -583,14 +857,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [checkFlaggedDebt, users, navigate, appendLog]
+    [checkFlaggedDebt, users, navigate, appendLog, hydrateWorkspace]
   );
 
+  const acknowledgeHouseRules = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    if (!currentUser) return { ok: false, error: 'Not authenticated.' };
+    if (!IS_DEMO_MODE) {
+      try {
+        await api.acknowledgeRules();
+        setCurrentUser((prev) => (prev ? { ...prev, rulesAcknowledged: true } : prev));
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          error: err instanceof Error ? err.message : 'Unable to save rules acknowledgment.',
+        };
+      }
+    }
+    setCurrentUser((prev) => (prev ? { ...prev, rulesAcknowledged: true } : prev));
+    return { ok: true };
+  }, [currentUser]);
+
   const logout = useCallback(() => {
+    if (!IS_DEMO_MODE) {
+      clearAuthToken();
+      resetWorkspaceData();
+    }
     setCurrentUser(null);
     setSelectedTenantForHistory(null);
     navigate('/login');
-  }, [navigate]);
+  }, [navigate, resetWorkspaceData]);
 
   const visibleNotifications = useMemo(() => {
     if (!currentUser) return [];
@@ -610,6 +906,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const markNotificationRead = useCallback((id: string) => {
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    if (!IS_DEMO_MODE) {
+      api.markNotificationRead(id).catch(() => {});
+    }
   }, []);
 
   const markAllNotificationsRead = useCallback(() => {
@@ -628,6 +927,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteNotification = useCallback(
     (id: string) => {
       if (!currentUser) return;
+      if (!IS_DEMO_MODE) {
+        api.deleteNotification(id).catch(() => {});
+      }
       setNotifications((prev) =>
         prev.flatMap((n) => {
           if (n.id !== id) return [n];
@@ -648,6 +950,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const deleteAllNotifications = useCallback(() => {
     if (!currentUser) return;
+    if (!IS_DEMO_MODE) {
+      api.deleteAllNotifications().catch(() => {});
+    }
     setNotifications((prev) =>
       prev.flatMap((n) => {
         const isVisible =
@@ -664,8 +969,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [currentUser]);
 
   const updateRoomStatus = useCallback(
-    (roomId: string, status: RoomStatus) => {
+    async (roomId: string, status: RoomStatus) => {
       if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) return;
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.updateRoom(roomId, { status });
+          if (currentUser) await hydrateWorkspace(currentUser);
+        } catch (err) {
+          console.error('Update room status error:', err);
+        }
+        return;
+      }
       const targetRoom = rooms.find((r) => r.id === roomId);
       if (!targetRoom) return;
       const prevStatus = targetRoom.status;
@@ -697,13 +1011,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const toggleBedAvailability = useCallback(
-    (bedId: string) => {
+    async (bedId: string) => {
       if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) return;
       const bed = beds.find((b) => b.id === bedId);
       if (!bed || bed.tenant_id) return;
       const prevStatus = bed.status;
       const nextStatus =
         bed.status === BedStatus.UNAVAILABLE ? BedStatus.VACANT : BedStatus.UNAVAILABLE;
+
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.updateBedStatus(bedId, nextStatus);
+          if (currentUser) await hydrateWorkspace(currentUser);
+        } catch (err) {
+          console.error('Toggle bed availability error:', err);
+        }
+        return;
+      }
 
       setBeds((prev) => prev.map((b) => (b.id === bedId ? { ...b, status: nextStatus } : b)));
 
@@ -715,14 +1039,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         `Bed ${bed.bed_code} changed from ${prevStatus} to ${nextStatus}.`
       );
     },
-    [requireRole, beds, appendLog]
+    [requireRole, beds, appendLog, currentUser, hydrateWorkspace]
   );
 
   const assignBedWithContract = useCallback(
-    (payload: AssignBedContractPayload): AssignBedContractResult => {
+    async (payload: AssignBedContractPayload): Promise<AssignBedContractResult> => {
       if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
         return { ok: false, error: 'Only staff can assign beds and contracts.' };
       }
+
+      if (!IS_DEMO_MODE) {
+        try {
+          const endDate =
+            payload.end_date || addMonthsToDate(payload.start_date, 6);
+          await api.createContract({
+            tenantId: Number(payload.tenant_id),
+            bedId: Number(payload.bed_id),
+            monthlyRate: Number(payload.monthly_rate),
+            advanceRentPaid: Number(payload.advance_rent_paid),
+            depositPaid: Number(payload.deposit_paid),
+            startDate: payload.start_date,
+            endDate,
+            signatureBase64: payload.signature_base64,
+          });
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not complete bed assignment.',
+          };
+        }
+      }
+
       const targetBed = beds.find((b) => b.id === payload.bed_id);
       if (!targetBed) {
         return { ok: false, error: 'Selected bed could not be found.' };
@@ -821,7 +1170,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [requireRole, beds, contracts, tenants, rooms, currentUser, appendLog]
+    [requireRole, beds, contracts, tenants, rooms, currentUser, appendLog, hydrateWorkspace]
   );
 
   // Shared computation so preview and generation never disagree.
@@ -880,11 +1229,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, [computeNextBillingTarget, contracts]);
 
-  const generateMonthlyBills = useCallback(() => {
+  const generateMonthlyBills = useCallback(async () => {
     const { targetCycle, targetYear, targetMonthIndex } = computeNextBillingTarget();
     if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
       return { createdCount: 0, billingMonth: targetCycle.label };
     }
+
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await api.generateMonthlyBills();
+        if (currentUser) await hydrateWorkspace(currentUser);
+        const createdCount = Number(
+          res.createdCount ?? res.created ?? (Array.isArray(res.statements) ? res.statements.length : 0)
+        );
+        return {
+          createdCount,
+          billingMonth: res.billingMonth ?? targetCycle.label,
+        };
+      } catch (err) {
+        console.error('Generate monthly bills error:', err);
+        return { createdCount: 0, billingMonth: targetCycle.label };
+      }
+    }
+
     const activeContracts = contracts.filter((c) => c.status === 'ACTIVE');
 
     const newStatements: BillingStatement[] = [];
@@ -1071,12 +1438,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [billingStatements, appendLog]
   );
 
-  const checkOverdueBills = useCallback(() => runOverdueCheck(true), [runOverdueCheck]);
+  const checkOverdueBills = useCallback(async () => {
+    if (!IS_DEMO_MODE) {
+      try {
+        const res = await api.checkOverdueBills();
+        if (currentUser) await hydrateWorkspace(currentUser);
+        return {
+          markedCount: Number(res.markedCount ?? res.markedOverdue ?? 0),
+          warnedCount: Number(res.warnedCount ?? res.warned ?? 0),
+        };
+      } catch (err) {
+        console.error('Check overdue error:', err);
+        return { markedCount: 0, warnedCount: 0 };
+      }
+    }
+    return runOverdueCheck(true);
+  }, [runOverdueCheck, currentUser, hydrateWorkspace]);
 
   // FR-05: overdue surfacing is the system's job, not the caretaker's memory.
-  // Runs once per session; only notifies on mount if new overdue bills were found.
+  // Runs once per session in demo mode; in live mode staff triggers POST /api/billing/check-overdue.
   const overdueAutoRanRef = useRef(false);
   useEffect(() => {
+    if (!IS_DEMO_MODE) return;
     if (overdueAutoRanRef.current) return;
     overdueAutoRanRef.current = true;
     runOverdueCheck(false);
@@ -1093,7 +1476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
     }
-    const year = CURRENT_DEMO_DATE.slice(0, 4);
+    const year = getTodayIsoDate().slice(0, 4);
     return `OR-${year}-${String(maxSuffix + 1).padStart(4, '0')}`;
   }, [payments]);
 
@@ -1119,10 +1502,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [billingStatements]);
 
   const recordCashPayment = useCallback(
-    (payload: CashPaymentPayload): CashPaymentResult => {
+    async (payload: CashPaymentPayload): Promise<CashPaymentResult> => {
       if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
         return { ok: false, error: 'Only staff can record cash payments.' };
       }
+
+      if (!IS_DEMO_MODE) {
+        if (!payload.billing_statement_id) {
+          return { ok: false, error: 'Select a billing statement to record payment.' };
+        }
+        try {
+          const res = await api.recordPayment({
+            billingStatementId: Number(payload.billing_statement_id),
+            amount: Number(payload.amount_paid),
+            orNumber: payload.or_number.trim(),
+            signatureVerified: true,
+            paymentDate: payload.payment_date || getTodayIsoDate(),
+            remarks: payload.remarks.trim() || undefined,
+          });
+          const mappedPayment = mapPayment(res.payment);
+          if (!mappedPayment.bed_code) mappedPayment.bed_code = payload.bed_code;
+          const mappedStmt = res.statement ? mapBillingStatement(res.statement) : null;
+          const matchedTenant = tenants.find((t) => t.id === payload.tenant_id);
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return {
+            ok: true,
+            payment: mappedPayment,
+            statement: mappedStmt,
+            tenant: matchedTenant,
+            remainingBalance: Number(res.remainingBalance ?? 0),
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not record payment.',
+          };
+        }
+      }
+
       const statement = payload.billing_statement_id
         ? billingStatements.find((b) => b.id === payload.billing_statement_id) ?? null
         : null;
@@ -1280,13 +1697,52 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         remainingBalance: remainingAfter,
       };
     },
-    [requireRole, billingStatements, payments, tenants, currentUser, appendLog]
+    [requireRole, billingStatements, payments, tenants, currentUser, appendLog, hydrateWorkspace]
   );
 
   const recordAdvanceRentPayment = useCallback(
-    (input: AdvanceRentPaymentPayload): AdvanceRentPaymentResult => {
+    async (input: AdvanceRentPaymentPayload): Promise<AdvanceRentPaymentResult> => {
       if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
         return { ok: false, error: 'Only staff can record advance rent payments.' };
+      }
+
+      if (!IS_DEMO_MODE) {
+        try {
+          const res = await api.recordAdvancePayment({
+            tenantId: Number(input.tenant_id),
+            monthsCount: input.months_count,
+            orNumber: input.or_number.trim(),
+            signatureVerified: true,
+            paymentDate: input.payment_date || getTodayIsoDate(),
+            remarks: input.remarks?.trim() || undefined,
+          });
+          const mappedPayments = (res.payments ?? []).map(mapPayment);
+          const firstPayment = mappedPayments[0];
+          const totalPaid = mappedPayments.reduce((sum, p) => sum + p.amount_paid, 0);
+          const combinedPayment = firstPayment
+            ? {
+                ...firstPayment,
+                amount_paid: totalPaid,
+                covered_months: res.coveredMonths,
+                or_number: input.or_number.trim(),
+              }
+            : undefined;
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return {
+            ok: true,
+            payment: combinedPayment,
+            coveredMonths: res.coveredMonths,
+            coveredUntil: res.coveredUntil,
+            nextUnpaidMonth: res.nextUnpaidMonth,
+            nextDueDate: res.nextDueDate,
+            remainingBalance: Number(res.remainingBalance ?? 0),
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not record advance rent payment.',
+          };
+        }
       }
 
       if (
@@ -1520,9 +1976,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const processNormalMoveOut = useCallback(
-    (tenantId: string): MoveOutResult => {
+    async (tenantId: string): Promise<MoveOutResult> => {
       if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
         return { ok: false, error: 'Only staff can process move-out clearance.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          const res = await api.vacateTenant(tenantId);
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return {
+            ok: true,
+            refundAmount: Number(res.refundAmount ?? 0),
+            remainingDebt: 0,
+            newStatus: res.newStatus ?? TenantStatus.MOVED_OUT,
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Unable to complete move-out clearance.',
+          };
+        }
       }
       const tenant = tenants.find((t) => t.id === tenantId);
       if (!tenant) return { ok: false, error: 'Tenant not found.' };
@@ -1585,9 +2058,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const processForcedMoveOut = useCallback(
-    (tenantId: string, reason = 'Owner-Approved Forced Move-Out'): MoveOutResult => {
+    async (tenantId: string, reason = 'Owner-Approved Forced Move-Out'): Promise<MoveOutResult> => {
       if (!requireRole([UserRole.OWNER])) {
         return { ok: false, error: 'Only the Owner can perform Forced Move-Out Override.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          const res = await api.forceMoveOut(tenantId, reason);
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return {
+            ok: true,
+            refundAmount: Number(res.refundAmount ?? 0),
+            remainingDebt: Number(res.remainingDebt ?? 0),
+            newStatus: res.newStatus ?? TenantStatus.FLAGGED_DEBT,
+          };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Unable to complete forced move-out.',
+          };
+        }
       }
 
       const tenant = tenants.find((t) => t.id === tenantId);
@@ -1739,8 +2229,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const settleFlaggedDebt = useCallback(
-    (tenantId: string) => {
+    async (tenantId: string) => {
       if (!requireRole([UserRole.OWNER])) return;
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.settleFlaggedDebt(tenantId);
+          if (currentUser) await hydrateWorkspace(currentUser);
+        } catch (err) {
+          console.error('Settle debt error:', err);
+        }
+        return;
+      }
       const tenant = tenants.find((t) => t.id === tenantId);
       if (!tenant) return;
       const oldDebt = Math.max(tenant.unpaid_balance, getTenantUnpaidTotal(tenantId));
@@ -1786,9 +2285,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const addStaffAccount = useCallback(
-    (payload: AddStaffPayload): { ok: boolean; error?: string } => {
+    async (payload: AddStaffPayload): Promise<{ ok: boolean; error?: string }> => {
       if (!requireRole([UserRole.OWNER])) {
         return { ok: false, error: 'Only the Owner can add staff accounts.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.createStaff({
+            username: payload.username.trim(),
+            password: payload.password.trim(),
+            role: payload.role,
+          });
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not create staff account.',
+          };
+        }
       }
       const cleanUsername = payload.username.trim().toLowerCase();
       const trimmedPassword = payload.password.trim();
@@ -1829,9 +2344,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const resetUserPassword = useCallback(
-    (userId: string, newPassword: string): { ok: boolean; error?: string } => {
+    async (userId: string, newPassword: string): Promise<{ ok: boolean; error?: string }> => {
       if (!requireRole([UserRole.OWNER])) {
         return { ok: false, error: 'Only the Owner can reset user passwords.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.resetUserPassword(userId, newPassword.trim());
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not reset password.',
+          };
+        }
       }
       const user = users.find((u) => u.id === userId);
       if (!user) return { ok: false, error: 'User not found.' };
@@ -1856,9 +2382,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const changeOwnPassword = useCallback(
-    (currentPassword: string, newPassword: string): { ok: boolean; error?: string } => {
+    async (currentPassword: string, newPassword: string): Promise<{ ok: boolean; error?: string }> => {
       if (!currentUser) {
         return { ok: false, error: 'You must be signed in to change your password.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.changePassword(currentPassword, newPassword.trim());
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Unable to update password.',
+          };
+        }
       }
       if (currentPassword !== currentUser.password) {
         return { ok: false, error: 'Current password is incorrect.' };
@@ -1912,9 +2449,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const deleteTenantAccount = useCallback(
-    (userId: string): AdminActionResult => {
+    async (userId: string): Promise<AdminActionResult> => {
       if (currentUser?.role !== UserRole.OWNER) {
         return { ok: false, error: 'Only the Owner can delete tenant accounts.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.deleteUser(userId);
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not delete account.',
+          };
+        }
       }
 
       const targetUser = users.find((u) => u.id === userId);
@@ -1967,9 +2516,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const createRoom = useCallback(
-    (payload: CreateRoomPayload): AdminActionResult => {
+    async (payload: CreateRoomPayload): Promise<AdminActionResult> => {
       if (currentUser?.role !== UserRole.OWNER) {
         return { ok: false, error: 'Only the Owner can add rooms.' };
+      }
+      const capacity =
+        payload.type === RoomType.QUAD ? 4 : payload.type === RoomType.SINGLE ? 1 : 2;
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.createRoom({
+            roomNumber: payload.room_number.trim(),
+            type: payload.type,
+            capacity,
+            floorLevel: payload.floor_level,
+          });
+          await hydrateWorkspace(currentUser);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not create room.',
+          };
+        }
       }
 
       const cleanNum = payload.room_number.trim();
@@ -1983,7 +2551,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, error: 'Enter a valid monthly rate greater than ₱0.' };
       }
 
-      const capacity =
+      const cleanNumCap =
         payload.type === RoomType.QUAD ? 4 : payload.type === RoomType.SINGLE ? 1 : 2;
       const roomId = `rm-${cleanNum.toLowerCase()}-${Date.now()}`;
       const newRoom: Room = {
@@ -1991,7 +2559,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         room_number: cleanNum,
         floor_level: payload.floor_level,
         type: payload.type,
-        capacity,
+        capacity: cleanNumCap,
         monthly_rate: Math.round(payload.monthly_rate),
         status: RoomStatus.ACTIVE,
       };
@@ -2027,9 +2595,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const deleteRoom = useCallback(
-    (roomId: string): AdminActionResult => {
+    async (roomId: string): Promise<AdminActionResult> => {
       if (currentUser?.role !== UserRole.OWNER) {
         return { ok: false, error: 'Only the Owner can delete rooms.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.deleteRoom(roomId);
+          await hydrateWorkspace(currentUser);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not delete room.',
+          };
+        }
       }
 
       const room = rooms.find((r) => r.id === roomId);
@@ -2065,7 +2645,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const createBedSlot = useCallback(
-    (roomId: string): AdminActionResult & { bedCode?: string } => {
+    async (roomId: string): Promise<AdminActionResult & { bedCode?: string }> => {
       if (currentUser?.role !== UserRole.OWNER) {
         return { ok: false, error: 'Only the Owner can add bed slots.' };
       }
@@ -2091,6 +2671,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
 
       const bedCode = `${room.room_number}-${nextSuffix}`;
+      if (!IS_DEMO_MODE) {
+        try {
+          const erdBedCode = /^R\d{3}-[A-Z]$/.test(bedCode)
+            ? bedCode
+            : `R${room.room_number.padStart(3, '0')}-${nextSuffix}`;
+          await api.createBed({ roomId: Number(roomId), bedCode: erdBedCode });
+          await hydrateWorkspace(currentUser);
+          return { ok: true, bedCode: erdBedCode };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not create bed slot.',
+          };
+        }
+      }
       const newBed: Bed = {
         id: `bed-${room.room_number.toLowerCase()}${nextSuffix.toLowerCase()}-${Date.now()}`,
         room_id: roomId,
@@ -2120,9 +2715,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const deleteBedSlot = useCallback(
-    (bedId: string): AdminActionResult => {
+    async (bedId: string): Promise<AdminActionResult> => {
       if (currentUser?.role !== UserRole.OWNER) {
         return { ok: false, error: 'Only the Owner can delete bed slots.' };
+      }
+      if (!IS_DEMO_MODE) {
+        try {
+          await api.deleteBed(bedId);
+          await hydrateWorkspace(currentUser);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not delete bed slot.',
+          };
+        }
       }
 
       const bed = beds.find((b) => b.id === bedId);
@@ -2161,7 +2768,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const updateRoomRatesByType = useCallback(
-    (
+    async (
       rates: {
         quad: number;
         double: number;
@@ -2169,7 +2776,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         applyToActiveContracts?: boolean;
       },
       applyToActiveContracts?: boolean
-    ): AdminActionResult => {
+    ): Promise<AdminActionResult> => {
       if (!requireRole([UserRole.OWNER])) {
         return { ok: false, error: 'Only the Owner can update monthly room rates.' };
       }
@@ -2193,6 +2800,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ok: false,
           error: 'All three monthly room rates must be positive numbers greater than ₱0.',
         };
+      }
+
+      if (!IS_DEMO_MODE) {
+        saveTierRates({ QUAD: nextQuad, DOUBLE: nextDouble, SINGLE: nextSingle });
+        try {
+          if (shouldUpdateActive) {
+            await api.updateContractRatesByType({
+              quad: nextQuad,
+              double: nextDouble,
+              single: nextSingle,
+            });
+          }
+          if (currentUser) await hydrateWorkspace(currentUser);
+          return { ok: true };
+        } catch (err) {
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Failed to update active contract rates.',
+          };
+        }
       }
 
       const rateForType = (type: RoomType): number => {
@@ -2259,6 +2886,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   const value: AppContextValue = {
+    isDemoMode: IS_DEMO_MODE,
+    isLoading,
     route,
     navigate,
     viewMode,
@@ -2285,6 +2914,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     login,
     quickDemoLogin,
     registerBoarder,
+    acknowledgeHouseRules,
     checkFlaggedDebt,
     logout,
     markNotificationRead,

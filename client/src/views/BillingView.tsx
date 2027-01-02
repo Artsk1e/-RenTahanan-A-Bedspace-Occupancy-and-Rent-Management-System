@@ -13,7 +13,7 @@ import { SidePagers } from '../components/SidePagers';
 import { Modal } from '../components/Modal';
 import { ViewSelect } from '../components/ViewSelect';
 import { useSwipePages } from '../hooks/useSwipePages';
-import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import { getTodayIsoDate, useApp } from '../context/AppContext';
 import { BillingStatement, BillingStatus, Payment, Tenant } from '../types/dorm';
 
 type BillingFilter = 'ALL' | BillingStatus;
@@ -164,7 +164,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
   const [viewType, setViewType] = useState<'grid' | 'table' | 'cards'>('cards');
   const [paymentTarget, setPaymentTarget] = useState<BillingStatement | null>(null);
   const [orNumber, setOrNumber] = useState('');
-  const [paymentDate, setPaymentDate] = useState(CURRENT_DEMO_DATE);
+  const [paymentDate, setPaymentDate] = useState(() => getTodayIsoDate());
   const [remarks, setRemarks] = useState('');
   const [signatureVerified, setSignatureVerified] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -275,8 +275,8 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     () => safeRowPage > 1 && goRowPage(safeRowPage - 1)
   );
 
-  const handleGenerateBills = () => {
-    const res = generateMonthlyBills();
+  const handleGenerateBills = async () => {
+    const res = await generateMonthlyBills();
     setStartMonthPreview(null);
     if (res.createdCount > 0) {
       setActionBanner(
@@ -289,8 +289,8 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     }
   };
 
-  const handleCheckOverdue = () => {
-    const res = checkOverdueBills();
+  const handleCheckOverdue = async () => {
+    const res = await checkOverdueBills();
     if (res.markedCount > 0 || res.warnedCount > 0) {
       setActionBanner(
         `${res.markedCount} ${res.markedCount === 1 ? 'bill' : 'bills'} marked overdue · ${res.warnedCount} new ${res.warnedCount === 1 ? 'warning' : 'warnings'}.`
@@ -317,7 +317,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
 
     setPaymentTarget(stmt);
     setOrNumber(nextSuggestedOrNumber);
-    setPaymentDate(CURRENT_DEMO_DATE);
+    setPaymentDate(getTodayIsoDate());
     setRemarks('');
     setSignatureVerified(false);
     setPaymentError(null);
@@ -328,7 +328,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     paymentTarget && orNumber.trim().length > 0 && signatureVerified
   );
 
-  const handlePaymentSubmit = (e: React.FormEvent) => {
+  const handlePaymentSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPaymentError(null);
 
@@ -342,7 +342,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
       return;
     }
 
-    const res = recordCashPayment({
+    const res = await recordCashPayment({
       billing_statement_id: paymentTarget.id,
       tenant_id: paymentTarget.tenant_id,
       bed_code: paymentTarget.bed_code,

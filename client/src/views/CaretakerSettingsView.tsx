@@ -13,16 +13,16 @@ import {
 } from '../components/AccountSecurityModals';
 import { TenantRulesModal } from '../components/TenantRulesViews';
 import { ViewModeToggle } from '../components/ViewModeToggle';
-import { UserRole } from '../types/dorm';
+
+const OWNER_CONTACT = 'Evelyn Soriano · 0917-800-1001';
 
 export const CaretakerSettingsView: React.FC = () => {
-  const { currentUser, users, logout } = useApp();
+  const { currentUser, logout } = useApp();
 
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
 
-  const owner = users.find((u) => u.role === UserRole.OWNER);
   const caretakerName =
     `${currentUser?.first_name ?? ''} ${currentUser?.last_name ?? ''}`.trim() ||
     'Caretaker';
@@ -68,9 +68,7 @@ export const CaretakerSettingsView: React.FC = () => {
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-[13px] font-normal text-[#57534E]">Owner</dt>
             <dd className="tabular-nums text-right text-[13px] font-semibold text-[#1C1917]">
-              {owner
-                ? `${owner.first_name} ${owner.last_name} · ${owner.contact_number}`
-                : 'Evelyn Soriano · 0917-800-1001'}
+              {OWNER_CONTACT}
             </dd>
           </div>
         </dl>

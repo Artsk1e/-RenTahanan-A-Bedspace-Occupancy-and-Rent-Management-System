@@ -5,19 +5,25 @@ import { useApp } from '../context/AppContext';
 import { UserRole } from '../types/dorm';
 
 export const LoginScreen: React.FC = () => {
-  const { login, quickDemoLogin, navigate } = useApp();
+  const { login, quickDemoLogin, navigate, isDemoMode } = useApp();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
   const [imgError, setImgError] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    const res = login(identifier, password);
-    if (!res.ok) {
-      setErrorMsg(res.error ?? 'Unable to log in. Please check your credentials.');
+    setSubmitting(true);
+    try {
+      const res = await login(identifier, password);
+      if (!res.ok) {
+        setErrorMsg(res.error ?? 'Unable to log in. Please check your credentials.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -116,41 +122,44 @@ export const LoginScreen: React.FC = () => {
 
           <button
             type="submit"
-            className="mt-5 flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-6 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] hover:bg-[#292524]"
+            disabled={submitting}
+            className="mt-5 flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-6 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] hover:bg-[#292524] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Log In
+            {submitting ? 'Logging In...' : 'Log In'}
           </button>
           <p className="mt-2.5 text-center text-[12px] font-normal text-[#57534E]">
             Forgot your password? Visit the Dormitory Admin Desk for a reset.
           </p>
         </form>
 
-        {/* Quick Demo Access Pills */}
-        <div className="mt-4">
-          <p className="mb-2.5 text-left text-[12px] font-medium text-[#57534E]">
-            Quick demo access
-          </p>
-          <div
-            role="group"
-            aria-label="Quick Demo Access"
-            className="grid grid-cols-3 gap-2"
-          >
-            {[
-              { label: 'Owner', role: UserRole.OWNER },
-              { label: 'Caretaker', role: UserRole.CARETAKER },
-              { label: 'Tenant', role: UserRole.TENANT },
-            ].map((item) => (
-              <button
-                key={item.role}
-                type="button"
-                onClick={() => quickDemoLogin(item.role)}
-                className="flex h-11 items-center justify-center rounded-full bg-[#EFE9DA] px-3 text-[13px] font-medium text-[#1C1917] transition-colors hover:bg-[#EBDDB8] active:bg-[#FBD981]"
-              >
-                {item.label}
-              </button>
-            ))}
+        {/* Quick Demo Access Pills (demo mode only) */}
+        {isDemoMode && (
+          <div className="mt-4">
+            <p className="mb-2.5 text-left text-[12px] font-medium text-[#57534E]">
+              Quick demo access
+            </p>
+            <div
+              role="group"
+              aria-label="Quick Demo Access"
+              className="grid grid-cols-3 gap-2"
+            >
+              {[
+                { label: 'Owner', role: UserRole.OWNER },
+                { label: 'Caretaker', role: UserRole.CARETAKER },
+                { label: 'Tenant', role: UserRole.TENANT },
+              ].map((item) => (
+                <button
+                  key={item.role}
+                  type="button"
+                  onClick={() => quickDemoLogin(item.role)}
+                  className="flex h-11 items-center justify-center rounded-full bg-[#EFE9DA] px-3 text-[13px] font-medium text-[#1C1917] transition-colors hover:bg-[#EBDDB8] active:bg-[#FBD981]"
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Link to Sign Up */}
         <div className="mt-3 text-center">

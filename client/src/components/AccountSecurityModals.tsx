@@ -44,7 +44,7 @@ export const ChangePasswordModal: React.FC<{
     }
   }, [isOpen]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
@@ -59,7 +59,7 @@ export const ChangePasswordModal: React.FC<{
       return;
     }
 
-    const res = changeOwnPassword(currentPassword, newPassword);
+    const res = await changeOwnPassword(currentPassword, newPassword);
     if (!res.ok) {
       setError(res.error ?? 'Unable to update password.');
       return;

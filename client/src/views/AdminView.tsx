@@ -20,7 +20,7 @@ import {
   PrivacyAboutModal,
 } from '../components/AccountSecurityModals';
 import { TenantRulesModal } from '../components/TenantRulesViews';
-import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import { getTodayIsoDate, useApp } from '../context/AppContext';
 import { PageDots } from '../components/PageDots';
 import { ViewModeToggle } from '../components/ViewModeToggle';
 import { Modal } from '../components/Modal';
@@ -433,7 +433,7 @@ const formatPhPhone = (value: string) =>
     );
 
 function getInitialDemoMonth(): { year: number; month: number } {
-  const match = /^(\d{4})-(\d{2})/.exec(CURRENT_DEMO_DATE);
+  const match = /^(\d{4})-(\d{2})/.exec(getTodayIsoDate());
   if (match) {
     return { year: Number(match[1]), month: Number(match[2]) };
   }
@@ -592,7 +592,7 @@ export const AdminView: React.FC = () => {
   );
 
   const monthOccupiedCount = useMemo(() => {
-    const currentDemoMonthKey = CURRENT_DEMO_DATE.slice(0, 7);
+    const currentDemoMonthKey = getTodayIsoDate().slice(0, 7);
     if (selectedMonthKey === currentDemoMonthKey) {
       return beds.filter(
         (b) => b.status === BedStatus.OCCUPIED || b.status === BedStatus.OVERDUE
@@ -668,22 +668,12 @@ export const AdminView: React.FC = () => {
     setAddStaffOpen(true);
   };
 
-  const handleAddCaretaker = (e: React.FormEvent) => {
+  const handleAddCaretaker = async (e: React.FormEvent) => {
     e.preventDefault();
     setAddStaffError(null);
 
-    if (!staffFirstName.trim() || !staffLastName.trim()) {
-      setAddStaffError('First name and last name are required.');
-      return;
-    }
     if (!staffUsername.trim()) {
       setAddStaffError('Username is required.');
-      return;
-    }
-    if (!isValidPhMobile(staffContact)) {
-      setAddStaffError(
-        'Contact number must be a valid 11-digit Philippine mobile number (09XX XXX XXXX).'
-      );
       return;
     }
     if (staffPassword.trim().length < 6) {
@@ -691,13 +681,13 @@ export const AdminView: React.FC = () => {
       return;
     }
 
-    const res = addStaffAccount({
+    const res = await addStaffAccount({
       username: staffUsername.trim(),
       password: staffPassword.trim(),
       role: UserRole.CARETAKER,
-      first_name: staffFirstName.trim(),
-      last_name: staffLastName.trim(),
-      contact_number: staffContact.trim(),
+      first_name: staffFirstName.trim() || undefined,
+      last_name: staffLastName.trim() || undefined,
+      contact_number: staffContact.trim() || undefined,
     });
 
     if (!res.ok) {
@@ -705,9 +695,7 @@ export const AdminView: React.FC = () => {
       return;
     }
 
-    setAdminToast(
-      `Added caretaker account @${staffUsername.trim()} (${staffFirstName.trim()} ${staffLastName.trim()}).`
-    );
+    setAdminToast(`Added caretaker account @${staffUsername.trim()}.`);
     setAddStaffOpen(false);
   };
 
@@ -717,12 +705,12 @@ export const AdminView: React.FC = () => {
     setResetError(null);
   };
 
-  const handleResetPassword = (e: React.FormEvent) => {
+  const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!resetTarget) return;
     setResetError(null);
 
-    const res = resetUserPassword(resetTarget.id, newPassword);
+    const res = await resetUserPassword(resetTarget.id, newPassword);
     if (!res.ok) {
       setResetError(res.error ?? 'Could not reset password.');
       return;
@@ -733,7 +721,7 @@ export const AdminView: React.FC = () => {
     setNewPassword('');
   };
 
-  const handleSaveTierRates = (e: React.FormEvent) => {
+  const handleSaveTierRates = async (e: React.FormEvent) => {
     e.preventDefault();
     setRatesError(null);
     const quad = Number(quadRate);
@@ -752,7 +740,7 @@ export const AdminView: React.FC = () => {
       return;
     }
 
-    const res = updateRoomRatesByType({
+    const res = await updateRoomRatesByType({
       quad,
       double,
       single,
@@ -1497,40 +1485,9 @@ export const AdminView: React.FC = () => {
           )}
 
           <div className="space-y-3 text-left">
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label
-                  htmlFor="staff-first-name"
-                  className="mb-1 block text-[13px] font-semibold text-[#57534E]"
-                >
-                  First Name
-                </label>
-                <input
-                  id="staff-first-name"
-                  type="text"
-                  required
-                  value={staffFirstName}
-                  onChange={(e) => setStaffFirstName(e.target.value)}
-                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="staff-last-name"
-                  className="mb-1 block text-[13px] font-semibold text-[#57534E]"
-                >
-                  Last Name
-                </label>
-                <input
-                  id="staff-last-name"
-                  type="text"
-                  required
-                  value={staffLastName}
-                  onChange={(e) => setStaffLastName(e.target.value)}
-                  className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-                />
-              </div>
-            </div>
+            <p className="rounded-xl bg-[#F6F3EA] px-3.5 py-2.5 text-[12px] font-normal text-[#57534E]">
+              Staff accounts store login credentials (<code className="font-mono text-[#1C1917]">username</code>, <code className="font-mono text-[#1C1917]">role</code>, password) per the database schema.
+            </p>
 
             <div>
               <label
@@ -1548,32 +1505,6 @@ export const AdminView: React.FC = () => {
                 placeholder="e.g. caretaker.maria"
                 className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
               />
-            </div>
-
-            <div>
-              <label
-                htmlFor="staff-contact"
-                className="mb-1 block text-[13px] font-semibold text-[#57534E]"
-              >
-                Contact Number
-              </label>
-              <input
-                id="staff-contact"
-                type="tel"
-                inputMode="numeric"
-                required
-                maxLength={13}
-                value={staffContact}
-                onChange={(e) => {
-                  setAddStaffError(null);
-                  setStaffContact(formatPhPhone(e.target.value));
-                }}
-                placeholder="0917 234 5678"
-                className="tabular-nums h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-3.5 text-base text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-              />
-              <p className="mt-1 text-[11.5px] font-normal text-[#57534E]">
-                11-digit PH mobile number (09XX XXX XXXX)
-              </p>
             </div>
 
             <div>

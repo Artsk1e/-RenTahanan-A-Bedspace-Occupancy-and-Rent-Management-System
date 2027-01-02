@@ -12,7 +12,7 @@ import {
 import { formatPeso } from '../components/BrandMark';
 import { DigitalReceiptModal } from '../components/DigitalReceiptModal';
 import { Modal } from '../components/Modal';
-import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import { getTodayIsoDate, useApp } from '../context/AppContext';
 import {
   BillingStatement,
   BillingStatus,
@@ -75,7 +75,7 @@ function getUpcomingAdvanceMonths(
   }
 
   if (!latest) {
-    const [demoYear, demoMonth] = CURRENT_DEMO_DATE.split('-').map(Number);
+    const [demoYear, demoMonth] = getTodayIsoDate().split('-').map(Number);
     latest = { year: demoYear, monthIndex: demoMonth - 1 };
   }
 
@@ -166,7 +166,7 @@ export const TenantHistoryView: React.FC = () => {
   // Record Cash Payment modal state
   const [paymentBillTarget, setPaymentBillTarget] = useState<BillingStatement | null>(null);
   const [orNumber, setOrNumber] = useState('');
-  const [paymentDate, setPaymentDate] = useState(CURRENT_DEMO_DATE);
+  const [paymentDate, setPaymentDate] = useState(() => getTodayIsoDate());
   const [paymentRemarks, setPaymentRemarks] = useState('');
   const [signatureVerified, setSignatureVerified] = useState(false);
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -180,7 +180,7 @@ export const TenantHistoryView: React.FC = () => {
   // Pay in Advance modal state
   const [advanceModalOpen, setAdvanceModalOpen] = useState(false);
   const [advanceMonthsCount, setAdvanceMonthsCount] = useState<number>(1);
-  const [advancePaymentDate, setAdvancePaymentDate] = useState(CURRENT_DEMO_DATE);
+  const [advancePaymentDate, setAdvancePaymentDate] = useState(() => getTodayIsoDate());
   const [advanceOrNumber, setAdvanceOrNumber] = useState('');
   const [advanceRemarks, setAdvanceRemarks] = useState('');
   const [advanceSignatureVerified, setAdvanceSignatureVerified] = useState(false);
@@ -280,8 +280,7 @@ export const TenantHistoryView: React.FC = () => {
   const normalMoveOutDisabled = unpaidTotal > 0;
 
   const isPending =
-    (tenant.status === TenantStatus.ACTIVE ||
-      tenant.status === TenantStatus.UNASSIGNED) &&
+    tenant.status === TenantStatus.ACTIVE &&
     !tenant.bed_id;
 
   const statusMeta =
@@ -309,7 +308,7 @@ export const TenantHistoryView: React.FC = () => {
     setForcedConfirmArmed(false);
   };
 
-  const handleNormalMoveOut = () => {
+  const handleNormalMoveOut = async () => {
     if (normalMoveOutDisabled) return;
     setForcedConfirmArmed(false);
     if (!normalConfirmArmed) {
@@ -318,7 +317,7 @@ export const TenantHistoryView: React.FC = () => {
     }
     setNormalConfirmArmed(false);
     setCheckoutError(null);
-    const res = processNormalMoveOut(tenant.id);
+    const res = await processNormalMoveOut(tenant.id);
     if (!res.ok) {
       setCheckoutError(
         res.error ?? 'Pay-before-leave rule: settle unpaid bills first'
@@ -331,7 +330,7 @@ export const TenantHistoryView: React.FC = () => {
     closeMoveOutModal();
   };
 
-  const handleForcedMoveOut = () => {
+  const handleForcedMoveOut = async () => {
     if (!isOwner) return;
     setNormalConfirmArmed(false);
     if (!forcedConfirmArmed) {
@@ -340,7 +339,7 @@ export const TenantHistoryView: React.FC = () => {
     }
     setForcedConfirmArmed(false);
     setCheckoutError(null);
-    const res = processForcedMoveOut(tenant.id, forcedReason);
+    const res = await processForcedMoveOut(tenant.id, forcedReason);
     if (!res.ok) {
       setCheckoutError(res.error ?? 'Unable to complete forced move-out.');
       return;
@@ -356,7 +355,7 @@ export const TenantHistoryView: React.FC = () => {
   const openPaymentModal = (bill: BillingStatement) => {
     setPaymentBillTarget(bill);
     setOrNumber(nextSuggestedOrNumber);
-    setPaymentDate(CURRENT_DEMO_DATE);
+    setPaymentDate(getTodayIsoDate());
     setPaymentRemarks(`Cash rent for ${bill.billing_month}`);
     setSignatureVerified(false);
     setPaymentError(null);
@@ -367,12 +366,12 @@ export const TenantHistoryView: React.FC = () => {
     setPaymentError(null);
   };
 
-  const handleRecordPayment = (e: React.FormEvent) => {
+  const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!paymentBillTarget) return;
     setPaymentError(null);
 
-    const res = recordCashPayment({
+    const res = await recordCashPayment({
       billing_statement_id: paymentBillTarget.id,
       tenant_id: tenant.id,
       bed_code: paymentBillTarget.bed_code,
@@ -400,7 +399,7 @@ export const TenantHistoryView: React.FC = () => {
 
   const openAdvanceModal = () => {
     setAdvanceMonthsCount(1);
-    setAdvancePaymentDate(CURRENT_DEMO_DATE);
+    setAdvancePaymentDate(getTodayIsoDate());
     setAdvanceOrNumber(nextSuggestedOrNumber);
     setAdvanceRemarks('');
     setAdvanceSignatureVerified(false);
@@ -413,7 +412,7 @@ export const TenantHistoryView: React.FC = () => {
     setAdvanceError(null);
   };
 
-  const handleRecordAdvancePayment = (e: React.FormEvent) => {
+  const handleRecordAdvancePayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeContract) return;
     setAdvanceError(null);
@@ -425,7 +424,7 @@ export const TenantHistoryView: React.FC = () => {
       return;
     }
 
-    const res = recordAdvanceRentPayment({
+    const res = await recordAdvanceRentPayment({
       tenant_id: tenant.id,
       months_count: safeAdvanceMonths,
       or_number: advanceOrNumber,

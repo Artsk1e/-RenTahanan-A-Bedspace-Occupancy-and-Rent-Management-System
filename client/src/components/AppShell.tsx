@@ -85,6 +85,8 @@ export const AppShell: React.FC = () => {
     viewMode,
     selectedTenantForHistory,
     setSelectedTenantForHistory,
+    isDemoMode,
+    acknowledgeHouseRules,
   } = useApp();
 
   const [notifOpen, setNotifOpen] = useState(false);
@@ -175,12 +177,20 @@ export const AppShell: React.FC = () => {
 
   if (
     currentUser.role === UserRole.TENANT &&
-    !rulesAcceptedUserIds.includes(currentUser.id)
+    (isDemoMode
+      ? !rulesAcceptedUserIds.includes(currentUser.id)
+      : currentUser.rulesAcknowledged === false)
   ) {
     return (
       <TenantRulesGate
         tenantName={currentUser.first_name}
-        onAccept={() => setRulesAcceptedUserIds(rememberRulesAccepted(currentUser.id))}
+        onAccept={() => {
+          if (isDemoMode) {
+            setRulesAcceptedUserIds(rememberRulesAccepted(currentUser.id));
+          } else {
+            void acknowledgeHouseRules();
+          }
+        }}
       />
     );
   }

@@ -16,7 +16,7 @@ import { formatPeso } from '../components/BrandMark';
 import { DigitalReceiptModal } from '../components/DigitalReceiptModal';
 import { TenantRulesModal } from '../components/TenantRulesViews';
 import { useApp } from '../context/AppContext';
-import { BillingStatement, BillingStatus, Payment } from '../types/dorm';
+import { BillingStatement, BillingStatus, formatRoomType, Payment } from '../types/dorm';
 
 const DORMITORY_NAME = "Evelyn Lady's Dormitory";
 
@@ -125,7 +125,7 @@ export const MyRoomTab: React.FC = () => {
             Bed {bed.bed_code}
           </p>
           <p className="mt-1 text-[13px] font-normal text-[#57534E]">
-            Room {room.room_number} · Floor {room.floor_level} · {room.type}
+            Room {room.room_number} · Floor {room.floor_level} · {formatRoomType(room.type)}
           </p>
 
           <dl className="mt-4 space-y-2.5 border-t border-[#1C1917]/[0.06] pt-4">

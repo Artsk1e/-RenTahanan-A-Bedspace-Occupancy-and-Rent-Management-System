@@ -7,20 +7,21 @@ import {
 import { TenantRulesModal } from '../components/TenantRulesViews';
 import { ViewModeToggle } from '../components/ViewModeToggle';
 import { useApp } from '../context/AppContext';
-import { UserRole } from '../types/dorm';
 
 const DORMITORY_NAME = "Evelyn Lady's Dormitory";
+const DORM_CONTACTS = {
+  caretaker: 'Rosa Mendoza · 0918-442-8890',
+  owner: 'Evelyn Soriano · 0917-800-1001',
+};
 
 export const TenantSettingsView: React.FC = () => {
-  const { currentUser, users, tenants, beds, logout } = useApp();
+  const { currentUser, tenants, beds, logout } = useApp();
   const [passwordModalOpen, setPasswordModalOpen] = useState(false);
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
   const tenant = tenants.find((t) => t.user_id === currentUser?.id);
   const bed = tenant?.bed_id ? beds.find((b) => b.id === tenant.bed_id) : null;
-  const caretaker = users.find((u) => u.role === UserRole.CARETAKER);
-  const owner = users.find((u) => u.role === UserRole.OWNER);
 
   const fullName = tenant
     ? `${tenant.first_name} ${tenant.last_name}`
@@ -124,17 +125,13 @@ export const TenantSettingsView: React.FC = () => {
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-[13px] font-normal text-[#57534E]">Caretaker</dt>
             <dd className="tabular-nums text-right text-[13px] font-semibold text-[#1C1917]">
-              {caretaker
-                ? `${caretaker.first_name} ${caretaker.last_name} · ${caretaker.contact_number}`
-                : 'Rosa Mendoza · 0918-442-8890'}
+              {DORM_CONTACTS.caretaker}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-[13px] font-normal text-[#57534E]">Owner</dt>
             <dd className="tabular-nums text-right text-[13px] font-semibold text-[#1C1917]">
-              {owner
-                ? `${owner.first_name} ${owner.last_name} · ${owner.contact_number}`
-                : 'Evelyn Soriano · 0917-800-1001'}
+              {DORM_CONTACTS.owner}
             </dd>
           </div>
         </dl>

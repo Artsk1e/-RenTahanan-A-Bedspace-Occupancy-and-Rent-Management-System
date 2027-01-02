@@ -22,7 +22,7 @@ function isAssignedActive(t: Tenant): boolean {
 
 function isPendingBoarder(t: Tenant): boolean {
   return (
-    (t.status === TenantStatus.ACTIVE || t.status === TenantStatus.UNASSIGNED) &&
+    t.status === TenantStatus.ACTIVE &&
     !t.bed_id
   );
 }
@@ -137,11 +137,11 @@ export const UsersView: React.FC = () => {
     setSelectedTenantForHistory(tenant);
   };
 
-  const handleConfirmSettleDebt = () => {
+  const handleConfirmSettleDebt = async () => {
     if (!settleTarget || !isOwner) return;
     const settledName = `${settleTarget.first_name} ${settleTarget.last_name}`;
     const settledAmount = settleTarget.unpaid_balance;
-    settleFlaggedDebt(settleTarget.id);
+    await settleFlaggedDebt(settleTarget.id);
     setSettleTarget(null);
     setBanner(
       `Cleared ${formatPeso(settledAmount)} exit debt for ${settledName}. Boarder is now eligible for bed assignment.`

@@ -17,7 +17,13 @@ import { Modal } from '../components/Modal';
 import { ViewSelect } from '../components/ViewSelect';
 import { SignaturePad } from '../components/SignaturePad';
 import { useSwipePages } from '../hooks/useSwipePages';
-import { CURRENT_DEMO_DATE, useApp } from '../context/AppContext';
+import { getTodayIsoDate, useApp } from '../context/AppContext';
+
+function addSixMonths(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1 + 6, d || 1));
+  return dt.toISOString().slice(0, 10);
+}
 import {
   Bed,
   BedStatus,
@@ -26,6 +32,7 @@ import {
   RoomType,
   TenantStatus,
   UserRole,
+  formatRoomType,
 } from '../types/dorm';
 
 type FloorFilter = 'ALL' | 2 | 3;
@@ -40,8 +47,6 @@ function getRoomStatusLabel(status: RoomStatus): string {
       return 'Under Maintenance';
     case RoomStatus.DECOMMISSIONED:
       return 'Closed';
-    case RoomStatus.UNAVAILABLE:
-      return 'Unavailable';
   }
 }
 
@@ -83,8 +88,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
   const [pickerRoomId, setPickerRoomId] = useState('');
   const [pickerBedId, setPickerBedId] = useState('');
   const [pickerTenantId, setPickerTenantId] = useState('');
-  const [startDate, setStartDate] = useState(CURRENT_DEMO_DATE);
-  const [endDate, setEndDate] = useState('');
+  const [startDate, setStartDate] = useState(() => getTodayIsoDate());
+  const [endDate, setEndDate] = useState(() => addSixMonths(getTodayIsoDate()));
   const [monthlyRate, setMonthlyRate] = useState(2800);
   const [advancePaid, setAdvancePaid] = useState(2800);
   const [depositPaid, setDepositPaid] = useState(2800);
@@ -232,8 +237,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
     setPickerRoomId('');
     setPickerBedId('');
     setPickerTenantId('');
-    setStartDate(CURRENT_DEMO_DATE);
-    setEndDate('');
+    setStartDate(getTodayIsoDate());
+    setEndDate(addSixMonths(getTodayIsoDate()));
     setMonthlyRate(2800);
     setAdvancePaid(2800);
     setDepositPaid(2800);
@@ -269,8 +274,8 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       setPickerRoomId(room.id);
       setPickerBedId(bed.id);
       setPickerTenantId('');
-      setStartDate(CURRENT_DEMO_DATE);
-      setEndDate('');
+      setStartDate(getTodayIsoDate());
+      setEndDate(addSixMonths(getTodayIsoDate()));
       setMonthlyRate(rate);
       setAdvancePaid(rate);
       setDepositPaid(rate);
@@ -329,17 +334,17 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
       signatureBase64
   );
 
-  const handleAssignSubmit = (e: React.FormEvent) => {
+  const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pickerBed || pickerBed.status !== BedStatus.VACANT || !selectedBoarder) return;
     setAssignError(null);
 
-    const res = assignBedWithContract({
+    const res = await assignBedWithContract({
       bed_id: pickerBed.id,
       mode: 'PENDING',
       tenant_id: selectedBoarder.id,
       start_date: startDate,
-      end_date: endDate || null,
+      end_date: endDate || addSixMonths(startDate),
       monthly_rate: Number(monthlyRate),
       advance_rent_paid: Number(advancePaid),
       deposit_paid: Number(depositPaid),
@@ -716,7 +721,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 {/* Room Card Metadata Row 2 */}
                 <div className="mt-1 mb-3 flex items-center justify-between gap-2">
                   <p className="tabular-nums text-[13px] font-normal text-[#57534E]">
-                    {room.type} ({room.capacity} {room.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
+                    {room.type ? formatRoomType(room.type) : room.type} ({room.capacity} {room.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
                     {room.floor_level}
                   </p>
                   {!isRoomActive && (
@@ -923,7 +928,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[12px] font-normal text-[#57534E]">
-                  {roomControlTarget.type} ({roomControlTarget.capacity}{' '}
+                  {formatRoomType(roomControlTarget.type)} ({roomControlTarget.capacity}{' '}
                   {roomControlTarget.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
                   {roomControlTarget.floor_level}
                 </p>
@@ -981,9 +986,9 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       desc: 'Open for boarders',
                     },
                     {
-                      status: RoomStatus.UNAVAILABLE,
-                      label: 'Unavailable',
-                      desc: 'Temporarily closed',
+                      status: RoomStatus.UNDER_MAINTENANCE,
+                      label: 'Under Maintenance',
+                      desc: 'Temporarily closed for maintenance',
                     },
                   ]
               ).map((opt) => {
@@ -997,7 +1002,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                     disabled={isBlocked}
                     onClick={() => {
                       if (isBlocked) return;
-                      updateRoomStatus(roomControlTarget.id, opt.status);
+                      void updateRoomStatus(roomControlTarget.id, opt.status);
                       setRoomControlTarget(null);
                     }}
                     className={`flex min-h-[56px] w-full items-center justify-between rounded-xl px-4 py-3 text-left transition-colors ${
@@ -1034,7 +1039,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               <div className="min-w-0">
                 <p className="text-[13px] font-normal text-[#57534E]">
                   {pickerRoom
-                    ? `Room ${pickerRoom.room_number} · ${pickerRoom.type} (${pickerRoom.capacity} ${pickerRoom.capacity === 1 ? 'bed' : 'beds'}) · Floor ${pickerRoom.floor_level}`
+                    ? `Room ${pickerRoom.room_number} · ${formatRoomType(pickerRoom.type)} (${pickerRoom.capacity} ${pickerRoom.capacity === 1 ? 'bed' : 'beds'}) · Floor ${pickerRoom.floor_level}`
                     : 'New Boarder Check-In'}
                 </p>
                 <h3 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
@@ -1202,7 +1207,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                               >
                                 <div className="mb-2 flex items-baseline justify-between gap-2">
                                   <p className="tabular-nums min-w-0 text-[13px] font-semibold leading-snug text-[#1C1917]">
-                                    Room {room.room_number} · {room.type} —{' '}
+                                    Room {room.room_number} · {formatRoomType(room.type)} —{' '}
                                     {formatPeso(room.monthly_rate)}/mo
                                   </p>
                                   <span className="shrink-0 whitespace-nowrap text-[11px] font-medium text-[#57534E]">
@@ -1252,7 +1257,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                             Bed {pickerBed.bed_code}
                           </p>
                           <p className="tabular-nums text-[13px] font-normal text-[#57534E]">
-                            Room {pickerRoom.room_number} · {pickerRoom.type} ·{' '}
+                            Room {pickerRoom.room_number} · {formatRoomType(pickerRoom.type)} ·{' '}
                             {formatPeso(pickerRoom.monthly_rate)}/mo
                           </p>
                         </div>
@@ -1429,7 +1434,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                       <span className="font-semibold text-[#57534E]">Selected: </span>
                       <span className="font-semibold">Bed {pickerBed.bed_code}</span>
                       {' · '}
-                      Room {pickerRoom.room_number} ({pickerRoom.type}) —{' '}
+                      Room {pickerRoom.room_number} ({formatRoomType(pickerRoom.type)}) —{' '}
                       <span className="font-semibold">
                         {formatPeso(pickerRoom.monthly_rate)}/mo
                       </span>
@@ -1454,7 +1459,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      toggleBedAvailability(pickerBed.id);
+                      void toggleBedAvailability(pickerBed.id);
                       setAssignModalOpen(false);
                     }}
                     className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-full border border-[#1C1917]/20 bg-white px-4 text-[14px] font-semibold text-[#57534E] transition-colors hover:bg-[#F3F2EE]"
@@ -1477,7 +1482,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
             <div className="flex items-start justify-between">
               <div>
                 <p className="text-[12px] font-normal text-[#57534E]">
-                  Room {selectedRoom.room_number} · {selectedRoom.type} ({selectedRoom.capacity}{' '}
+                  Room {selectedRoom.room_number} · {formatRoomType(selectedRoom.type)} ({selectedRoom.capacity}{' '}
                   {selectedRoom.capacity === 1 ? 'bed' : 'beds'}) · Floor{' '}
                   {selectedRoom.floor_level}
                 </p>
@@ -1513,7 +1518,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      toggleBedAvailability(selectedBed.id);
+                      void toggleBedAvailability(selectedBed.id);
                       setSelectedBed(null);
                     }}
                     className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"

@@ -5,16 +5,31 @@ export enum UserRole {
 }
 
 export enum RoomType {
-  SINGLE = 'Single',
-  DOUBLE = 'Double',
-  QUAD = 'Quad',
+  SINGLE = 'SINGLE',
+  DOUBLE = 'DOUBLE',
+  QUAD = 'QUAD',
+}
+
+export function formatRoomType(type: RoomType | string): string {
+  switch (type) {
+    case RoomType.SINGLE:
+    case 'Single':
+      return 'Single';
+    case RoomType.DOUBLE:
+    case 'Double':
+      return 'Double';
+    case RoomType.QUAD:
+    case 'Quad':
+      return 'Quad';
+    default:
+      return String(type);
+  }
 }
 
 export enum RoomStatus {
   ACTIVE = 'ACTIVE',
   UNDER_MAINTENANCE = 'UNDER_MAINTENANCE',
   DECOMMISSIONED = 'DECOMMISSIONED',
-  UNAVAILABLE = 'UNAVAILABLE',
 }
 
 export enum BedStatus {
@@ -26,7 +41,6 @@ export enum BedStatus {
 
 export enum TenantStatus {
   ACTIVE = 'ACTIVE',
-  UNASSIGNED = 'UNASSIGNED',
   MOVED_OUT = 'MOVED_OUT',
   FLAGGED_DEBT = 'FLAGGED_DEBT',
 }
@@ -46,13 +60,14 @@ export type AppTab = StaffTab | TenantTab;
 export interface User {
   id: string;
   username: string;
-  email: string;
-  password: string;
+  email?: string;
+  password?: string;
   role: UserRole;
   first_name: string;
   last_name: string;
-  contact_number: string;
+  contact_number?: string;
   created_at: string;
+  rulesAcknowledged?: boolean;
 }
 
 export interface Room {
@@ -100,7 +115,7 @@ export interface Contract {
   start_date: string;
   end_date: string | null;
   signature_base64: string;
-  status: 'ACTIVE' | 'TERMINATED';
+  status: 'ACTIVE' | 'COMPLETED' | 'TERMINATED';
 }
 
 export interface BillingStatement {

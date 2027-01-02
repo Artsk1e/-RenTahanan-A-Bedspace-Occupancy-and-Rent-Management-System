@@ -21,11 +21,11 @@ export const SignupScreen: React.FC = () => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [contactNumber, setContactNumber] = useState('');
-  const [emergencyContactName, setEmergencyContactName] = useState('');
   const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [agreedToRules, setAgreedToRules] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   // Username is derived from the name fields, lowercase alphanumeric (angela.santos),
   // with automatic numeric suffixing (-2, -3, ...) if already taken.
@@ -53,7 +53,7 @@ export const SignupScreen: React.FC = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
@@ -65,7 +65,6 @@ export const SignupScreen: React.FC = () => {
         !firstName.trim() ||
         !lastName.trim() ||
         !contactNumber.trim() ||
-        !emergencyContactName.trim() ||
         !emergencyContactPhone.trim() ||
         !trimmedPassword
       ) {
@@ -115,19 +114,22 @@ export const SignupScreen: React.FC = () => {
       return;
     }
 
-    const combinedEmergencyContact = `${emergencyContactName.trim()} · ${emergencyContactPhone.trim()}`;
+    setSubmitting(true);
+    try {
+      const res = await registerBoarder({
+        first_name: firstName,
+        last_name: lastName,
+        username: derivedUsername,
+        contact_number: contactNumber.replace(/\D/g, ''),
+        emergency_contact: emergencyContactPhone.replace(/\D/g, ''),
+        password: password.trim(),
+      });
 
-    const res = registerBoarder({
-      first_name: firstName,
-      last_name: lastName,
-      username: derivedUsername,
-      contact_number: contactNumber,
-      emergency_contact: combinedEmergencyContact,
-      password: password.trim(),
-    });
-
-    if (!res.ok) {
-      setFormError(res.error ?? 'Could not complete registration.');
+      if (!res.ok) {
+        setFormError(res.error ?? 'Could not complete registration.');
+      }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -210,14 +212,14 @@ export const SignupScreen: React.FC = () => {
 
               <button
                 type="submit"
-                disabled={!agreedToRules}
+                disabled={!agreedToRules || submitting}
                 className={`mt-3.5 flex h-12 w-full items-center justify-center rounded-2xl text-[15px] font-semibold transition-all ${
-                  agreedToRules
+                  agreedToRules && !submitting
                     ? 'bg-[#1C1917] text-white shadow-sm hover:bg-[#292524] active:scale-[0.99]'
                     : 'cursor-not-allowed bg-[#EBDDB8]/70 text-[#1C1917]/40'
                 }`}
               >
-                Sign Up
+                {submitting ? 'Creating Account...' : 'Sign Up'}
               </button>
 
               <div className="mt-3 text-center">
@@ -338,25 +340,7 @@ export const SignupScreen: React.FC = () => {
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="emergency_contact_name"
-                className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
-              >
-                Emergency Contact Name / Relationship
-              </label>
-              <input
-                id="emergency_contact_name"
-                name="emergency_contact_name"
-                type="text"
-                value={emergencyContactName}
-                onChange={(e) => setEmergencyContactName(e.target.value)}
-                placeholder="Maria Santos (Mother)"
-                className="h-12 min-h-[48px] w-full rounded-xl bg-[#EFE9DA] px-4 text-base font-normal text-[#1C1917] placeholder:font-normal placeholder:text-[#57534E]/70 focus:outline-none focus:ring-2 focus:ring-[#1C1917]"
-              />
-            </div>
-
-            <div>
+            <div className="@4xl:col-span-2">
               <label
                 htmlFor="emergency_contact_phone"
                 className="mb-1.5 block text-left text-[12px] font-normal text-[#57534E]"
