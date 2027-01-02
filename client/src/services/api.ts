@@ -539,6 +539,9 @@ export const api = {
   getContractsByTenant: (tenantId: string) =>
     apiRequest<Record<string, unknown>>(`/api/contracts/tenant/${Number(tenantId)}`),
 
+  getTenantContractHistory: (tenantId: string) =>
+    apiRequest<Record<string, unknown>[]>(`/api/contracts/tenant/${Number(tenantId)}?all=true`),
+
   createContract: (payload: {
     tenantId: number;
     bedId: number;

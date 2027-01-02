@@ -16,6 +16,10 @@ const contractService = new ContractService(pool);
 async function getActiveByTenant(req, res) {
     try {
         const { tenantId } = req.validated.params;
+        if (req.query.all === 'true') {
+            const contracts = await contractService.getAllByTenant(tenantId, req.user);
+            return res.json(contracts);
+        }
         const contract = await contractService.getActiveByTenant(tenantId, req.user);
         if (!contract) {
             return res.status(404).json({ error: 'No active contract found for this tenant' });
@@ -101,7 +105,15 @@ async function create(req, res) {
         if (error.code === '23505' || error.message.includes('already has') || error.message.includes('not available')) {
             return res.status(409).json({ error: error.message });
         }
-        if (error.message.includes('not found') || error.message.includes('not active') || error.message.includes('positive') || error.message.includes('non-negative')) {
+        if (
+            error.message.includes('not found') ||
+            error.message.includes('not active') ||
+            error.message.includes('flagged debt') ||
+            error.message.includes('not eligible') ||
+            error.message.includes('unpaid or overdue') ||
+            error.message.includes('positive') ||
+            error.message.includes('non-negative')
+        ) {
             return res.status(400).json({ error: error.message });
         }
         res.status(500).json({ error: error.message });

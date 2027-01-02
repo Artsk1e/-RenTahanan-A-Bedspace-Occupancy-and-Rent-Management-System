@@ -478,22 +478,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const profileRaw = tenantProfile ?? (await api.getMyTenantProfile().catch(() => null));
       const mappedTenant = profileRaw ? mapTenant(profileRaw) : null;
 
-      const [rawRooms, rawBeds, rawNotifs, rawContract, rawBilling, rawPayments] = await Promise.all([
+      const [rawRooms, rawBeds, rawNotifs, rawContracts, rawBilling, rawPayments] = await Promise.all([
         api.getRooms(false).catch(() => []),
         api.getBeds().catch(() => []),
         api.getNotifications().catch(() => []),
-        mappedTenant ? api.getContractsByTenant(mappedTenant.id).catch(() => null) : Promise.resolve(null),
+        mappedTenant ? api.getTenantContractHistory(mappedTenant.id).catch(() => []) : Promise.resolve([]),
         mappedTenant ? api.getBillingByTenant(mappedTenant.id).catch(() => []) : Promise.resolve([]),
         mappedTenant ? api.getPaymentsByTenant(mappedTenant.id).catch(() => []) : Promise.resolve([]),
       ]);
 
       const mappedBeds = rawBeds.map(mapBed);
       mappedBeds.forEach((b) => bedCodeById.set(b.id, b.bed_code));
-      const mappedContracts = rawContract ? [mapContract(rawContract)] : [];
+      const mappedContracts = rawContracts.map(mapContract);
       const mappedBilling = rawBilling.map((b) => {
         const stmt = mapBillingStatement(b);
-        if (!stmt.bed_code && mappedContracts[0]) {
-          stmt.bed_code = bedCodeById.get(mappedContracts[0].bed_id) ?? '';
+        if (!stmt.bed_code) {
+          const matchedContract = mappedContracts.find((c) => c.id === stmt.contract_id) ?? mappedContracts[0];
+          if (matchedContract) {
+            stmt.bed_code = bedCodeById.get(matchedContract.bed_id) ?? '';
+          }
         }
         return stmt;
       });
@@ -664,22 +667,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return { ok: false, error: 'Invalid credentials. Try Quick Demo Access below.' };
       }
 
-      const flagged = tenants.find(
-        (t) => t.user_id === matched.id && t.status === TenantStatus.FLAGGED_DEBT
-      );
-      if (flagged) {
-        return {
-          ok: false,
-          error: `Account blocked due to unsettled dorm balance (₱${flagged.unpaid_balance.toLocaleString()}).`,
-        };
-      }
-
       setCurrentUser(matched);
       setActiveTab(matched.role === UserRole.TENANT ? 'My Room' : 'Occupancy');
       navigate('/app');
       return { ok: true };
     },
-    [users, tenants, navigate, hydrateWorkspace]
+    [users, navigate, hydrateWorkspace]
   );
 
   const quickDemoLogin = useCallback(
@@ -1094,7 +1087,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const now = new Date().toISOString();
       const assignedTenant = tenants.find((t) => t.id === payload.tenant_id);
       if (!assignedTenant) {
-        return { ok: false, error: 'Please select an unassigned ACTIVE boarder.' };
+        return { ok: false, error: 'Please select an eligible pending or returning boarder.' };
+      }
+
+      if (assignedTenant.status === TenantStatus.FLAGGED_DEBT) {
+        return {
+          ok: false,
+          flaggedTenant: assignedTenant,
+          error: `${assignedTenant.first_name} ${assignedTenant.last_name} has flagged debt and cannot be assigned until settled.`,
+        };
+      }
+
+      if (
+        assignedTenant.status !== TenantStatus.ACTIVE &&
+        assignedTenant.status !== TenantStatus.MOVED_OUT
+      ) {
+        return {
+          ok: false,
+          error: 'Selected boarder is not eligible for bed assignment.',
+        };
       }
 
       // FR-01.5 Anti-double-booking check on Tenant
@@ -1105,6 +1116,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return {
           ok: false,
           error: `Double-booking blocked: ${assignedTenant.first_name} ${assignedTenant.last_name} already holds an ACTIVE contract.`,
+        };
+      }
+
+      const hasOpenBills =
+        assignedTenant.unpaid_balance > 0 ||
+        billingStatements.some(
+          (b) =>
+            b.tenant_id === assignedTenant.id &&
+            (b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE)
+        );
+      if (hasOpenBills) {
+        return {
+          ok: false,
+          error: `${assignedTenant.first_name} ${assignedTenant.last_name} has unpaid or overdue bills that must be settled before bed assignment.`,
         };
       }
 
@@ -1146,7 +1171,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             id: `notif-${Date.now()}`,
             target_roles: [UserRole.TENANT],
             target_user_id: assignedTenant!.user_id ?? undefined,
-            title: `Bed ${targetBed.bed_code} Assigned`,
+            title: 'Bed Assigned',
             message: `Your on-site contract for Room ${room?.room_number ?? ''} (Bed ${targetBed.bed_code}) is now active.`,
             category: 'SYSTEM',
             is_read: false,
@@ -1159,7 +1184,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       appendLog(
         'Assigned Bed & Contract',
         'Contract',
-        'VACANT',
+        assignedTenant.status === TenantStatus.MOVED_OUT ? 'MOVED_OUT' : 'VACANT',
         `OCCUPIED (${targetBed.bed_code})`,
         `Assigned ${assignedTenant.first_name} ${assignedTenant.last_name} to Bed ${targetBed.bed_code} (₱${payload.monthly_rate.toLocaleString()}/mo).`,
         undefined,
@@ -1169,7 +1194,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [requireRole, beds, contracts, tenants, rooms, currentUser, appendLog, hydrateWorkspace]
+    [requireRole, beds, contracts, tenants, billingStatements, rooms, currentUser, appendLog, hydrateWorkspace]
   );
 
   // Shared computation so preview and generation never disagree.

@@ -16,7 +16,7 @@ import { formatPeso } from '../components/BrandMark';
 import { DigitalReceiptModal } from '../components/DigitalReceiptModal';
 import { TenantRulesModal } from '../components/TenantRulesViews';
 import { useApp } from '../context/AppContext';
-import { BillingStatement, BillingStatus, formatRoomType, Payment } from '../types/dorm';
+import { BillingStatement, BillingStatus, formatRoomType, Payment, TenantStatus } from '../types/dorm';
 
 const DORMITORY_NAME = "Evelyn Lady's Dormitory";
 
@@ -85,7 +85,7 @@ function getBillingStatusLabel(status: BillingStatus): string {
 }
 
 export const MyRoomTab: React.FC = () => {
-  const { currentUser, tenants, beds, rooms, contracts } = useApp();
+  const { currentUser, tenants, beds, rooms, contracts, getTenantUnpaidTotal } = useApp();
   const [rulesModalOpen, setRulesModalOpen] = useState(false);
   const tenant = tenants.find((t) => t.user_id === currentUser?.id);
   const bed = tenant?.bed_id ? beds.find((b) => b.id === tenant.bed_id) : null;
@@ -93,12 +93,42 @@ export const MyRoomTab: React.FC = () => {
   const contract = tenant
     ? contracts.find((c) => c.tenant_id === tenant.id && c.status === 'ACTIVE')
     : null;
+  const isMovedOut = tenant?.status === TenantStatus.MOVED_OUT;
+  const isFlaggedDebt = tenant?.status === TenantStatus.FLAGGED_DEBT;
+  const unpaidTotal = tenant ? getTenantUnpaidTotal(tenant.id) : 0;
+
+  const tenantContracts = tenant
+    ? contracts
+        .filter((c) => c.tenant_id === tenant.id)
+        .sort((a, b) => {
+          const endDiff = String(b.end_date ?? b.start_date).localeCompare(
+            String(a.end_date ?? a.start_date)
+          );
+          if (endDiff !== 0) return endDiff;
+          return String(b.start_date).localeCompare(String(a.start_date));
+        })
+    : [];
+  const lastStayContract =
+    tenantContracts.find((c) => c.status === 'COMPLETED') ??
+    tenantContracts.find((c) => c.status === 'TERMINATED') ??
+    null;
+  const lastBed = lastStayContract
+    ? beds.find((b) => b.id === lastStayContract.bed_id) ?? null
+    : null;
+  const lastRoom = lastBed
+    ? rooms.find((r) => r.id === lastBed.room_id) ?? null
+    : null;
+
   const tenantFullName = tenant
     ? `${tenant.first_name} ${tenant.last_name}`.trim()
     : `${currentUser?.first_name ?? ''} ${currentUser?.last_name ?? ''}`.trim() || 'My Room';
   const roomSubtitle =
     bed && room
       ? `My Room · Room ${room.room_number} · Bed ${bed.bed_code}`
+      : isFlaggedDebt
+      ? 'My Room · Account Flagged'
+      : isMovedOut
+      ? 'My Room · Moved Out'
       : 'My Room · Pending Bed Assignment';
 
   return (
@@ -160,6 +190,80 @@ export const MyRoomTab: React.FC = () => {
               </dd>
             </div>
           </dl>
+        </section>
+      ) : isFlaggedDebt ? (
+        <div className="rounded-2xl bg-[#FEE2E2] p-5 text-left shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-semibold text-[#DC2626]">
+              Unsettled exit balance
+            </span>
+            <AlertTriangle className="h-5 w-5 text-[#DC2626]" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-2 text-[22px] font-semibold tracking-[-0.02em] text-[#1C1917]">
+            Account Flagged - Unpaid Balance
+          </p>
+          <p className="mt-2 text-[14px] font-normal leading-snug text-[#1C1917]/85">
+            {unpaidTotal > 0
+              ? `Your account has an unsettled balance of ${formatPeso(unpaidTotal)}. `
+              : 'Your account has an unsettled exit balance. '}
+            Please settle your balance at the dormitory desk before starting a new contract or bed assignment.
+          </p>
+        </div>
+      ) : isMovedOut ? (
+        <section className="rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="rounded-full bg-[#EFE9DA] px-3 py-1 text-[12px] font-semibold text-[#57534E]">
+              Moved Out
+            </span>
+            <CheckCircle2 className="h-5 w-5 text-[#57534E]" aria-hidden="true" />
+          </div>
+
+          <p className="font-display mt-4 text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
+            Tenancy Completed
+          </p>
+
+          {lastStayContract && (
+            <dl className="mt-4 space-y-2.5 border-t border-[#1C1917]/[0.06] pt-4">
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[13px] font-normal text-[#57534E]">Previous room / bed</dt>
+                <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                  {lastRoom && lastBed
+                    ? `Room ${lastRoom.room_number} · Bed ${lastBed.bed_code}`
+                    : lastBed
+                    ? `Bed ${lastBed.bed_code}`
+                    : `Bed #${lastStayContract.bed_id}`}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[13px] font-normal text-[#57534E]">Check-in date</dt>
+                <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                  {formatDisplayDate(lastStayContract.start_date)}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[13px] font-normal text-[#57534E]">End date</dt>
+                <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                  {lastStayContract.end_date ? formatDisplayDate(lastStayContract.end_date) : '—'}
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 border-t border-[#1C1917]/[0.06] pt-2.5">
+                <dt className="text-[13px] font-normal text-[#57534E]">Monthly rate</dt>
+                <dd className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
+                  {formatPeso(lastStayContract.monthly_rate)}/mo
+                </dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4">
+                <dt className="text-[13px] font-normal text-[#57534E]">Refundable deposit</dt>
+                <dd className="tabular-nums text-right text-[14px] font-semibold text-[#15803D]">
+                  {formatPeso(lastStayContract.deposit_paid)}
+                </dd>
+              </div>
+            </dl>
+          )}
+
+          <div className="mt-4 rounded-xl bg-[#EFE9DA]/80 px-3.5 py-3 text-[13px] font-normal leading-snug text-[#1C1917]">
+            Planning to return? Visit the dormitory desk with a valid ID to start a new contract.
+          </div>
         </section>
       ) : (
         <div className="rounded-2xl bg-[#DBEAFE] p-5 text-left shadow-xs">
@@ -264,6 +368,7 @@ export const MyBillsTab: React.FC = () => {
     : [];
   const outstandingBalance = tenant ? getTenantUnpaidTotal(tenant.id) : 0;
   const isSettled = outstandingBalance === 0;
+  const isMovedOutSettled = tenant?.status === TenantStatus.MOVED_OUT && isSettled;
 
   const selectedBed = selectedReceipt
     ? beds.find((b) => b.bed_code === selectedReceipt.bed_code) ??
@@ -326,19 +431,21 @@ export const MyBillsTab: React.FC = () => {
         </div>
 
         {/* Cash Payment Reminder Callout */}
-        <div className="flex items-start gap-3 rounded-2xl border border-[#C59B27]/25 bg-[#EFE9DA]/80 p-4 text-left">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBDDB8] text-[#1C1917]">
-            <Banknote className="h-4 w-4" aria-hidden="true" />
+        {!isMovedOutSettled && (
+          <div className="flex items-start gap-3 rounded-2xl border border-[#C59B27]/25 bg-[#EFE9DA]/80 p-4 text-left">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EBDDB8] text-[#1C1917]">
+              <Banknote className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 text-left">
+              <p className="text-[13.5px] font-semibold leading-snug text-[#1C1917]">
+                Cash Payment Only
+              </p>
+              <p className="mt-0.5 text-[13px] font-normal leading-relaxed text-[#57534E]">
+                Please pay your rent at the Caretaker&apos;s Reception Desk and ask for your Official Receipt (OR).
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 text-left">
-            <p className="text-[13.5px] font-semibold leading-snug text-[#1C1917]">
-              Cash Payment Only
-            </p>
-            <p className="mt-0.5 text-[13px] font-normal leading-relaxed text-[#57534E]">
-              Please pay your rent at the Caretaker&apos;s Reception Desk and ask for your Official Receipt (OR).
-            </p>
-          </div>
-        </div>
+        )}
 
         {myStatements.length === 0 ? (
           <div className="rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs">
@@ -510,6 +617,7 @@ export const HistoryTab: React.FC = () => {
   const activeContract = tenant
     ? contracts.find((c) => c.tenant_id === tenant.id && c.status === 'ACTIVE')
     : null;
+  const isMovedOut = tenant?.status === TenantStatus.MOVED_OUT && !activeContract;
   const myPayments = tenant
     ? payments.filter((p) => p.tenant_id === tenant.id)
     : [];
@@ -557,11 +665,15 @@ export const HistoryTab: React.FC = () => {
               <div className="flex items-center gap-2">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-[#15803D]" aria-hidden="true" />
                 <h2 className="text-[15px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-                  Security Deposit Held (Refundable)
+                  {isMovedOut
+                    ? 'Security Deposit Cleared'
+                    : 'Security Deposit Held (Refundable)'}
                 </h2>
               </div>
               <p className="mt-1 text-[13px] font-normal leading-snug text-[#57534E]">
-                Held by the dorm during your stay; refundable upon move-out clearance
+                {isMovedOut
+                  ? 'Your tenancy is completed and no deposit is currently held by the dorm.'
+                  : 'Held by the dorm during your stay; refundable upon move-out clearance'}
               </p>
             </div>
             <p className="font-display tabular-nums shrink-0 text-right text-[20px] font-semibold text-[#15803D]">

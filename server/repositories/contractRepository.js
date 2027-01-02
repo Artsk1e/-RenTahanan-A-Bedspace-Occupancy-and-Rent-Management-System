@@ -31,6 +31,22 @@ class ContractRepository extends BaseRepository {
         return rows[0] || null;
     }
 
+    async findByTenantId(tenantId, client = null) {
+        const sql = `
+            SELECT c.*, b.bed_code, r.room_number
+            FROM contracts c
+            JOIN beds b ON b.bed_id = c.bed_id
+            JOIN rooms r ON r.room_id = b.room_id
+            WHERE c.tenant_id = $1
+            ORDER BY c.start_date DESC, c.contract_id DESC
+        `;
+        if (client) {
+            const result = await this.queryWithClient(client, sql, [tenantId]);
+            return result.rows;
+        }
+        return this.query(sql, [tenantId]);
+    }
+
     async findActiveByBedId(bedId, client = null) {
         const sql = `
             SELECT c.*, t.first_name, t.last_name, b.bed_code, r.room_number

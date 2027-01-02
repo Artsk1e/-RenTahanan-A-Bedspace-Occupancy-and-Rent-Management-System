@@ -163,13 +163,21 @@ class BedService {
             if (!tenant) {
                 throw new Error('Tenant not found');
             }
-            if (tenant.status !== 'ACTIVE') {
-                throw new Error('Tenant is not active or has flagged debt');
+            if (tenant.status === 'FLAGGED_DEBT') {
+                throw new Error('Tenant has flagged debt and cannot be assigned until settled');
+            }
+            if (tenant.status !== 'ACTIVE' && tenant.status !== 'MOVED_OUT') {
+                throw new Error('Tenant is not eligible for bed assignment');
             }
 
             const existingTenantContract = await this.contractRepo.findActiveByTenantId(tenantId, client);
             if (existingTenantContract) {
                 throw new Error('Tenant already assigned to a bed');
+            }
+
+            const openStatements = await this.billingRepo.findOpenByTenantId(tenantId, client);
+            if (openStatements.length > 0) {
+                throw new Error('Tenant has unpaid or overdue bills that must be settled before bed assignment');
             }
 
             const bed = await this.bedRepo.lockForAssignment(client, bedId);
@@ -188,6 +196,10 @@ class BedService {
             const room = await this.roomRepo.findById(bed.room_id, client);
             if (!room || room.status !== 'ACTIVE') {
                 throw new Error('Room is not active');
+            }
+
+            if (tenant.status === 'MOVED_OUT') {
+                await this.tenantRepo.updateStatus(client, tenantId, 'ACTIVE');
             }
 
             const contract = await this.contractRepo.create(
