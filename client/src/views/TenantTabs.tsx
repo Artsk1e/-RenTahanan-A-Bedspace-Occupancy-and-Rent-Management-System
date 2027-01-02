@@ -402,7 +402,7 @@ export const MyBillsTab: React.FC = () => {
 
   return (
     <>
-      <div className={`space-y-4 pb-4 ${selectedReceipt ? 'print:hidden' : ''}`}>
+      <div className={`space-y-4 pb-28 ${selectedReceipt ? 'print:hidden' : ''}`}>
         <div className="mt-5">
           <h1 className="font-display text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
             My Bills
@@ -499,7 +499,7 @@ export const MyBillsTab: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-4 pb-28">
             {filteredStatements.map((bill) => {
               const isPaid = bill.status === BillingStatus.PAID;
               const isOverdue = bill.status === BillingStatus.OVERDUE;
