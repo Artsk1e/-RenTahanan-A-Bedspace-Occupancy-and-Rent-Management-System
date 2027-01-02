@@ -45,7 +45,8 @@ async function getLogs(req, res) {
         if (error.message.startsWith('Invalid')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Audit controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -74,7 +75,8 @@ async function exportLogs(req, res) {
         if (error.message.startsWith('Invalid')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Audit controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -87,7 +89,8 @@ async function getMonthlyReport(req, res) {
         const report = await auditService.getMonthlyReport(month, req.user);
         res.json(report);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Audit controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -111,7 +114,8 @@ async function getTenantStatement(req, res) {
         if (error.message === 'Tenant not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Audit controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -151,7 +155,8 @@ async function exportTenantStatement(req, res) {
         if (error.message === 'Tenant not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Audit controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 

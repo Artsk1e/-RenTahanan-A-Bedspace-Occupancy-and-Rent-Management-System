@@ -15,7 +15,8 @@ async function listMine(req, res) {
         );
         res.json(rows);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Notification controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -33,7 +34,8 @@ async function markRead(req, res) {
         }
         res.json(updated);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Notification controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -51,7 +53,8 @@ async function deleteOne(req, res) {
         }
         res.json({ message: 'Notification deleted', notification_id: deleted.notification_id });
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Notification controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -62,7 +65,8 @@ async function deleteAll(req, res) {
         );
         res.json({ message: 'All notifications deleted', deletedCount });
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Notification controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 

@@ -40,7 +40,8 @@ async function processPayment(req, res) {
         ) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Payment controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -69,7 +70,8 @@ async function recordAdvancePayment(req, res) {
         ) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Payment controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -82,7 +84,8 @@ async function getByOrNumber(req, res) {
         if (error.message === 'Payment not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Payment controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -97,7 +100,8 @@ async function getByTenant(req, res) {
         if (error.message === 'Forbidden') {
             return res.status(403).json({ error: 'Cannot view other tenant payments' });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Payment controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -107,7 +111,8 @@ async function getByBillingStatement(req, res) {
         const payments = await paymentService.getByBillingStatement(statementId, req.user);
         res.json(payments);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Payment controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -117,7 +122,8 @@ async function getMonthlyCollections(req, res) {
         const collections = await paymentService.getMonthlyCollections(month, req.user);
         res.json(collections);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Payment controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -127,7 +133,8 @@ async function getAll(req, res) {
         const payments = await paymentService.getAll({ startDate, endDate, limit, offset }, req.user);
         res.json(payments);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Payment controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 

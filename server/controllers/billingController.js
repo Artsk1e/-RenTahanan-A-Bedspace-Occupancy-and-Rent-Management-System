@@ -19,7 +19,8 @@ async function getAll(req, res) {
         const statements = await billingService.getAll({ limit, offset }, req.user);
         res.json(statements);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Billing controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -30,7 +31,8 @@ async function getOverdue(req, res) {
         const overdue = await billingService.getOverdue({ limit, offset }, req.user);
         res.json(overdue);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Billing controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -40,7 +42,8 @@ async function getMonthlyRevenue(req, res) {
         const revenue = await billingService.getMonthlyRevenue(month, req.user);
         res.json(revenue);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Billing controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -58,7 +61,8 @@ async function getByTenant(req, res) {
         if (error.message === 'Tenant not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Billing controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -67,7 +71,8 @@ async function generateMonthly(req, res) {
         const result = await billingService.generateMonthly(req.user);
         res.json(result);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Billing controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -76,7 +81,8 @@ async function checkOverdue(req, res) {
         const result = await billingService.checkOverdue(req.user);
         res.json(result);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Billing controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -86,7 +92,8 @@ async function applyPenalties(req, res) {
         const result = await billingService.applyPenalties(req.user, penaltyAmount);
         res.json(result);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Billing controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 

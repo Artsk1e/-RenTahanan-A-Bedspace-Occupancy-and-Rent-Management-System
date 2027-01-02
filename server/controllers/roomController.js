@@ -14,7 +14,8 @@ async function getAllActive(req, res) {
         const rooms = await roomService.getAllActive({ limit, offset }, req.user);
         res.json(rooms);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Room controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -25,7 +26,8 @@ async function getAll(req, res) {
         const rooms = await roomService.getAll({ limit, offset }, req.user);
         res.json(rooms);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Room controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -38,7 +40,8 @@ async function getById(req, res) {
         if (error.message === 'Room not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Room controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -51,7 +54,8 @@ async function getWithBedSummary(req, res) {
         if (error.message === 'Room not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Room controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -66,7 +70,8 @@ async function create(req, res) {
         if (error.message.includes('required') || error.message.includes('positive') || error.message.includes('alphanumeric')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Room controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -88,7 +93,8 @@ async function update(req, res) {
         if (error.message.includes('positive') || error.message.includes('required') || error.message.includes('No valid')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Room controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -104,7 +110,8 @@ async function deleteRoom(req, res) {
         if (error.message.includes('existing beds')) {
             return res.status(409).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Room controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 

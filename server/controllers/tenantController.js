@@ -21,7 +21,8 @@ async function getProfile(req, res) {
         if (error.message === 'Tenant profile not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -41,7 +42,8 @@ async function getById(req, res) {
         if (error.message === 'Tenant not found' || error.message === 'Tenant profile not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -60,7 +62,8 @@ async function updateProfile(req, res) {
         if (error.message.includes('No valid fields')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -84,7 +87,8 @@ async function assignBed(req, res) {
         if (error.message.includes('not active') || error.message.includes('positive') || error.message.includes('non-negative')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -107,7 +111,8 @@ async function vacateBed(req, res) {
         if (error.message.includes('not assigned') || error.message.includes('not found')) {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -127,7 +132,8 @@ async function forceMoveOut(req, res) {
         if (error.message.includes('not found') || error.message.includes('active contract')) {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -148,7 +154,8 @@ async function settleFlaggedDebt(req, res) {
         if (error.message.includes('not flagged')) {
             return res.status(409).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -163,7 +170,8 @@ async function getAll(req, res) {
         const tenants = await tenantService.getAll({ limit, offset, status }, req.user);
         res.json(tenants);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -179,7 +187,8 @@ async function getByBed(req, res) {
         if (error.message === 'Forbidden') {
             return res.status(403).json({ error: 'Cannot view other tenant profiles' });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Tenant controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 

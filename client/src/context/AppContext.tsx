@@ -53,7 +53,13 @@ export const IS_DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 export const CURRENT_DEMO_DATE = '2026-11-26';
 
 export function getTodayIsoDate(): string {
-  return IS_DEMO_MODE ? CURRENT_DEMO_DATE : new Date().toISOString().slice(0, 10);
+  if (IS_DEMO_MODE) return CURRENT_DEMO_DATE;
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
 }
 
 export type ViewMode = 'mobile' | 'desktop';
