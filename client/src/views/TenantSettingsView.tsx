@@ -9,11 +9,7 @@ import { ViewModeToggle } from '../components/ViewModeToggle';
 import { useApp } from '../context/AppContext';
 import { TenantStatus } from '../types/dorm';
 
-const DORMITORY_NAME = "Evelyn Lady's Dormitory";
-const DORM_CONTACTS = {
-  caretaker: 'Rosa Mendoza · 0918-442-8890',
-  owner: 'Evelyn Soriano · 0917-800-1001',
-};
+import { DORMITORY_NAME, DORM_CONTACTS } from '../constants/dorm';
 
 export const TenantSettingsView: React.FC = () => {
   const { currentUser, tenants, beds, logout } = useApp();

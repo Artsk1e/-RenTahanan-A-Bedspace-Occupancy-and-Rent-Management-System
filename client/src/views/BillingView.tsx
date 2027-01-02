@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CalendarClock,
+  ChevronDown,
   FilePlus2,
   Search,
   X,
@@ -409,18 +410,24 @@ export const BillingView: React.FC<BillingViewProps> = () => {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <select
-            aria-label="Billing month"
-            value={activeTableMonth ?? ''}
-            onChange={(e) => setTableMonth(e.target.value)}
-            className="h-11 min-h-[44px] max-w-[140px] rounded-xl border border-[#1C1917]/10 bg-[#FFFFFF] px-3 text-[13px] font-semibold text-[#1C1917] shadow-xs"
-          >
-            {billingMonths.map((m) => (
-              <option key={m} value={m}>
-                {formatBillingMonthShort(m)}
-              </option>
-            ))}
-          </select>
+          <div className="relative shrink-0">
+            <select
+              aria-label="Billing month"
+              value={activeTableMonth ?? ''}
+              onChange={(e) => setTableMonth(e.target.value)}
+              className="h-11 min-h-[44px] max-w-[140px] appearance-none rounded-xl border border-[#1C1917]/10 bg-[#FFFFFF] py-0 pl-3 pr-8 text-[13px] font-semibold leading-none text-[#1C1917] shadow-xs"
+            >
+              {billingMonths.map((m) => (
+                <option key={m} value={m}>
+                  {formatBillingMonthShort(m)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#57534E]"
+              aria-hidden="true"
+            />
+          </div>
           <ViewSelect view={viewType} onChange={setViewType} />
         </div>
       </div>
@@ -1002,21 +1009,23 @@ export const BillingView: React.FC<BillingViewProps> = () => {
                 </span>
               </label>
 
-              {!canConfirmPayment && (
-                <p className="text-[12px] font-medium text-[#57534E]">
-                  {!orNumber.trim()
-                    ? 'Enter an Official Receipt number to continue.'
-                    : 'Check the acknowledgement box above to confirm cash receipt.'}
-                </p>
-              )}
+              <div className="sticky bottom-0 z-10 -mx-5 -mb-5 space-y-2 border-t border-[#1C1917]/[0.08] bg-[#FFFFFF] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(28,25,23,0.06)]">
+                {!canConfirmPayment && (
+                  <p className="text-[12px] font-medium text-[#57534E]">
+                    {!orNumber.trim()
+                      ? 'Enter an Official Receipt number to continue.'
+                      : 'Check the acknowledgement box above to confirm cash receipt.'}
+                  </p>
+                )}
 
-              <button
-                type="submit"
-                disabled={!canConfirmPayment}
-                className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-full bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                Confirm Cash Payment
-              </button>
+                <button
+                  type="submit"
+                  disabled={!canConfirmPayment}
+                  className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-full bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  Confirm Cash Payment
+                </button>
+              </div>
             </form>
           </>
         )}

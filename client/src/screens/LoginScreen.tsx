@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, AlertCircle, Building2, User, Lock } from 'lucide-react';
+import { DORMITORY_NAME } from '../constants/dorm';
 import { useApp } from '../context/AppContext';
 import { UserRole } from '../types/dorm';
 
@@ -33,7 +34,7 @@ export const LoginScreen: React.FC = () => {
         {!imgError ? (
           <img
             src="/assets/dorm-exterior.jpg"
-            alt="Evelyn Lady's Dormitory exterior building"
+            alt={`${DORMITORY_NAME} exterior building`}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
             className="h-full w-full object-cover object-center"

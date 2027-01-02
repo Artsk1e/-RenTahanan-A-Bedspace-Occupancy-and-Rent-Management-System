@@ -18,7 +18,7 @@ import { TenantRulesModal } from '../components/TenantRulesViews';
 import { useApp } from '../context/AppContext';
 import { BillingStatement, BillingStatus, formatRoomType, Payment, TenantStatus } from '../types/dorm';
 
-const DORMITORY_NAME = "Evelyn Lady's Dormitory";
+import { DORMITORY_NAME } from '../constants/dorm';
 
 function resolveCoveredMonths(
   payment: Payment,
@@ -253,7 +253,11 @@ export const MyRoomTab: React.FC = () => {
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-4">
-                <dt className="text-[13px] font-normal text-[#57534E]">Refundable deposit</dt>
+                <dt className="text-[13px] font-normal text-[#57534E]">
+                  {lastStayContract.status === 'COMPLETED'
+                    ? 'Deposit refunded'
+                    : 'Previous deposit'}
+                </dt>
                 <dd className="tabular-nums text-right text-[14px] font-semibold text-[#15803D]">
                   {formatPeso(lastStayContract.deposit_paid)}
                 </dd>

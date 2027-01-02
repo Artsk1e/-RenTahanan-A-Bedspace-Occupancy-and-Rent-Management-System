@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppShell } from './components/AppShell';
 import { AppProvider, useApp } from './context/AppContext';
 import { LaunchScreen } from './screens/LaunchScreen';
@@ -32,6 +32,20 @@ const ScreenRouter: React.FC = () => {
  */
 const AppFrame: React.FC = () => {
   const { viewMode } = useApp();
+  const [isDesktopWidth, setIsDesktopWidth] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 56rem)').matches
+      : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(min-width: 56rem)');
+    const handleChange = (e: MediaQueryListEvent) => setIsDesktopWidth(e.matches);
+    setIsDesktopWidth(mq.matches);
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, []);
 
   if (viewMode === 'mobile') {
     return (
@@ -44,7 +58,10 @@ const AppFrame: React.FC = () => {
   }
 
   return (
-    <div className="@container h-dvh w-full overflow-hidden bg-[#F6F3EA] text-[#1C1917] print:h-auto print:w-full print:overflow-visible print:bg-white">
+    <div
+      data-viewport-wide={isDesktopWidth ? 'true' : 'false'}
+      className="@container h-dvh w-full overflow-hidden bg-[#F6F3EA] text-[#1C1917] print:h-auto print:w-full print:overflow-visible print:bg-white"
+    >
       <ScreenRouter />
     </div>
   );

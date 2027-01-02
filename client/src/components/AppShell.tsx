@@ -418,11 +418,11 @@ export const AppShell: React.FC = () => {
       {/* Main Scrollable Content — fluid width & gutters across 100%/125%/150% scaling and ultrawide */}
       <main
         ref={mainRef}
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-[clamp(1rem,3vw,2.5rem)] pt-2 @4xl:mx-auto @4xl:w-full @4xl:max-w-[1200px] @4xl:px-[clamp(1.25rem,3.5vw,3.5rem)] @4xl:pt-5 print:overflow-visible print:p-0"
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto scroll-pb-40 px-[clamp(1rem,3vw,2.5rem)] pt-2 @4xl:mx-auto @4xl:w-full @4xl:max-w-[1200px] @4xl:scroll-pb-12 @4xl:px-[clamp(1.25rem,3.5vw,3.5rem)] @4xl:pt-5 print:overflow-visible print:p-0"
       >
         <div
           key={activeTab}
-          className="anim-fade-up min-h-full pb-32 @4xl:pb-12 print:pb-0"
+          className="anim-fade-up min-h-full pb-[calc(10rem+env(safe-area-inset-bottom))] @4xl:pb-12 print:pb-0"
         >
           {renderTabContent()}
         </div>
