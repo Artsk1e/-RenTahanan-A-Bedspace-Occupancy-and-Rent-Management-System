@@ -789,9 +789,6 @@ export const TenantHistoryView: React.FC = () => {
                     <div className="mt-3 flex items-center justify-between border-t border-[#1C1917]/[0.06] pt-2.5 text-[12.5px] text-[#57534E]">
                       <span className="tabular-nums">
                         Rent {formatPeso(bill.base_rent)}
-                        {bill.bundled_utilities > 0
-                          ? ` + Utilities ${formatPeso(bill.bundled_utilities)}`
-                          : ''}
                       </span>
                       <span className="inline-flex items-center gap-1 font-semibold text-[#C59B27]">
                         <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />

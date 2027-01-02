@@ -125,7 +125,6 @@ export interface BillingStatement {
   bed_code: string;
   billing_month: string;
   base_rent: number;
-  bundled_utilities: number;
   amount_due: number;
   amount_paid: number;
   due_date: string;

@@ -293,7 +293,6 @@ export function mapBillingStatement(raw: Record<string, unknown>): BillingStatem
     bed_code: String(raw.bed_code ?? ''),
     billing_month: raw.billing_month ? String(raw.billing_month) : toBillingMonthLabel(billingDate || dueDate),
     base_rent: amountDue,
-    bundled_utilities: 0,
     amount_due: amountDue,
     amount_paid: status === BillingStatus.PAID ? amountDue : 0,
     due_date: dueDate,

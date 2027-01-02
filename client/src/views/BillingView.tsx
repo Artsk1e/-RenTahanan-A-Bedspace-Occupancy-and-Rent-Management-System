@@ -762,7 +762,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
                   {startMonthPreview.billingMonth}
                 </h3>
                 <p className="mt-2 text-[14px] leading-relaxed text-[#57534E]">
-                  This creates the rent due for every active boarder and notifies them. Bundled utilities are included.
+                  This creates the flat-rate monthly rent due for every active boarder and notifies them.
                 </p>
                 <dl className="mt-4 divide-y divide-[#1C1917]/[0.06] rounded-xl bg-[#F6F3EA]/50 px-4 text-[13px]">
                   <div className="flex items-center justify-between py-2.5">
@@ -856,15 +856,9 @@ export const BillingView: React.FC<BillingViewProps> = () => {
 
             <div className="mt-4 rounded-xl bg-[#F6F3EA] p-4">
               <div className="flex items-center justify-between text-[14px]">
-                <span className="text-[#57534E]">Base Rent</span>
+                <span className="text-[#57534E]">Monthly Rent</span>
                 <span className="tabular-nums text-right font-semibold text-[#1C1917]">
                   {formatPeso(paymentTarget.base_rent)}
-                </span>
-              </div>
-              <div className="mt-2 flex items-center justify-between text-[14px]">
-                <span className="text-[#57534E]">Bundled Utilities</span>
-                <span className="tabular-nums text-right font-semibold text-[#1C1917]">
-                  {formatPeso(paymentTarget.bundled_utilities)}
                 </span>
               </div>
               <div className="mt-3 flex items-center justify-between border-t border-[#1C1917]/[0.06] pt-3">

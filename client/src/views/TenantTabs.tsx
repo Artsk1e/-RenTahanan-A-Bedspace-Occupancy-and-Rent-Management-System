@@ -417,17 +417,9 @@ export const MyBillsTab: React.FC = () => {
 
                   <div className="mt-4 space-y-2 border-t border-[#1C1917]/[0.06] pt-3">
                     <div className="flex items-baseline justify-between gap-4">
-                      <span className="text-[13px] font-normal text-[#57534E]">Base rent</span>
+                      <span className="text-[13px] font-normal text-[#57534E]">Monthly rent</span>
                       <span className="tabular-nums text-right text-[14px] font-semibold text-[#1C1917]">
                         {formatPeso(bill.base_rent)}
-                      </span>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4">
-                      <span className="text-[13px] font-normal text-[#57534E]">
-                        Bundled utilities
-                      </span>
-                      <span className="tabular-nums shrink-0 text-right text-[14px] font-semibold text-[#1C1917]">
-                        {formatPeso(bill.bundled_utilities)}
                       </span>
                     </div>
                   </div>

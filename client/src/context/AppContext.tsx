@@ -1,6 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  BUNDLED_UTILITY_FEE,
   SEED_ACTIVITY_LOGS,
   SEED_BEDS,
   SEED_BILLING_STATEMENTS,
@@ -1222,7 +1221,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       pendingCount: pending.length,
       skippedCount,
       totalAmount: pending.reduce(
-        (sum, c) => sum + c.monthly_rate + BUNDLED_UTILITY_FEE,
+        (sum, c) => sum + c.monthly_rate,
         0
       ),
       complete: pending.length === 0,
@@ -1269,7 +1268,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!bed) return;
 
       const baseRent = ctr.monthly_rate;
-      const bundledUtilities = 0;
       const amountDue = baseRent;
 
       newStatements.push({
@@ -1279,7 +1277,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         bed_code: bed.bed_code,
         billing_month: targetCycle.label,
         base_rent: baseRent,
-        bundled_utilities: bundledUtilities,
         amount_due: amountDue,
         amount_paid: 0,
         due_date: targetCycle.dueDate,
@@ -1298,7 +1295,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           target_roles: [UserRole.TENANT],
           target_user_id: tenant.user_id,
           title: `${targetCycle.label} Statement Ready`,
-          message: `Bed ${bed.bed_code} statement of ₱${amountDue.toLocaleString()} (bundled utilities included) is due on ${targetCycle.dueDate}.`,
+          message: `Bed ${bed.bed_code} statement of ₱${amountDue.toLocaleString()} is due on ${targetCycle.dueDate}.`,
           category: 'PAYMENT',
           is_read: false,
           created_at: now,
@@ -1327,7 +1324,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         'BillingStatement',
         'UNBILLED',
         `${newStatements.length} UNPAID (${targetCycle.label})`,
-        `Generated ${newStatements.length} UNPAID statements for ${targetCycle.label} (flat rate, bundled utilities included) and notified tenants.`,
+        `Generated ${newStatements.length} UNPAID statements for ${targetCycle.label} (flat rate) and notified tenants.`,
         undefined,
         undefined,
         { amount: newStatements.reduce((sum, b) => sum + b.amount_due, 0) }
@@ -1867,7 +1864,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           bed_code: bedCode,
           billing_month: cycle.label,
           base_rent: activeContract.monthly_rate,
-          bundled_utilities: 0,
           amount_due: activeContract.monthly_rate,
           amount_paid: activeContract.monthly_rate,
           due_date: buildAnchoredDate(cursorYear, cursorMonthIndex),

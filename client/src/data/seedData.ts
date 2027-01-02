@@ -16,10 +16,6 @@ import {
   UserRole,
 } from '../types/dorm';
 
-export const BUNDLED_UTILITY_FEE = 0;
-export const BUNDLED_UTILITIES_LABEL =
-  'Electricity, Water, Wi-Fi, Laptops, Phones, Rice Cookers included';
-
 export const SEED_USERS: User[] = [
   {
     id: 'usr-owner-1',
@@ -256,7 +252,7 @@ function buildDormDataset(): GeneratedDormState {
       const isUnpaidPastDue = unpaidPastDueCodes.has(bedCode);
       const isPaidNov = paidNovCodes.has(bedCode);
 
-      const amountDue = room.monthly_rate + BUNDLED_UTILITY_FEE;
+      const amountDue = room.monthly_rate;
       const unpaidBalance = isOverdue || isUnpaidPastDue ? amountDue : 0;
 
       const phone = `09${String(17 + (idx % 12)).padStart(2, '0')}-${String(210 + idx * 7).slice(0, 3)}-${String(4100 + idx * 31).slice(0, 4)}`;
@@ -307,7 +303,6 @@ function buildDormDataset(): GeneratedDormState {
           bed_code: bedCode,
           billing_month: 'November 2026',
           base_rent: room.monthly_rate,
-          bundled_utilities: BUNDLED_UTILITY_FEE,
           amount_due: amountDue,
           amount_paid: 0,
           due_date: '2026-11-15',
@@ -324,7 +319,6 @@ function buildDormDataset(): GeneratedDormState {
           bed_code: bedCode,
           billing_month: 'November 2026',
           base_rent: room.monthly_rate,
-          bundled_utilities: BUNDLED_UTILITY_FEE,
           amount_due: amountDue,
           amount_paid: 0,
           due_date: '2026-11-20',
@@ -342,7 +336,6 @@ function buildDormDataset(): GeneratedDormState {
           bed_code: bedCode,
           billing_month: 'November 2026',
           base_rent: room.monthly_rate,
-          bundled_utilities: BUNDLED_UTILITY_FEE,
           amount_due: amountDue,
           amount_paid: amountDue,
           due_date: '2026-11-15',
@@ -379,7 +372,6 @@ function buildDormDataset(): GeneratedDormState {
           bed_code: bedCode,
           billing_month: 'October 2026',
           base_rent: room.monthly_rate,
-          bundled_utilities: BUNDLED_UTILITY_FEE,
           amount_due: amountDue,
           amount_paid: amountDue,
           due_date: '2026-10-15',
