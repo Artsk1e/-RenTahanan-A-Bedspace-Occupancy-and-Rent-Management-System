@@ -83,6 +83,17 @@ export const SEED_USERS: User[] = [
     contact_number: '0919-672-4409',
     created_at: '2026-11-25T16:10:00Z',
   },
+  {
+    id: 'usr-tenant-5',
+    username: 'samantha.vargas',
+    email: 'samantha@rentahanan.ph',
+    password: 'password123',
+    role: UserRole.TENANT,
+    first_name: 'Samantha',
+    last_name: 'Vargas',
+    contact_number: '0917-555-2026',
+    created_at: '2026-10-01T09:00:00Z',
+  },
 ];
 
 // Generate 33 Rooms (1-15 on 2nd Floor, 16-33 on 3rd Floor):
@@ -94,7 +105,7 @@ function buildRooms(): Room[] {
   for (let i = 1; i <= 15; i++) {
     const num = String(i);
     const type =
-      i === 2 || i === 3
+      i === 1 || i === 2 || i === 3
         ? RoomType.QUAD
         : i >= 14
         ? RoomType.SINGLE
@@ -223,12 +234,15 @@ function buildDormDataset(): GeneratedDormState {
       const tenantId = `ten-${tenantCounter}`;
       const isAngela = bedCode === '1-A';
       const isBea = bedCode === '1-B';
+      const isSamantha = bedCode === '1-C';
       const isCamille = bedCode === '2-A';
 
       const firstName = isAngela
         ? 'Angela'
         : isBea
         ? 'Bea'
+        : isSamantha
+        ? 'Samantha'
         : isCamille
         ? 'Camille'
         : FIRST_NAMES[idx % FIRST_NAMES.length];
@@ -236,6 +250,8 @@ function buildDormDataset(): GeneratedDormState {
         ? 'Santos'
         : isBea
         ? 'Lumapas'
+        : isSamantha
+        ? 'Vargas'
         : isCamille
         ? 'Vera'
         : LAST_NAMES[(idx * 3 + 1) % LAST_NAMES.length];
@@ -244,6 +260,8 @@ function buildDormDataset(): GeneratedDormState {
         ? 'usr-tenant-1'
         : isBea
         ? 'usr-tenant-2'
+        : isSamantha
+        ? 'usr-tenant-5'
         : isCamille
         ? 'usr-tenant-3'
         : null;
@@ -360,6 +378,91 @@ function buildDormDataset(): GeneratedDormState {
           paid_at: '2026-11-14T10:25:00Z',
           logged_by_user_id: 'usr-caretaker-1',
           recorded_by_role: UserRole.CARETAKER,
+        });
+      }
+
+      if (isSamantha) {
+        // October 2026 - PAID
+        const octBillId = 'bill-samantha-oct';
+        bills.push({
+          id: octBillId,
+          contract_id: contractId,
+          tenant_id: tenantId,
+          bed_code: bedCode,
+          billing_month: 'October 2026',
+          base_rent: room.monthly_rate,
+          amount_due: room.monthly_rate,
+          amount_paid: room.monthly_rate,
+          due_date: '2026-10-30',
+          overdue_warning_count: 0,
+          last_warning_at: null,
+          eviction_eligible_date: null,
+          status: BillingStatus.PAID,
+        });
+        payments.push({
+          id: 'pay-samantha-oct',
+          billing_statement_id: octBillId,
+          tenant_id: tenantId,
+          bed_code: bedCode,
+          or_number: 'OR-2026-01734',
+          amount_paid: room.monthly_rate,
+          payment_method: 'Cash',
+          payment_date: '2026-10-28',
+          remarks: 'October 2026 rent payment.',
+          signature_verified: true,
+          paid_at: '2026-10-28T10:00:00Z',
+          logged_by_user_id: 'usr-owner-1',
+          recorded_by_role: UserRole.OWNER,
+        });
+
+        // November 2026 - PAID
+        const novBillId = 'bill-samantha-nov';
+        bills.push({
+          id: novBillId,
+          contract_id: contractId,
+          tenant_id: tenantId,
+          bed_code: bedCode,
+          billing_month: 'November 2026',
+          base_rent: room.monthly_rate,
+          amount_due: room.monthly_rate,
+          amount_paid: room.monthly_rate,
+          due_date: '2026-11-30',
+          overdue_warning_count: 0,
+          last_warning_at: null,
+          eviction_eligible_date: null,
+          status: BillingStatus.PAID,
+        });
+        payments.push({
+          id: 'pay-samantha-nov',
+          billing_statement_id: novBillId,
+          tenant_id: tenantId,
+          bed_code: bedCode,
+          or_number: 'OR-2026-01850',
+          amount_paid: room.monthly_rate,
+          payment_method: 'Cash',
+          payment_date: '2026-11-28',
+          remarks: 'November 2026 rent payment.',
+          signature_verified: true,
+          paid_at: '2026-11-28T14:30:00Z',
+          logged_by_user_id: 'usr-owner-1',
+          recorded_by_role: UserRole.OWNER,
+        });
+
+        // December 2026 - UNPAID (₱2,000)
+        bills.push({
+          id: 'bill-samantha-dec',
+          contract_id: contractId,
+          tenant_id: tenantId,
+          bed_code: bedCode,
+          billing_month: 'December 2026',
+          base_rent: room.monthly_rate,
+          amount_due: room.monthly_rate,
+          amount_paid: 0,
+          due_date: '2027-01-30',
+          overdue_warning_count: 0,
+          last_warning_at: null,
+          eviction_eligible_date: null,
+          status: BillingStatus.UNPAID,
         });
       }
 
