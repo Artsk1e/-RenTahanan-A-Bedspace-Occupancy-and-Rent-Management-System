@@ -1477,19 +1477,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return `OR-${year}-${String(maxSuffix + 1).padStart(4, '0')}`;
   }, [payments]);
 
+  const unpaidByTenantMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const b of billingStatements) {
+      if (b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE) {
+        map.set(b.tenant_id, (map.get(b.tenant_id) ?? 0) + (b.amount_due - b.amount_paid));
+      }
+    }
+    return map;
+  }, [billingStatements]);
+
+  const tenantByIdMap = useMemo(() => {
+    const map = new Map<string, Tenant>();
+    for (const t of tenants) {
+      map.set(t.id, t);
+    }
+    return map;
+  }, [tenants]);
+
   const getTenantUnpaidTotal = useCallback(
     (tenantId: string): number => {
-      const openBills = billingStatements.filter(
-        (b) =>
-          b.tenant_id === tenantId &&
-          (b.status === BillingStatus.UNPAID || b.status === BillingStatus.OVERDUE)
-      );
-      const sumBills = openBills.reduce((sum, b) => sum + (b.amount_due - b.amount_paid), 0);
+      const sumBills = unpaidByTenantMap.get(tenantId) ?? 0;
       if (sumBills > 0) return sumBills;
-      const tenant = tenants.find((t) => t.id === tenantId);
-      return tenant?.unpaid_balance ?? 0;
+      return tenantByIdMap.get(tenantId)?.unpaid_balance ?? 0;
     },
-    [billingStatements, tenants]
+    [unpaidByTenantMap, tenantByIdMap]
   );
 
   const totalUnpaidBalances = useMemo(() => {

@@ -12,19 +12,14 @@ function tenantSelect(view) {
                COALESCE(bal.unpaid_balance, 0)::numeric(10, 2) AS unpaid_balance,
                t.created_at, t.updated_at
         FROM ${view} t
-        LEFT JOIN LATERAL (
-            SELECT ct.bed_id
-            FROM contracts ct
-            WHERE ct.tenant_id = t.tenant_id AND ct.status = 'ACTIVE'
-            ORDER BY ct.start_date DESC, ct.contract_id DESC
-            LIMIT 1
-        ) c ON TRUE
-        LEFT JOIN LATERAL (
-            SELECT COALESCE(SUM(bs.amount_due), 0) AS unpaid_balance
+        LEFT JOIN contracts c
+               ON c.tenant_id = t.tenant_id AND c.status = 'ACTIVE'
+        LEFT JOIN (
+            SELECT bs.tenant_id, SUM(bs.amount_due) AS unpaid_balance
             FROM billing_statements bs
-            WHERE bs.tenant_id = t.tenant_id
-              AND bs.status IN ('UNPAID', 'OVERDUE')
-        ) bal ON TRUE
+            WHERE bs.status IN ('UNPAID', 'OVERDUE')
+            GROUP BY bs.tenant_id
+        ) bal ON bal.tenant_id = t.tenant_id
     `;
 }
 

@@ -45,10 +45,31 @@ async function applyRlsContext(client, userContext = {}) {
  * @param {Function} callback - Async function receiving the pg transaction client.
  */
 async function withRls(userContext, callback) {
-    return withTransaction(async (client) => {
-        await applyRlsContext(client, userContext);
-        return callback(client);
-    });
+    const client = await pool.connect();
+    try {
+        const roleVal = String(userContext?.role || '').replace(/\0/g, '');
+        const userVal = userContext?.userId ? String(userContext.userId).replace(/\0/g, '') : '';
+        const keyVal = String(userContext?.encryptionKey ?? process.env.MASTER_KEY ?? '').replace(/\0/g, '');
+        const r = client.escapeLiteral(roleVal);
+        const u = client.escapeLiteral(userVal);
+        const k = client.escapeLiteral(keyVal);
+        // Simple-query multi-statement flushes BEGIN + set_config in 1 real WAN RTT (vs 2).
+        await client.query(
+            `BEGIN; SELECT set_config('myapp.user_role', ${r}, true), set_config('app.user_role', ${r}, true), set_config('myapp.user_id', ${u}, true), set_config('app.current_user_id', ${u}, true), set_config('myapp.encryption_key', ${k}, true), set_config('app.encryption_key', ${k}, true);`
+        );
+        const result = await callback(client);
+        await client.query('COMMIT');
+        return result;
+    } catch (error) {
+        try {
+            await client.query('ROLLBACK');
+        } catch (_) {
+            // Preserve original error if connection already aborted/dropped
+        }
+        throw error;
+    } finally {
+        client.release();
+    }
 }
 
 /**

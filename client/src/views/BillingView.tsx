@@ -214,12 +214,29 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     (b) => b.status === BillingStatus.PAID
   ).length;
 
+  const tenantById = useMemo(() => {
+    const map = new Map<string, (typeof tenants)[number]>();
+    for (const t of tenants) map.set(t.id, t);
+    return map;
+  }, [tenants]);
+
+  const paymentByStatementId = useMemo(() => {
+    const map = new Map<string, Payment>();
+    for (const p of payments) {
+      if (p.billing_statement_id && !map.has(p.billing_statement_id)) {
+        map.set(p.billing_statement_id, p);
+      }
+      if (p.billing_statement_ids) {
+        for (const sid of p.billing_statement_ids) {
+          if (!map.has(sid)) map.set(sid, p);
+        }
+      }
+    }
+    return map;
+  }, [payments]);
+
   const findPaymentForStatement = (statementId: string): Payment | undefined =>
-    payments.find(
-      (p) =>
-        p.billing_statement_id === statementId ||
-        p.billing_statement_ids?.includes(statementId)
-    );
+    paymentByStatementId.get(statementId);
 
   const monthStatements = useMemo(() => {
     let result = activeMonthStatements;
@@ -229,17 +246,11 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     if (searchQuery.trim()) {
       const query = searchQuery.trim().toLowerCase();
       result = result.filter((stmt) => {
-        const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+        const tenant = tenantById.get(stmt.tenant_id);
         const tenantName = tenant
           ? `${tenant.first_name} ${tenant.last_name}`.toLowerCase()
           : '';
-        const paidOr = payments
-          .find(
-            (p) =>
-              p.billing_statement_id === stmt.id ||
-              p.billing_statement_ids?.includes(stmt.id)
-          )
-          ?.or_number?.toLowerCase();
+        const paidOr = paymentByStatementId.get(stmt.id)?.or_number?.toLowerCase();
         return (
           tenantName.includes(query) ||
           stmt.bed_code.toLowerCase().includes(query) ||
@@ -249,7 +260,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
       });
     }
     return result;
-  }, [activeMonthStatements, statusFilter, searchQuery, tenants, payments]);
+  }, [activeMonthStatements, statusFilter, searchQuery, tenantById, paymentByStatementId]);
 
   // Swipe paging: 10 statements per page, shared by grid, table and cards views.
   const ROWS_PER_PAGE = 10;
@@ -304,7 +315,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
     if (stmt.status === BillingStatus.PAID) {
       const payment = findPaymentForStatement(stmt.id);
       if (payment) {
-        const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+        const tenant = tenantById.get(stmt.tenant_id);
         setReceiptData({
           payment,
           statement: stmt,
@@ -547,7 +558,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
               </thead>
               <tbody className="divide-y divide-[#1C1917]/[0.06] text-[13px]">
                 {pagedStatements.map((stmt) => {
-                  const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+                  const tenant = tenantById.get(stmt.tenant_id);
                   const isPaid = stmt.status === BillingStatus.PAID;
                   const isOverdue = stmt.status === BillingStatus.OVERDUE;
                   const paidOr = findPaymentForStatement(stmt.id)?.or_number;
@@ -603,7 +614,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
               canNext={safeRowPage < totalRowPages}
             />
             {pagedStatements.map((stmt) => {
-              const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+              const tenant = tenantById.get(stmt.tenant_id);
               const isPaid = stmt.status === BillingStatus.PAID;
               const isOverdue = stmt.status === BillingStatus.OVERDUE;
 
@@ -679,7 +690,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
             {/* One-line ledger rows for the selected month */}
             <div className="divide-y divide-[#1C1917]/[0.06]">
               {pagedStatements.map((stmt) => {
-                const tenant = tenants.find((t) => t.id === stmt.tenant_id);
+                const tenant = tenantById.get(stmt.tenant_id);
                 const isPaid = stmt.status === BillingStatus.PAID;
                 const isOverdue = stmt.status === BillingStatus.OVERDUE;
                 const paidOr = findPaymentForStatement(stmt.id)?.or_number;

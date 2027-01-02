@@ -84,8 +84,8 @@ class PaymentService {
 
             await this.billingRepo.markPaid(client, statement.billing_statement_id);
 
-            // If tenant has no more OVERDUE statements, flip bed back to OCCUPIED
-            if (contract && contract.bed_id) {
+            // If tenant has no more OVERDUE statements AND contract is still ACTIVE, flip bed back to OCCUPIED
+            if (contract && contract.bed_id && contract.status === 'ACTIVE') {
                 const overdueRes = await client.query(
                     `SELECT COUNT(*)::int AS count
                      FROM billing_statements
@@ -164,12 +164,16 @@ class PaymentService {
                 throw new Error('Settle all unpaid or overdue bills first before recording advance rent');
             }
 
-            // Ensure base OR and suffixed ORs do not collide
-            for (let i = 0; i < monthsCount; i++) {
-                const candidateOr = i === 0 ? cleanOr : `${cleanOr}-${i + 1}`;
-                if (await this.paymentRepo.orNumberExists(candidateOr, client)) {
-                    throw new Error(`OR number "${candidateOr}" already exists`);
-                }
+            // Ensure base OR and suffixed ORs do not collide (1 round-trip)
+            const candidateOrs = Array.from({ length: monthsCount }, (_, i) =>
+                i === 0 ? cleanOr : `${cleanOr}-${i + 1}`
+            );
+            const dupRes = await client.query(
+                `SELECT or_number FROM payments WHERE or_number = ANY($1::text[]) LIMIT 1`,
+                [candidateOrs]
+            );
+            if (dupRes.rows.length > 0) {
+                throw new Error(`OR number "${dupRes.rows[0].or_number}" already exists`);
             }
 
             const existingStatements = await this.billingRepo.findByContractId(contract.contract_id, client);
@@ -196,10 +200,11 @@ class PaymentService {
             const effectiveDate = paymentDate || new Date().toISOString().slice(0, 10);
             const rate = Number(contract.monthly_rate);
 
-            const createdStatements = [];
+            const billingDates = [];
+            const dueDates = [];
             const coveredMonths = [];
 
-            while (createdStatements.length < monthsCount) {
+            while (billingDates.length < monthsCount) {
                 cursorMonth += 1;
                 if (cursorMonth >= 12) {
                     cursorMonth = 0;
@@ -209,47 +214,43 @@ class PaymentService {
                 if (existingKeys.has(key)) continue;
 
                 existingKeys.add(key);
-                const billingDate = `${cursorYear}-${String(cursorMonth + 1).padStart(2, '0')}-01`;
+                billingDates.push(`${cursorYear}-${String(cursorMonth + 1).padStart(2, '0')}-01`);
                 const lastDay = new Date(Date.UTC(cursorYear, cursorMonth + 1, 0)).getUTCDate();
-                const dueDate = `${cursorYear}-${String(cursorMonth + 1).padStart(2, '0')}-${String(Math.min(anchorDay, lastDay)).padStart(2, '0')}`;
-
-                const stmt = await this.billingRepo.create(
-                    {
-                        contractId: contract.contract_id,
-                        tenantId,
-                        billingDate,
-                        amountDue: rate,
-                        dueDate,
-                        status: 'PAID'
-                    },
-                    client
-                );
-                createdStatements.push(stmt);
+                dueDates.push(`${cursorYear}-${String(cursorMonth + 1).padStart(2, '0')}-${String(Math.min(anchorDay, lastDay)).padStart(2, '0')}`);
                 coveredMonths.push(`${MONTH_NAMES[cursorMonth]} ${cursorYear}`);
             }
 
+            // Batch insert all future billing_statements in 1 round-trip
+            const stmtInsertRes = await client.query(
+                `INSERT INTO billing_statements (
+                    contract_id, tenant_id, billing_date, amount_due, due_date, status
+                 )
+                 SELECT $1, $2, d.billing_date, $3, d.due_date, 'PAID'
+                 FROM UNNEST($4::date[], $5::date[]) AS d(billing_date, due_date)
+                 RETURNING billing_statement_id, contract_id, tenant_id, billing_date,
+                           amount_due, due_date, status, overdue_warning_count,
+                           eviction_eligible_date, created_at`,
+                [contract.contract_id, tenantId, rate, billingDates, dueDates]
+            );
+            const createdStatements = stmtInsertRes.rows;
+
             const baseNote = `Advance rent (${cleanOr}): ${coveredMonths.join(', ')}`;
             const fullRemarks = remarks ? `${baseNote} — ${remarks}` : baseNote;
-            const createdPayments = [];
 
-            for (let i = 0; i < createdStatements.length; i++) {
-                const stmt = createdStatements[i];
-                const stmtOr = i === 0 ? cleanOr : `${cleanOr}-${i + 1}`;
-                const pay = await this.paymentRepo.create(
-                    {
-                        billingStatementId: stmt.billing_statement_id,
-                        tenantId,
-                        loggedByUserId: userContext.userId || null,
-                        amount: rate,
-                        orNumber: stmtOr,
-                        paymentDate: effectiveDate,
-                        signatureVerified: true,
-                        remarks: fullRemarks
-                    },
-                    client
-                );
-                createdPayments.push({ ...pay, bed_code: contract.bed_code });
-            }
+            // Batch insert all linked payments in 1 round-trip
+            const stmtIds = createdStatements.map((s) => s.billing_statement_id);
+            const payInsertRes = await client.query(
+                `INSERT INTO payments (
+                    billing_statement_id, tenant_id, logged_by_user_id, amount_paid,
+                    or_number, payment_date, signature_verified, remarks
+                 )
+                 SELECT p.billing_statement_id, $1, $2, $3, p.or_number, $4::date, TRUE, $5
+                 FROM UNNEST($6::int[], $7::text[]) AS p(billing_statement_id, or_number)
+                 RETURNING payment_id, billing_statement_id, tenant_id, logged_by_user_id,
+                           amount_paid, or_number, payment_date, signature_verified, remarks`,
+                [tenantId, userContext.userId || null, rate, effectiveDate, fullRemarks, stmtIds, candidateOrs]
+            );
+            const createdPayments = payInsertRes.rows.map((pay) => ({ ...pay, bed_code: contract.bed_code }));
 
             if (tenant.user_id) {
                 await this.notifRepo.create(

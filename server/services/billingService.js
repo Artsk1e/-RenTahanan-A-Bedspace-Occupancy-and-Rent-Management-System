@@ -55,46 +55,53 @@ class BillingService {
 
     async generateMonthly(userContext = {}) {
         return withRls(userContext, async (client) => {
-            const contracts = await this.contractRepo.findAllActive({ limit: 1000 }, client);
-            const results = [];
-            let skipped = 0;
-
             const now = new Date();
             const year = now.getUTCFullYear();
             const monthIndex = now.getUTCMonth();
-            const billingDate = `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
+            const monthNum = monthIndex + 1;
+            const billingDate = `${year}-${String(monthNum).padStart(2, '0')}-01`;
+            const lastDay = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
 
-            for (const contract of contracts) {
-                const existing = await this.billingRepo.findByContractId(contract.contract_id, client);
-                const hasCurrentMonth = existing.some((s) => {
-                    const d = new Date(s.billing_date);
-                    return d.getUTCMonth() === monthIndex && d.getUTCFullYear() === year;
-                });
+            // Single set-based round-trip: inserts missing bills for all ACTIVE contracts and counts total active
+            const res = await client.query(
+                `WITH ins AS (
+                    INSERT INTO billing_statements (
+                        contract_id, tenant_id, billing_date, amount_due, due_date, status
+                    )
+                    SELECT
+                        c.contract_id,
+                        c.tenant_id,
+                        $1::date,
+                        c.monthly_rate,
+                        make_date(
+                            $2::int,
+                            $3::int,
+                            LEAST(COALESCE(EXTRACT(DAY FROM c.start_date)::int, 15), $4::int)
+                        ),
+                        'UNPAID'
+                    FROM contracts c
+                    WHERE c.status = 'ACTIVE'
+                      AND NOT EXISTS (
+                          SELECT 1
+                          FROM billing_statements bs
+                          WHERE bs.contract_id = c.contract_id
+                            AND bs.billing_date >= $1::date
+                            AND bs.billing_date < ($1::date + INTERVAL '1 month')::date
+                      )
+                    RETURNING billing_statement_id, contract_id, tenant_id, billing_date,
+                              amount_due, due_date, status, overdue_warning_count,
+                              eviction_eligible_date, created_at
+                )
+                SELECT
+                    (SELECT COUNT(*)::int FROM contracts WHERE status = 'ACTIVE') AS total_active,
+                    COALESCE((SELECT json_agg(ins ORDER BY ins.billing_statement_id) FROM ins), '[]'::json) AS statements`,
+                [billingDate, year, monthNum, lastDay]
+            );
 
-                if (hasCurrentMonth) {
-                    skipped += 1;
-                    continue;
-                }
-
-                // Anchor due date to contract start day (clamped to month length)
-                const startDay = new Date(contract.start_date).getUTCDate() || 15;
-                const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-                const dueDay = Math.min(startDay, lastDay);
-                const dueDate = `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(dueDay).padStart(2, '0')}`;
-
-                const statement = await this.billingRepo.create(
-                    {
-                        contractId: contract.contract_id,
-                        tenantId: contract.tenant_id,
-                        billingDate,
-                        amountDue: Number(contract.monthly_rate),
-                        dueDate,
-                        status: 'UNPAID'
-                    },
-                    client
-                );
-                results.push(statement);
-            }
+            const totalActive = res.rows[0]?.total_active || 0;
+            const statements = res.rows[0]?.statements || [];
+            const createdCount = statements.length;
+            const skipped = Math.max(0, totalActive - createdCount);
 
             const MONTH_NAMES = [
                 'January', 'February', 'March', 'April', 'May', 'June',
@@ -102,10 +109,10 @@ class BillingService {
             ];
 
             return {
-                generated: results.length,
-                createdCount: results.length,
+                generated: createdCount,
+                createdCount,
                 skipped,
-                statements: results,
+                statements,
                 billingMonth: `${MONTH_NAMES[monthIndex]} ${year}`
             };
         });
@@ -118,70 +125,117 @@ class BillingService {
      * - Sets eviction_eligible_date = COALESCE(eviction_eligible_date, due_date + 3 months)
      * - Flips active contract bed status to OVERDUE
      * - Emits OVERDUE notifications
+     * Implemented with set-based SQL (3 queries + 1 notifyRoles) instead of N+1 loops.
      */
     async checkOverdue(userContext = {}) {
         return withRls(userContext, async (client) => {
-            const overdue = await this.billingRepo.findOverdue({ limit: 1000 }, client);
+            const res = await client.query(
+                `WITH targets AS (
+                    SELECT bs.billing_statement_id,
+                           (bs.status = 'UNPAID') AS was_unpaid,
+                           c.bed_id,
+                           b.bed_code,
+                           t.user_id AS tenant_user_id,
+                           bs.amount_due
+                    FROM billing_statements bs
+                    JOIN contracts c ON c.contract_id = bs.contract_id
+                    JOIN tenants t ON t.tenant_id = c.tenant_id
+                    JOIN beds b ON b.bed_id = c.bed_id
+                    WHERE bs.status IN ('UNPAID', 'OVERDUE')
+                      AND bs.due_date < CURRENT_DATE
+                      AND c.status = 'ACTIVE'
+                    FOR UPDATE OF bs
+                ),
+                updated AS (
+                    UPDATE billing_statements bs
+                    SET status = 'OVERDUE',
+                        overdue_warning_count = bs.overdue_warning_count + 1,
+                        eviction_eligible_date = COALESCE(
+                            bs.eviction_eligible_date,
+                            (bs.due_date + INTERVAL '3 months')::date
+                        ),
+                        updated_at = NOW()
+                    FROM targets tgt
+                    WHERE bs.billing_statement_id = tgt.billing_statement_id
+                    RETURNING bs.billing_statement_id,
+                              bs.overdue_warning_count,
+                              bs.eviction_eligible_date,
+                              tgt.was_unpaid,
+                              tgt.bed_id,
+                              tgt.bed_code,
+                              tgt.tenant_user_id,
+                              tgt.amount_due
+                )
+                SELECT * FROM updated`
+            );
+
+            const rows = res.rows;
+            if (rows.length === 0) {
+                return { markedCount: 0, warnedCount: 0 };
+            }
+
             let markedCount = 0;
-            let warnedCount = 0;
-            const affectedBeds = [];
+            const bedIdsSet = new Set();
+            const bedCodesSet = new Set();
+            const notifUserIds = [];
+            const notifTitles = [];
+            const notifMessages = [];
+            const notifStmtIds = [];
 
-            for (const stmt of overdue) {
-                if (stmt.contract_status !== 'ACTIVE') continue;
-                await this.billingRepo.lockForPayment(client, stmt.billing_statement_id);
-                const wasUnpaid = stmt.status === 'UNPAID';
-
-                const updatedRes = await client.query(
-                    `UPDATE billing_statements
-                     SET status = 'OVERDUE',
-                         overdue_warning_count = overdue_warning_count + 1,
-                         eviction_eligible_date = COALESCE(
-                             eviction_eligible_date,
-                             (due_date + INTERVAL '3 months')::date
-                         ),
-                         updated_at = NOW()
-                     WHERE billing_statement_id = $1
-                     RETURNING overdue_warning_count, eviction_eligible_date`,
-                    [stmt.billing_statement_id]
-                );
-
-                if (wasUnpaid) markedCount += 1;
-                warnedCount += 1;
-                affectedBeds.push(stmt.bed_code);
-
-                await this.bedRepo.updateStatus(stmt.bed_id, 'OVERDUE', client);
-
-                if (stmt.tenant_user_id) {
-                    const warnNum = updatedRes.rows[0]?.overdue_warning_count || 1;
-                    const evictDate = updatedRes.rows[0]?.eviction_eligible_date;
-                    await this.notifRepo.create(
-                        {
-                            userId: stmt.tenant_user_id,
-                            title: 'Overdue Rent Notice',
-                            message: `Statement for Bed ${stmt.bed_code} (₱${Number(stmt.amount_due).toFixed(2)}) is OVERDUE. Warning #${warnNum}.${evictDate ? ` Eviction-eligible date: ${String(evictDate).slice(0, 10)}.` : ''}`,
-                            type: 'OVERDUE',
-                            linkedEntityType: 'billing_statements',
-                            linkedEntityId: stmt.billing_statement_id
-                        },
-                        client
+            for (const row of rows) {
+                if (row.was_unpaid) markedCount += 1;
+                bedIdsSet.add(row.bed_id);
+                bedCodesSet.add(row.bed_code);
+                if (row.tenant_user_id) {
+                    const warnNum = row.overdue_warning_count || 1;
+                    const evictDate = row.eviction_eligible_date
+                        ? ` Eviction-eligible date: ${String(row.eviction_eligible_date).slice(0, 10)}.`
+                        : '';
+                    notifUserIds.push(row.tenant_user_id);
+                    notifTitles.push('Overdue Rent Notice');
+                    notifMessages.push(
+                        `Statement for Bed ${row.bed_code} (₱${Number(row.amount_due).toFixed(2)}) is OVERDUE. Warning #${warnNum}.${evictDate}`
                     );
+                    notifStmtIds.push(row.billing_statement_id);
                 }
             }
 
-            if (warnedCount > 0) {
-                const uniqueBeds = [...new Set(affectedBeds)];
-                await this.notifRepo.notifyRoles(
-                    ['OWNER', 'CARETAKER'],
-                    {
-                        title: 'Overdue Rent Alert',
-                        message: `${warnedCount} overdue statement(s) scanned across Beds ${uniqueBeds.join(', ')}.`,
-                        type: 'OVERDUE',
-                        linkedEntityType: 'billing_statements',
-                        linkedEntityId: null
-                    },
-                    client
+            const warnedCount = rows.length;
+            const uniqueBedIds = [...bedIdsSet];
+            const uniqueBedCodes = [...bedCodesSet];
+
+            // Single batch bed update
+            await client.query(
+                `UPDATE beds
+                 SET status = 'OVERDUE', updated_at = NOW()
+                 WHERE bed_id = ANY($1::int[]) AND status <> 'OVERDUE'`,
+                [uniqueBedIds]
+            );
+
+            // Single batch tenant notification insert
+            if (notifUserIds.length > 0) {
+                await client.query(
+                    `INSERT INTO notifications (
+                        user_id, title, message, type, is_read, linked_entity_type, linked_entity_id
+                     )
+                     SELECT u_id, title, msg, 'OVERDUE', FALSE, 'billing_statements', stmt_id
+                     FROM UNNEST($1::int[], $2::text[], $3::text[], $4::int[])
+                          AS n(u_id, title, msg, stmt_id)`,
+                    [notifUserIds, notifTitles, notifMessages, notifStmtIds]
                 );
             }
+
+            await this.notifRepo.notifyRoles(
+                ['OWNER', 'CARETAKER'],
+                {
+                    title: 'Overdue Rent Alert',
+                    message: `${warnedCount} overdue statement(s) scanned across Beds ${uniqueBedCodes.join(', ')}.`,
+                    type: 'OVERDUE',
+                    linkedEntityType: 'billing_statements',
+                    linkedEntityId: null
+                },
+                client
+            );
 
             return { markedCount, warnedCount };
         });
@@ -189,33 +243,41 @@ class BillingService {
 
     async applyPenalties(userContext = {}, penaltyAmount = 500) {
         return withRls(userContext, async (client) => {
-            const overdue = await this.billingRepo.findOverdue({ limit: 1000 }, client);
-            const results = [];
+            const res = await client.query(
+                `WITH targets AS (
+                    SELECT bs.billing_statement_id,
+                           bs.amount_due AS previous_due,
+                           t.first_name,
+                           t.last_name,
+                           b.bed_code,
+                           r.room_number
+                    FROM billing_statements bs
+                    JOIN contracts c ON c.contract_id = bs.contract_id
+                    JOIN tenants t ON t.tenant_id = c.tenant_id
+                    JOIN beds b ON b.bed_id = c.bed_id
+                    JOIN rooms r ON r.room_id = b.room_id
+                    WHERE bs.status IN ('UNPAID', 'OVERDUE')
+                      AND bs.due_date < CURRENT_DATE
+                      AND c.status = 'ACTIVE'
+                    FOR UPDATE OF bs
+                )
+                UPDATE billing_statements bs
+                SET status = 'OVERDUE',
+                    amount_due = bs.amount_due + $1::numeric,
+                    updated_at = NOW()
+                FROM targets tgt
+                WHERE bs.billing_statement_id = tgt.billing_statement_id
+                RETURNING bs.billing_statement_id AS "statementId",
+                          (tgt.first_name || ' ' || tgt.last_name) AS "tenantName",
+                          tgt.bed_code AS "bedCode",
+                          tgt.room_number AS "roomNumber",
+                          tgt.previous_due AS "previousDue",
+                          $1::numeric AS "penaltyAdded",
+                          bs.amount_due AS "newDue"`,
+                [penaltyAmount]
+            );
 
-            for (const statement of overdue) {
-                if (statement.contract_status !== 'ACTIVE') continue;
-                await this.billingRepo.lockForPayment(client, statement.billing_statement_id);
-                const newAmountDue = Number(statement.amount_due) + penaltyAmount;
-
-                await client.query(
-                    `UPDATE billing_statements
-                     SET status = 'OVERDUE', amount_due = $1, updated_at = NOW()
-                     WHERE billing_statement_id = $2`,
-                    [newAmountDue, statement.billing_statement_id]
-                );
-
-                results.push({
-                    statementId: statement.billing_statement_id,
-                    tenantName: `${statement.first_name} ${statement.last_name}`,
-                    bedCode: statement.bed_code,
-                    roomNumber: statement.room_number,
-                    previousDue: statement.amount_due,
-                    penaltyAdded: penaltyAmount,
-                    newDue: newAmountDue
-                });
-            }
-
-            return { penalized: results.length, details: results };
+            return { penalized: res.rows.length, details: res.rows };
         });
     }
 }

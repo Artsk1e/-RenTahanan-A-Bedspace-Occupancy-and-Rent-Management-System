@@ -52,17 +52,32 @@ class NotificationRepository extends BaseRepository {
         return result.rows[0];
     }
 
-    async notifyRoles(roles, payload, client) {
-        const userRes = await this.queryWithClient(
-            client,
-            `SELECT user_id FROM users WHERE role = ANY($1::user_role[])`,
-            [roles]
-        );
-        const created = [];
-        for (const row of userRes.rows) {
-            created.push(await this.create({ ...payload, userId: row.user_id }, client));
-        }
-        return created;
+    async notifyRoles(roles, {
+        title,
+        message,
+        type = 'SYSTEM',
+        linkedEntityType = null,
+        linkedEntityId = null
+    }, client) {
+        const sql = `
+            INSERT INTO notifications (
+                user_id, title, message, type, is_read, linked_entity_type, linked_entity_id
+            )
+            SELECT u.user_id, $1, $2, $3, FALSE, $4, $5
+            FROM users u
+            WHERE u.role = ANY($6::user_role[])
+            RETURNING notification_id, user_id, title, message, type, is_read,
+                      linked_entity_type, linked_entity_id, created_at
+        `;
+        const result = await this.queryWithClient(client, sql, [
+            title,
+            message,
+            type,
+            linkedEntityType,
+            linkedEntityId,
+            roles
+        ]);
+        return result.rows;
     }
 
     async markRead(notificationId, userId, client) {
