@@ -98,6 +98,15 @@ class RoomService {
             if (!updated) {
                 throw new Error('Room not found');
             }
+            if (
+                data.status &&
+                ['UNDER_MAINTENANCE', 'DECOMMISSIONED'].includes(data.status) &&
+                existing.status !== data.status
+            ) {
+                await this.bedRepo.cascadeStatusByRoom(roomId, 'VACANT', 'UNAVAILABLE', client);
+            } else if (data.status === 'ACTIVE' && existing.status !== 'ACTIVE') {
+                await this.bedRepo.cascadeStatusByRoom(roomId, 'UNAVAILABLE', 'VACANT', client);
+            }
             return updated;
         });
     }

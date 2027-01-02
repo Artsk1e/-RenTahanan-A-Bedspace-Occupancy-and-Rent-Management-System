@@ -111,7 +111,7 @@ function resolveCoveredMonths(
   if (payment.covered_months && payment.covered_months.length > 0) {
     return payment.covered_months;
   }
-  const match = /Advance rent:\s*([^|—–(\n]+)/i.exec(payment.remarks ?? '');
+  const match = /Advance rent(?:\s*\([^)]*\))?:\s*([^|—–(\n]+)/i.exec(payment.remarks ?? '');
   if (match && match[1]) {
     const parsed = match[1]
       .split(/,\s*/)
@@ -159,6 +159,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [startMonthPreview, setStartMonthPreview] = useState<StartMonthPreview | null>(null);
   const [actionBanner, setActionBanner] = useState<string | null>(null);
+  const [actionBannerIsError, setActionBannerIsError] = useState(false);
 
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [viewType, setViewType] = useState<'grid' | 'table' | 'cards'>('cards');
@@ -289,6 +290,7 @@ export const BillingView: React.FC<BillingViewProps> = () => {
   const handleGenerateBills = async () => {
     const res = await generateMonthlyBills();
     setStartMonthPreview(null);
+    setActionBannerIsError(false);
     if (res.createdCount > 0) {
       setActionBanner(
         `Started ${formatBillingMonthShort(res.billingMonth)}: created ${res.createdCount} ${res.createdCount === 1 ? 'bill' : 'bills'} and notified boarders.`
@@ -302,6 +304,12 @@ export const BillingView: React.FC<BillingViewProps> = () => {
 
   const handleCheckOverdue = async () => {
     const res = await checkOverdueBills();
+    if (!res.ok) {
+      setActionBannerIsError(true);
+      setActionBanner(res.error ?? 'Could not scan overdue statements.');
+      return;
+    }
+    setActionBannerIsError(false);
     if (res.markedCount > 0 || res.warnedCount > 0) {
       setActionBanner(
         `${res.markedCount} ${res.markedCount === 1 ? 'bill' : 'bills'} marked overdue · ${res.warnedCount} new ${res.warnedCount === 1 ? 'warning' : 'warnings'}.`
@@ -502,13 +510,27 @@ export const BillingView: React.FC<BillingViewProps> = () => {
       </div>
 
       {actionBanner && (
-        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#EBDDB8]/75 px-4 py-3 text-left text-[13px] font-medium text-[#1C1917] shadow-xs">
+        <div
+          role={actionBannerIsError ? 'alert' : undefined}
+          className={`flex items-start justify-between gap-2 rounded-2xl px-4 py-3 text-left text-[13px] font-medium shadow-xs ${
+            actionBannerIsError
+              ? 'bg-[#FEE2E2] text-[#991B1B]'
+              : 'bg-[#EBDDB8]/75 text-[#1C1917]'
+          }`}
+        >
           <span>{actionBanner}</span>
           <button
             type="button"
-            onClick={() => setActionBanner(null)}
+            onClick={() => {
+              setActionBanner(null);
+              setActionBannerIsError(false);
+            }}
             aria-label="Dismiss message"
-            className="flex h-12 min-h-[48px] w-12 min-w-[48px] -my-2 -mr-2 shrink-0 items-center justify-center text-[#57534E] hover:text-[#1C1917]"
+            className={`flex h-12 min-h-[48px] w-12 min-w-[48px] -my-2 -mr-2 shrink-0 items-center justify-center ${
+              actionBannerIsError
+                ? 'text-[#991B1B] hover:text-[#7F1D1D]'
+                : 'text-[#57534E] hover:text-[#1C1917]'
+            }`}
           >
             <X className="h-4 w-4" />
           </button>

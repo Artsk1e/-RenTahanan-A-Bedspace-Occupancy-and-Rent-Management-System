@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Search,
   ShieldCheck,
@@ -44,7 +45,12 @@ export const UsersView: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [listPage, setListPage] = useState(1);
   const [settleTarget, setSettleTarget] = useState<Tenant | null>(null);
+  const [settleError, setSettleError] = useState<string | null>(null);
   const [banner, setBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    setSettleError(null);
+  }, [settleTarget]);
 
   const bedMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -139,9 +145,14 @@ export const UsersView: React.FC = () => {
 
   const handleConfirmSettleDebt = async () => {
     if (!settleTarget || !isOwner) return;
+    setSettleError(null);
     const settledName = `${settleTarget.first_name} ${settleTarget.last_name}`;
     const settledAmount = settleTarget.unpaid_balance;
-    await settleFlaggedDebt(settleTarget.id);
+    const res = await settleFlaggedDebt(settleTarget.id);
+    if (!res.ok) {
+      setSettleError(res.error ?? 'Could not settle flagged exit debt.');
+      return;
+    }
     setSettleTarget(null);
     setBanner(
       `Cleared ${formatPeso(settledAmount)} exit debt for ${settledName}. Boarder is now eligible for bed assignment.`
@@ -393,6 +404,16 @@ export const UsersView: React.FC = () => {
               Confirming settlement clears this boarder&apos;s flagged balance to ₱0 and
               restores eligibility to re-register or be assigned a bed.
             </p>
+
+            {settleError && (
+              <div
+                role="alert"
+                className="mt-3 flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-3.5 text-left text-[13px] font-medium text-[#991B1B]"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+                <span>{settleError}</span>
+              </div>
+            )}
 
             <div className="mt-5 grid grid-cols-2 gap-2.5">
               <button

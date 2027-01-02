@@ -79,7 +79,17 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
   const [roomPage, setRoomPage] = useState(1);
 
   const [roomControlTarget, setRoomControlTarget] = useState<Room | null>(null);
+  const [roomControlError, setRoomControlError] = useState<string | null>(null);
   const [selectedBed, setSelectedBed] = useState<Bed | null>(null);
+  const [bedActionError, setBedActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRoomControlError(null);
+  }, [roomControlTarget]);
+
+  useEffect(() => {
+    setBedActionError(null);
+  }, [selectedBed]);
 
   const [assignModalOpen, setAssignModalOpen] = useState(false);
   const [viewType, setViewType] = useState<'cards' | 'table' | 'grid'>('cards');
@@ -979,6 +989,16 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               </div>
             )}
 
+            {roomControlError && (
+              <div
+                role="alert"
+                className="mt-4 flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-3.5 text-left text-[13px] font-medium text-[#991B1B]"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+                <span>{roomControlError}</span>
+              </div>
+            )}
+
             <div className="mt-4 space-y-2">
               {(isOwner
                 ? [
@@ -1019,9 +1039,14 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                     key={opt.status}
                     type="button"
                     disabled={isBlocked}
-                    onClick={() => {
+                    onClick={async () => {
                       if (isBlocked) return;
-                      void updateRoomStatus(roomControlTarget.id, opt.status);
+                      setRoomControlError(null);
+                      const res = await updateRoomStatus(roomControlTarget.id, opt.status);
+                      if (!res.ok) {
+                        setRoomControlError(res.error ?? 'Could not update room status.');
+                        return;
+                      }
                       setRoomControlTarget(null);
                     }}
                     className={`flex min-h-[56px] w-full items-center justify-between rounded-xl px-4 py-3 text-left transition-colors ${
@@ -1479,8 +1504,13 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                 {assignModalOrigin === 'BED_TILE' && pickerBed && (
                   <button
                     type="button"
-                    onClick={() => {
-                      void toggleBedAvailability(pickerBed.id);
+                    onClick={async () => {
+                      setAssignError(null);
+                      const res = await toggleBedAvailability(pickerBed.id);
+                      if (!res.ok) {
+                        setAssignError(res.error ?? 'Could not update bed availability.');
+                        return;
+                      }
                       setAssignModalOpen(false);
                     }}
                     className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-full border border-[#1C1917]/20 bg-white px-4 text-[14px] font-semibold text-[#57534E] transition-colors hover:bg-[#F3F2EE]"
@@ -1535,11 +1565,25 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
                     </p>
                   </div>
                 </div>
+                {bedActionError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 rounded-xl bg-[#FEE2E2] p-3.5 text-left text-[13px] font-medium text-[#991B1B]"
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#DC2626]" />
+                    <span>{bedActionError}</span>
+                  </div>
+                )}
                 {selectedRoom.status === RoomStatus.ACTIVE && (
                   <button
                     type="button"
-                    onClick={() => {
-                      void toggleBedAvailability(selectedBed.id);
+                    onClick={async () => {
+                      setBedActionError(null);
+                      const res = await toggleBedAvailability(selectedBed.id);
+                      if (!res.ok) {
+                        setBedActionError(res.error ?? 'Could not update bed availability.');
+                        return;
+                      }
                       setSelectedBed(null);
                     }}
                     className="flex h-12 min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1C1917] px-5 text-[15px] font-semibold text-[#FFFFFF]"

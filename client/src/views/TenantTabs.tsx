@@ -33,10 +33,10 @@ function resolveCoveredMonths(
       .filter((m): m is string => Boolean(m));
     if (months.length > 0) return months;
   }
-  if (payment.remarks.startsWith('Advance rent:')) {
-    const raw = payment.remarks.replace(/^Advance rent:\s*/, '').split(' — ')[0];
-    const parsed = raw
-      .split(',')
+  const match = /Advance rent(?:\s*\([^)]*\))?:\s*([^|—–(\n]+)/i.exec(payment.remarks ?? '');
+  if (match && match[1]) {
+    const parsed = match[1]
+      .split(/,\s*/)
       .map((s) => s.trim())
       .filter(Boolean);
     if (parsed.length > 0) return parsed;

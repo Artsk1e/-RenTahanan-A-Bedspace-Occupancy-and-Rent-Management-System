@@ -113,6 +113,27 @@ class BedRepository extends BaseRepository {
         return rows[0] || null;
     }
 
+    async cascadeStatusByRoom(roomId, fromStatus, toStatus, client) {
+        const validStatuses = ['VACANT', 'OCCUPIED', 'OVERDUE', 'UNAVAILABLE'];
+        if (!validStatuses.includes(fromStatus) || !validStatuses.includes(toStatus)) {
+            throw new Error(`Invalid bed status transition: ${fromStatus} -> ${toStatus}`);
+        }
+
+        const sql = `
+            UPDATE beds b
+            SET status = $3, updated_at = NOW()
+            WHERE b.room_id = $1
+              AND b.status = $2
+              AND NOT EXISTS (
+                  SELECT 1 FROM contracts c
+                  WHERE c.bed_id = b.bed_id AND c.status = 'ACTIVE'
+              )
+            RETURNING b.bed_id, b.room_id, b.bed_code, b.status, b.updated_at
+        `;
+        const result = await this.queryWithClient(client, sql, [roomId, fromStatus, toStatus]);
+        return result.rows;
+    }
+
     async delete(bedId, client = null) {
         const checkSql = `
             SELECT b.status, c.contract_id
