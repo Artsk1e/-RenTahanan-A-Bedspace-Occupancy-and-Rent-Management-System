@@ -24,6 +24,7 @@ import { getTodayIsoDate, useApp } from '../context/AppContext';
 import { PageDots } from '../components/PageDots';
 import { ViewModeToggle } from '../components/ViewModeToggle';
 import { Modal } from '../components/Modal';
+import { DORMITORY_NAME } from '../constants/dorm';
 import {
   ActivityLog,
   BedStatus,
@@ -763,7 +764,7 @@ export const AdminView: React.FC = () => {
       auditFilter === 'ALL' ? '' : ` — Filter: ${AUDIT_FILTER_LABELS[auditFilter]}`;
     const csvLines: string[] = [
       [
-        escapeCsvCell("Evelyn's Lady's Dormitory — RenTahanan Monthly Audit Report"),
+        escapeCsvCell(`${DORMITORY_NAME} — RenTahanan Monthly Audit Report`),
         escapeCsvCell(`${selectedMonthLabel}${filterSuffix}`),
       ].join(','),
       [
@@ -1357,7 +1358,7 @@ export const AdminView: React.FC = () => {
             {ownerDisplayName}
           </p>
           <p className="truncate text-[12px] text-[#57534E]">
-            Owner · Evelyn&apos;s Lady&apos;s Dormitory
+            Owner · {DORMITORY_NAME}
           </p>
         </div>
         <button
@@ -1643,7 +1644,7 @@ export const AdminView: React.FC = () => {
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#1C1917]/10 px-5 pt-5 pb-3.5 print:border-[#1C1917]/20 print:px-0 print:pt-0">
             <div className="min-w-0 text-left">
               <p className="text-[12px] font-medium text-[#57534E]">
-                Evelyn&apos;s Lady&apos;s Dormitory · RenTahanan
+                {DORMITORY_NAME} · RenTahanan
               </p>
               <h3 className="font-display text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[#1C1917]">
                 Monthly Audit Report

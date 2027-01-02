@@ -1077,7 +1077,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
 
             <form onSubmit={handleAssignSubmit} className="flex min-h-0 flex-1 flex-col">
               {/* Scrollable Form Content */}
-              <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-5 py-4">
+              <div className="no-scrollbar flex-1 space-y-4 overflow-y-auto px-5 pt-4 pb-6">
                 {assignError && (
                   <div
                     role="alert"
@@ -1448,7 +1448,7 @@ export const OccupancyView: React.FC<OccupancyViewProps> = ({
               </div>
 
               {/* Sticky Bottom Summary Bar & Actions */}
-              <div className="shrink-0 space-y-2.5 border-t border-[#1C1917]/[0.08] bg-[#FFFFFF] px-5 pt-3 pb-5">
+              <div className="relative z-10 shrink-0 space-y-2.5 border-t border-[#1C1917]/[0.08] bg-[#FFFFFF] px-5 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(28,25,23,0.06)]">
                 {pickerRoom && pickerBed ? (
                   <div className="rounded-xl bg-[#EFE9DA] px-3.5 py-2.5 text-left">
                     <p className="tabular-nums text-[12.5px] leading-snug text-[#1C1917]">

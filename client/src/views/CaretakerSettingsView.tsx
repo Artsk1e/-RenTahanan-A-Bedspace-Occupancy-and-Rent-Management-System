@@ -14,7 +14,7 @@ import {
 import { TenantRulesModal } from '../components/TenantRulesViews';
 import { ViewModeToggle } from '../components/ViewModeToggle';
 
-const OWNER_CONTACT = 'Evelyn Soriano · 0917-800-1001';
+import { DORMITORY_NAME, DORM_CONTACTS } from '../constants/dorm';
 
 export const CaretakerSettingsView: React.FC = () => {
   const { currentUser, logout } = useApp();
@@ -44,7 +44,7 @@ export const CaretakerSettingsView: React.FC = () => {
               {caretakerName}
             </p>
             <p className="mt-0.5 truncate text-[12.5px] font-normal text-[#57534E]">
-              @{caretakerUsername} · Evelyn&apos;s Lady&apos;s Dormitory
+              @{caretakerUsername} · {DORMITORY_NAME}
             </p>
           </div>
           <span className="shrink-0 rounded-full bg-[#DBEAFE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D63DC]">
@@ -62,13 +62,13 @@ export const CaretakerSettingsView: React.FC = () => {
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-[13px] font-normal text-[#57534E]">Dormitory</dt>
             <dd className="text-right text-[13px] font-semibold text-[#1C1917]">
-              Evelyn&apos;s Lady&apos;s Dormitory
+              {DORMITORY_NAME}
             </dd>
           </div>
           <div className="flex items-baseline justify-between gap-3">
             <dt className="text-[13px] font-normal text-[#57534E]">Owner</dt>
             <dd className="tabular-nums text-right text-[13px] font-semibold text-[#1C1917]">
-              {OWNER_CONTACT}
+              {DORM_CONTACTS.owner}
             </dd>
           </div>
         </dl>
