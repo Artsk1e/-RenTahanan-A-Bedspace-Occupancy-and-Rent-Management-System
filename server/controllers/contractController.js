@@ -29,7 +29,8 @@ async function getActiveByTenant(req, res) {
         if (error.message === 'Forbidden') {
             return res.status(403).json({ error: 'Cannot view other tenant contracts' });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Contract controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -45,7 +46,8 @@ async function getActiveByBed(req, res) {
         if (error.message === 'Forbidden') {
             return res.status(403).json({ error: 'Cannot view other tenant contracts' });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Contract controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -58,7 +60,8 @@ async function getById(req, res) {
         if (error.message === 'Contract not found') {
             return res.status(404).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Contract controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -70,7 +73,8 @@ async function getAllActive(req, res) {
         const contracts = await contractService.getAllActive({ limit, offset, includeHistory }, req.user);
         res.json(contracts);
     } catch (error) {
-        res.status(500).json({ error: error.message });
+        console.error('Contract controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -93,7 +97,8 @@ async function updateRates(req, res) {
         if (error.message.includes('positive')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Contract controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -116,7 +121,8 @@ async function create(req, res) {
         ) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Contract controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -135,7 +141,8 @@ async function terminate(req, res) {
         if (error.message.includes('not active')) {
             return res.status(400).json({ error: error.message });
         }
-        res.status(500).json({ error: error.message });
+        console.error('Contract controller error:', error);
+        res.status(500).json({ error: 'Internal server error' });
     }
 }
 

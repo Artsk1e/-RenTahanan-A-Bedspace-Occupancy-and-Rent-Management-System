@@ -7,6 +7,11 @@ require('dotenv').config({ path: path.join(__dirname, '../.env') });
 // never shift calendar dates backward by one day during JSON serialization.
 types.setTypeParser(1082, (val) => val);
 
+// Return PostgreSQL TIMESTAMP WITHOUT TIME ZONE (OID 1114) as an ISO-like local string
+// (space -> 'T', no 'Z') so UTC+8 servers never shift midnight dates like payments.payment_date
+// backward by one day during JSON serialization.
+types.setTypeParser(1114, (val) => (typeof val === 'string' ? val.replace(' ', 'T') : val));
+
 const connectionString = process.env.DATABASE_URL;
 
 const pool = new Pool(
