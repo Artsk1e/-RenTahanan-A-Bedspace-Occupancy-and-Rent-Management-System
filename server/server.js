@@ -1,6 +1,11 @@
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
+const path = require('path');
+
+// Load environment variables before importing db/jwt/routes
+dotenv.config({ path: path.join(__dirname, '.env') });
+
 const pool = require('./config/db');
 
 // Import routes
@@ -15,11 +20,16 @@ const paymentRoutes = require('./routes/payments');
 const notificationRoutes = require('./routes/notifications');
 const auditRoutes = require('./routes/audit');
 
-// Load environment variables
-dotenv.config();
-
 const app = express();
 const PORT = process.env.PORT || 3001;
+
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  next();
+});
 
 // Middleware
 app.use(cors({
@@ -52,6 +62,12 @@ app.use('/api', auditRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'Invalid JSON request body' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'Request payload too large' });
+  }
   console.error(err.stack);
   res.status(500).json({ 
     error: 'Internal Server Error',

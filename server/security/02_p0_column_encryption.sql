@@ -14,7 +14,7 @@ ALTER TABLE tenants
 -- Encrypt existing data with your MASTER_KEY
 DO $$
 DECLARE
-    master_key BYTEA := decode('6MJSqEk7kNMDBaDqzH37HfkTulIC/gbUy7eT1x/r84k=', 'base64');
+    master_key TEXT := '<CHANGE_ME_BASE64_MASTER_KEY>';
     rec RECORD;
 BEGIN
     FOR rec IN SELECT tenant_id, contact_number, emergency_contact FROM tenants LOOP
@@ -57,13 +57,17 @@ CREATE OR REPLACE FUNCTION encrypt_tenant_pii() RETURNS TRIGGER AS $$
 DECLARE
     master_key TEXT := current_setting('myapp.encryption_key');
 BEGIN
-    NEW.contact_number_enc := pgp_sym_encrypt(NEW.contact_number, master_key);
-    NEW.emergency_contact_enc := pgp_sym_encrypt(NEW.emergency_contact, master_key);
-    NEW.contact_number := NULL;
-    NEW.emergency_contact := NULL;
+    IF NEW.contact_number IS NOT NULL THEN
+        NEW.contact_number_enc := pgp_sym_encrypt(NEW.contact_number, master_key);
+        NEW.contact_number := NULL;
+    END IF;
+    IF NEW.emergency_contact IS NOT NULL THEN
+        NEW.emergency_contact_enc := pgp_sym_encrypt(NEW.emergency_contact, master_key);
+        NEW.emergency_contact := NULL;
+    END IF;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, extensions;
 
 DROP TRIGGER IF EXISTS encrypt_tenant_pii_trigger ON tenants;
 CREATE TRIGGER encrypt_tenant_pii_trigger

@@ -12,9 +12,13 @@ const PDFDocument = require('pdfkit');
 function buildCsv(columns, rows) {
     const escape = (val) => {
         if (val === null || val === undefined) return '';
-        const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+        let str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+        // Prevent CSV formula injection (CWE-1236) in spreadsheet software
+        if (/^[\t\r\n]*[=+\-@]/.test(str)) {
+            str = `'${str}`;
+        }
         // Quote if contains comma, quote, or newline
-        if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+        if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
             return `"${str.replace(/"/g, '""')}"`;
         }
         return str;

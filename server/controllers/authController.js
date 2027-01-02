@@ -1,6 +1,7 @@
 // server/controllers/authController.js
 // Authentication, tenant self-registration, profile hydration, password change, rules acknowledgment
 
+const crypto = require('crypto');
 const pool = require('../config/db');
 const { hashPassword, comparePassword } = require('../utils/password');
 const { signToken } = require('../utils/jwt');
@@ -8,6 +9,14 @@ const { withTransaction, withRls, applyRlsContext } = require('../utils/transact
 const { NotificationRepository } = require('../repositories');
 
 const notifRepo = new NotificationRepository(pool);
+// Lazily initialized valid bcrypt hash (cost 12) for constant-time unknown-user rejection.
+let dummyBcryptHashPromise = null;
+function getDummyBcryptHash() {
+    if (!dummyBcryptHashPromise) {
+        dummyBcryptHashPromise = hashPassword(crypto.randomBytes(32).toString('hex'));
+    }
+    return dummyBcryptHashPromise;
+}
 
 async function login(req, res) {
     const { username, password } = req.validated ? req.validated.body : req.body;
@@ -17,44 +26,33 @@ async function login(req, res) {
     }
 
     try {
-        const result = await withTransaction(async (client) => {
+        // Fetch user + rules acknowledgment in one DB query and release connection BEFORE bcrypt CPU work
+        const user = await withTransaction(async (client) => {
             await applyRlsContext(client, { role: 'OWNER' });
 
             const userRes = await client.query(
-                `SELECT user_id, username, password_hash, role FROM users WHERE username = $1`,
+                `SELECT u.user_id, u.username, u.password_hash, u.role,
+                        CASE
+                            WHEN u.role = 'TENANT' THEN EXISTS (
+                                SELECT 1 FROM activity_logs al
+                                WHERE al.user_id = u.user_id AND al.action = 'RULES_ACKNOWLEDGED'
+                            )
+                            ELSE TRUE
+                        END AS rules_acknowledged
+                 FROM users u
+                 WHERE u.username = $1`,
                 [username.trim()]
             );
 
-            if (userRes.rows.length === 0) {
-                return null;
-            }
-
-            const user = userRes.rows[0];
-            const isValid = await comparePassword(password, user.password_hash);
-            if (!isValid) {
-                return null;
-            }
-
-            let rulesAcknowledged = true;
-            if (user.role === 'TENANT') {
-                const ackRes = await client.query(
-                    `SELECT EXISTS (
-                        SELECT 1 FROM activity_logs
-                        WHERE user_id = $1 AND action = 'RULES_ACKNOWLEDGED'
-                    ) AS acknowledged`,
-                    [user.user_id]
-                );
-                rulesAcknowledged = Boolean(ackRes.rows[0]?.acknowledged);
-            }
-
-            return { user, rulesAcknowledged };
+            return userRes.rows[0] || null;
         });
 
-        if (!result) {
+        const hashToCheck = user ? user.password_hash : await getDummyBcryptHash();
+        const isValid = await comparePassword(password, hashToCheck);
+        if (!user || !isValid) {
             return res.status(401).json({ error: 'Invalid username or password' });
         }
 
-        const { user, rulesAcknowledged } = result;
         const token = signToken({
             userId: user.user_id,
             username: user.username,
@@ -68,7 +66,7 @@ async function login(req, res) {
                 userId: user.user_id,
                 username: user.username,
                 role: user.role,
-                rulesAcknowledged
+                rulesAcknowledged: Boolean(user.rules_acknowledged)
             }
         });
     } catch (error) {
@@ -90,6 +88,9 @@ async function registerTenant(req, res) {
     } = body;
 
     try {
+        // Hash outside the DB transaction so bcrypt (~250ms) never holds a pool connection
+        const passwordHash = await hashPassword(password.trim());
+
         const result = await withTransaction(async (client) => {
             await applyRlsContext(client, {
                 role: 'OWNER',
@@ -120,8 +121,6 @@ async function registerTenant(req, res) {
                 err.statusCode = 409;
                 throw err;
             }
-
-            const passwordHash = await hashPassword(password.trim());
 
             const userRes = await client.query(
                 `INSERT INTO users (username, password_hash, role)
@@ -185,6 +184,9 @@ async function registerTenant(req, res) {
     } catch (error) {
         if (error.statusCode) {
             return res.status(error.statusCode).json({ error: error.message });
+        }
+        if (error.code === '23505') {
+            return res.status(409).json({ error: 'Username already taken' });
         }
         console.error('Registration error:', error);
         return res.status(500).json({ error: 'Internal server error during registration' });

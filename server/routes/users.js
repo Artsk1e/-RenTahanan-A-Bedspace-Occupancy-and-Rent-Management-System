@@ -5,7 +5,6 @@ const express = require('express');
 const router = express.Router();
 const { z } = require('zod');
 const { authenticateToken, requireRole } = require('../middleware/auth');
-const pool = require('../config/db');
 const { hashPassword } = require('../utils/password');
 const { withRls } = require('../utils/transaction');
 
@@ -13,11 +12,11 @@ const createStaffSchema = z.object({
     username: z.string().trim().min(3).max(50).regex(/^[a-z0-9._-]+$/i),
     password: z.string().trim().min(6).max(100),
     role: z.enum(['CARETAKER', 'OWNER']).default('CARETAKER')
-});
+}).strict();
 
 const resetPasswordSchema = z.object({
     newPassword: z.string().trim().min(6).max(100)
-});
+}).strict();
 
 router.use(authenticateToken);
 
@@ -50,6 +49,7 @@ router.post('/', requireRole('OWNER'), async (req, res) => {
 
     const { username, password, role } = parsed.data;
     try {
+        const passwordHash = await hashPassword(password);
         const created = await withRls(req.user, async (client) => {
             const existing = await client.query(
                 `SELECT user_id FROM users WHERE LOWER(username) = LOWER($1)`,
@@ -60,7 +60,6 @@ router.post('/', requireRole('OWNER'), async (req, res) => {
                 err.statusCode = 409;
                 throw err;
             }
-            const passwordHash = await hashPassword(password);
             const insertRes = await client.query(
                 `INSERT INTO users (username, password_hash, role)
                  VALUES ($1, $2, $3)
@@ -73,6 +72,9 @@ router.post('/', requireRole('OWNER'), async (req, res) => {
     } catch (err) {
         if (err.statusCode) {
             return res.status(err.statusCode).json({ error: err.message });
+        }
+        if (err.code === '23505') {
+            return res.status(409).json({ error: 'Username already taken' });
         }
         console.error('Create staff error:', err.message);
         res.status(500).json({ error: 'Server error' });
@@ -92,8 +94,8 @@ router.patch('/:userId/password', requireRole('OWNER'), async (req, res) => {
     }
 
     try {
+        const nextHash = await hashPassword(parsed.data.newPassword);
         const updated = await withRls(req.user, async (client) => {
-            const nextHash = await hashPassword(parsed.data.newPassword);
             const result = await client.query(
                 `UPDATE users
                  SET password_hash = $1, updated_at = NOW()
@@ -127,7 +129,7 @@ router.delete('/:userId', requireRole('OWNER'), async (req, res) => {
     try {
         const deleted = await withRls(req.user, async (client) => {
             const targetRes = await client.query(
-                `SELECT user_id, username, role FROM users WHERE user_id = $1`,
+                `SELECT user_id, username, role FROM users WHERE user_id = $1 FOR UPDATE`,
                 [userId]
             );
             const target = targetRes.rows[0];
@@ -138,7 +140,7 @@ router.delete('/:userId', requireRole('OWNER'), async (req, res) => {
             }
 
             const tenantRes = await client.query(
-                `SELECT tenant_id, status FROM tenants WHERE user_id = $1 LIMIT 1`,
+                `SELECT tenant_id, status FROM tenants WHERE user_id = $1 LIMIT 1 FOR UPDATE`,
                 [userId]
             );
             const tenant = tenantRes.rows[0] || null;
