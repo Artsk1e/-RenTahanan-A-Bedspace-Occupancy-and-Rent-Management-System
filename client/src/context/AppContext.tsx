@@ -208,8 +208,8 @@ interface AppContextValue {
   markAllNotificationsRead: () => void;
   deleteNotification: (id: string) => void;
   deleteAllNotifications: () => void;
-  updateRoomStatus: (roomId: string, status: RoomStatus) => Promise<void>;
-  toggleBedAvailability: (bedId: string) => Promise<void>;
+  updateRoomStatus: (roomId: string, status: RoomStatus) => Promise<AdminActionResult>;
+  toggleBedAvailability: (bedId: string) => Promise<AdminActionResult>;
   assignBedWithContract: (payload: AssignBedContractPayload) => Promise<AssignBedContractResult>;
   generateMonthlyBills: () => Promise<{ createdCount: number; billingMonth: string }>;
   previewNextBillingCycle: () => {
@@ -220,14 +220,14 @@ interface AppContextValue {
     totalAmount: number;
     complete: boolean;
   };
-  checkOverdueBills: () => Promise<{ markedCount: number; warnedCount: number }>;
+  checkOverdueBills: () => Promise<{ ok: boolean; markedCount: number; warnedCount: number; error?: string }>;
   recordCashPayment: (payload: CashPaymentPayload) => Promise<CashPaymentResult>;
   recordAdvanceRentPayment: (input: AdvanceRentPaymentPayload) => Promise<AdvanceRentPaymentResult>;
   nextSuggestedOrNumber: string;
   getTenantUnpaidTotal: (tenantId: string) => number;
   processNormalMoveOut: (tenantId: string) => Promise<MoveOutResult>;
   processForcedMoveOut: (tenantId: string, reason?: string) => Promise<MoveOutResult>;
-  settleFlaggedDebt: (tenantId: string) => Promise<void>;
+  settleFlaggedDebt: (tenantId: string) => Promise<AdminActionResult>;
   addStaffAccount: (payload: AddStaffPayload) => Promise<{ ok: boolean; error?: string }>;
   resetUserPassword: (userId: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   changeOwnPassword: (currentPassword: string, newPassword: string) => Promise<{ ok: boolean; error?: string }>;
@@ -961,19 +961,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [currentUser]);
 
   const updateRoomStatus = useCallback(
-    async (roomId: string, status: RoomStatus) => {
-      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) return;
+    async (roomId: string, status: RoomStatus): Promise<AdminActionResult> => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
+        return { ok: false, error: 'Only staff can update room status.' };
+      }
       if (!IS_DEMO_MODE) {
         try {
           await api.updateRoom(roomId, { status });
           if (currentUser) await hydrateWorkspace(currentUser);
+          return { ok: true };
         } catch (err) {
           console.error('Update room status error:', err);
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not update room status.',
+          };
         }
-        return;
       }
       const targetRoom = rooms.find((r) => r.id === roomId);
-      if (!targetRoom) return;
+      if (!targetRoom) return { ok: false, error: 'Room not found.' };
       const prevStatus = targetRoom.status;
 
       setRooms((prev) => prev.map((r) => (r.id === roomId ? { ...r, status } : r)));
@@ -998,15 +1004,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         status,
         `Room ${targetRoom.room_number} status changed from ${prevStatus} to ${status}.`
       );
+      return { ok: true };
     },
-    [requireRole, rooms, appendLog]
+    [requireRole, rooms, appendLog, currentUser, hydrateWorkspace]
   );
 
   const toggleBedAvailability = useCallback(
-    async (bedId: string) => {
-      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) return;
+    async (bedId: string): Promise<AdminActionResult> => {
+      if (!requireRole([UserRole.OWNER, UserRole.CARETAKER])) {
+        return { ok: false, error: 'Only staff can update bed availability.' };
+      }
       const bed = beds.find((b) => b.id === bedId);
-      if (!bed || bed.tenant_id) return;
+      if (!bed) return { ok: false, error: 'Bed not found.' };
+      if (bed.tenant_id) {
+        return { ok: false, error: 'Cannot change availability of an occupied bed.' };
+      }
       const prevStatus = bed.status;
       const nextStatus =
         bed.status === BedStatus.UNAVAILABLE ? BedStatus.VACANT : BedStatus.UNAVAILABLE;
@@ -1015,10 +1027,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         try {
           await api.updateBedStatus(bedId, nextStatus);
           if (currentUser) await hydrateWorkspace(currentUser);
+          return { ok: true };
         } catch (err) {
           console.error('Toggle bed availability error:', err);
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not update bed availability.',
+          };
         }
-        return;
       }
 
       setBeds((prev) => prev.map((b) => (b.id === bedId ? { ...b, status: nextStatus } : b)));
@@ -1030,6 +1046,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         nextStatus,
         `Bed ${bed.bed_code} changed from ${prevStatus} to ${nextStatus}.`
       );
+      return { ok: true };
     },
     [requireRole, beds, appendLog, currentUser, hydrateWorkspace]
   );
@@ -1360,7 +1377,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       createdCount: newStatements.length,
       billingMonth: targetCycle.label,
     };
-  }, [requireRole, contracts, billingStatements, beds, tenants, appendLog, computeNextBillingTarget]);
+  }, [requireRole, contracts, billingStatements, beds, tenants, appendLog, computeNextBillingTarget, currentUser, hydrateWorkspace]);
 
   const runOverdueCheck = useCallback(
     (manual: boolean) => {
@@ -1466,15 +1483,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const res = await api.checkOverdueBills();
         if (currentUser) await hydrateWorkspace(currentUser);
         return {
+          ok: true,
           markedCount: Number(res.markedCount ?? res.markedOverdue ?? 0),
           warnedCount: Number(res.warnedCount ?? res.warned ?? 0),
         };
       } catch (err) {
         console.error('Check overdue error:', err);
-        return { markedCount: 0, warnedCount: 0 };
+        return {
+          ok: false,
+          markedCount: 0,
+          warnedCount: 0,
+          error: err instanceof Error ? err.message : 'Could not scan overdue statements.',
+        };
       }
     }
-    return runOverdueCheck(true);
+    return { ok: true, ...runOverdueCheck(true) };
   }, [runOverdueCheck, currentUser, hydrateWorkspace]);
 
   // FR-05: overdue surfacing is the system's job, not the caretaker's memory.
@@ -2008,6 +2031,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       beds,
       billingStatements,
       currentUser,
+      hydrateWorkspace,
       appendLog,
       getTenantUnpaidTotal,
     ]
@@ -2092,7 +2116,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         newStatus: TenantStatus.MOVED_OUT,
       };
     },
-    [requireRole, tenants, contracts, beds, getTenantUnpaidTotal, appendLog]
+    [requireRole, tenants, contracts, beds, getTenantUnpaidTotal, appendLog, currentUser, hydrateWorkspace]
   );
 
   const processForcedMoveOut = useCallback(
@@ -2263,23 +2287,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         newStatus: nextStatus,
       };
     },
-    [requireRole, tenants, contracts, beds, billingStatements, currentUser, getTenantUnpaidTotal, appendLog]
+    [requireRole, tenants, contracts, beds, billingStatements, currentUser, hydrateWorkspace, getTenantUnpaidTotal, appendLog]
   );
 
   const settleFlaggedDebt = useCallback(
-    async (tenantId: string) => {
-      if (!requireRole([UserRole.OWNER])) return;
+    async (tenantId: string): Promise<AdminActionResult> => {
+      if (!requireRole([UserRole.OWNER])) {
+        return { ok: false, error: 'Only the Owner can settle flagged exit debt.' };
+      }
       if (!IS_DEMO_MODE) {
         try {
           await api.settleFlaggedDebt(tenantId);
           if (currentUser) await hydrateWorkspace(currentUser);
+          return { ok: true };
         } catch (err) {
           console.error('Settle debt error:', err);
+          return {
+            ok: false,
+            error: err instanceof Error ? err.message : 'Could not settle flagged exit debt.',
+          };
         }
-        return;
       }
       const tenant = tenants.find((t) => t.id === tenantId);
-      if (!tenant) return;
+      if (!tenant) return { ok: false, error: 'Tenant not found.' };
       const oldDebt = Math.max(tenant.unpaid_balance, getTenantUnpaidTotal(tenantId));
 
       setBillingStatements((prev) =>
@@ -2318,8 +2348,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         undefined,
         { tenant_id: tenantId, amount: oldDebt }
       );
+      return { ok: true };
     },
-    [requireRole, tenants, getTenantUnpaidTotal, appendLog]
+    [requireRole, tenants, getTenantUnpaidTotal, appendLog, currentUser, hydrateWorkspace]
   );
 
   const addStaffAccount = useCallback(
@@ -2378,7 +2409,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       );
       return { ok: true };
     },
-    [requireRole, users, appendLog]
+    [requireRole, users, appendLog, currentUser, hydrateWorkspace]
   );
 
   const resetUserPassword = useCallback(
@@ -2550,7 +2581,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [currentUser, users, tenants, beds, getTenantUnpaidTotal, appendLog]
+    [currentUser, hydrateWorkspace, users, tenants, beds, getTenantUnpaidTotal, appendLog]
   );
 
   const createRoom = useCallback(
@@ -2629,7 +2660,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [currentUser, rooms, appendLog]
+    [currentUser, hydrateWorkspace, rooms, appendLog]
   );
 
   const deleteRoom = useCallback(
@@ -2679,7 +2710,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [currentUser, rooms, beds, appendLog]
+    [currentUser, hydrateWorkspace, rooms, beds, appendLog]
   );
 
   const createBedSlot = useCallback(
@@ -2751,7 +2782,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true, bedCode };
     },
-    [currentUser, rooms, beds, appendLog]
+    [currentUser, hydrateWorkspace, rooms, beds, appendLog]
   );
 
   const deleteBedSlot = useCallback(
@@ -2804,7 +2835,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [currentUser, beds, appendLog]
+    [currentUser, hydrateWorkspace, beds, appendLog]
   );
 
   const updateRoomRatesByType = useCallback(
@@ -2910,7 +2941,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       return { ok: true };
     },
-    [requireRole, rooms, beds, appendLog]
+    [requireRole, rooms, beds, appendLog, currentUser, hydrateWorkspace]
   );
 
   const roleLabel = useMemo(() => {

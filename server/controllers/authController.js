@@ -26,6 +26,8 @@ async function login(req, res) {
     }
 
     try {
+        const trimmedUsername = username.trim();
+
         // Fetch user + rules acknowledgment in one DB query and release connection BEFORE bcrypt CPU work
         const user = await withTransaction(async (client) => {
             await applyRlsContext(client, { role: 'OWNER' });
@@ -40,11 +42,20 @@ async function login(req, res) {
                             ELSE TRUE
                         END AS rules_acknowledged
                  FROM users u
-                 WHERE u.username = $1`,
-                [username.trim()]
+                 WHERE LOWER(u.username) = LOWER($1)`,
+                [trimmedUsername]
             );
 
-            return userRes.rows[0] || null;
+            if (userRes.rows.length === 0) return null;
+            if (userRes.rows.length === 1) return userRes.rows[0];
+
+            const exactMatch = userRes.rows.find((row) => row.username === trimmedUsername);
+            if (exactMatch) return exactMatch;
+
+            console.warn(
+                `Ambiguous case-insensitive login for username "${trimmedUsername}" (${userRes.rows.length} matches)`
+            );
+            return null;
         });
 
         const hashToCheck = user ? user.password_hash : await getDummyBcryptHash();
