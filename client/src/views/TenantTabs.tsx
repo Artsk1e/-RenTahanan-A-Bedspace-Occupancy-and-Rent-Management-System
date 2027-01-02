@@ -360,6 +360,7 @@ export const MyBillsTab: React.FC = () => {
     getTenantUnpaidTotal,
   } = useApp();
   const [selectedReceipt, setSelectedReceipt] = useState<Payment | null>(null);
+  const [activeFilter, setActiveFilter] = useState<'Unpaid' | 'Paid'>('Unpaid');
 
   const tenant = tenants.find((t) => t.user_id === currentUser?.id);
   const myStatements = tenant
@@ -367,6 +368,14 @@ export const MyBillsTab: React.FC = () => {
         .filter((b) => b.tenant_id === tenant.id)
         .sort((a, b) => Date.parse(b.due_date) - Date.parse(a.due_date))
     : [];
+
+  const filteredStatements = myStatements.filter((bill) => {
+    if (activeFilter === 'Unpaid') {
+      return bill.status === BillingStatus.UNPAID || bill.status === BillingStatus.OVERDUE;
+    }
+    return bill.status === BillingStatus.PAID;
+  });
+
   const myPayments = tenant
     ? payments.filter((p) => p.tenant_id === tenant.id)
     : [];
@@ -451,19 +460,47 @@ export const MyBillsTab: React.FC = () => {
           </div>
         )}
 
-        {myStatements.length === 0 ? (
+        {/* Filter Tabs */}
+        <div className="flex gap-2 p-1 rounded-lg bg-[#EFE9DA]">
+          <button
+            type="button"
+            onClick={() => setActiveFilter('Unpaid')}
+            className={`flex-1 rounded-md px-3 py-2 text-[13px] font-semibold transition-colors ${
+              activeFilter === 'Unpaid'
+                ? 'bg-[#FFFFFF] text-[#1C1917] shadow-sm'
+                : 'text-[#57534E] hover:text-[#1C1917]'
+            }`}
+          >
+            Unpaid
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveFilter('Paid')}
+            className={`flex-1 rounded-md px-3 py-2 text-[13px] font-semibold transition-colors ${
+              activeFilter === 'Paid'
+                ? 'bg-[#FFFFFF] text-[#1C1917] shadow-sm'
+                : 'text-[#57534E] hover:text-[#1C1917]'
+            }`}
+          >
+            Paid
+          </button>
+        </div>
+
+        {filteredStatements.length === 0 ? (
           <div className="rounded-2xl bg-[#FFFFFF] p-5 text-left shadow-xs">
             <CreditCard className="h-6 w-6 text-[#57534E]" aria-hidden="true" />
             <p className="mt-2 text-[16px] font-semibold tracking-[-0.01em] text-[#1C1917]">
-              No Billing Statements Yet
+              No {activeFilter} Statements
             </p>
             <p className="mt-1 text-[13px] font-normal text-[#57534E]">
-              Statements appear here once your on-site bedspace contract is activated.
+              {activeFilter === 'Unpaid' 
+                ? 'All bills settled, no unpaid statements found.'
+                : 'No paid statement records found.'}
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {myStatements.map((bill) => {
+            {filteredStatements.map((bill) => {
               const isPaid = bill.status === BillingStatus.PAID;
               const isOverdue = bill.status === BillingStatus.OVERDUE;
               const matchedPayment = isPaid
