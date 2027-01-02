@@ -118,8 +118,14 @@ class AuditService {
      * Monthly report: occupancy, revenue, overdue (OWNER/CARETAKER).
      */
     async getMonthlyReport(month, ctx) {
-        // Accept 'YYYY-MM' or 'YYYY-MM-DD', default to current month
-        const monthDate = month ? new Date(`${month}-01`.slice(0, 10)) : this.currentMonthStart();
+        // Accept 'YYYY-MM' or 'YYYY-MM-DD' in UTC so UTC+8 never shifts day 01 to the prior month
+        let monthDate;
+        if (month) {
+            const [y, m] = String(month).slice(0, 7).split('-').map(Number);
+            monthDate = new Date(Date.UTC(y, m - 1, 1));
+        } else {
+            monthDate = this.currentMonthStart();
+        }
         const report = await this.withContext(ctx, (client) =>
             this.auditRepo.getMonthlyReport(monthDate.toISOString().slice(0, 10), client)
         );
@@ -150,7 +156,7 @@ class AuditService {
 
     currentMonthStart() {
         const now = new Date();
-        return new Date(now.getFullYear(), now.getMonth(), 1);
+        return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     }
 
     /**

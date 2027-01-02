@@ -80,7 +80,7 @@ class BillingRepository extends BaseRepository {
 
     async findOverdue({ limit = 100, offset = 0 } = {}, client = null) {
         const sql = `
-            SELECT bs.*, c.bed_id, t.user_id AS tenant_user_id,
+            SELECT bs.*, c.bed_id, c.status AS contract_status, t.user_id AS tenant_user_id,
                    t.first_name, t.last_name, b.bed_code, r.room_number
             FROM billing_statements bs
             JOIN contracts c ON c.contract_id = bs.contract_id

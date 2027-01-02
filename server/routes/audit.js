@@ -25,9 +25,9 @@ router.get('/audit/logs/export', requireRole('OWNER'), exportLogs);
 router.get('/reports/monthly', requireRole('OWNER', 'CARETAKER'), getMonthlyReport);
 
 // GET /api/reports/tenant/:tenantId - Staff or self
-router.get('/reports/tenant/:tenantId', validateTenantId, requireRole('OWNER', 'CARETAKER', 'TENANT'), getTenantStatement);
+router.get('/reports/tenant/:tenantId', requireRole('OWNER', 'CARETAKER', 'TENANT'), validateTenantId, getTenantStatement);
 
 // GET /api/reports/tenant/:tenantId/export?format=csv|pdf - Staff or self
-router.get('/reports/tenant/:tenantId/export', validateTenantId, requireRole('OWNER', 'CARETAKER', 'TENANT'), exportTenantStatement);
+router.get('/reports/tenant/:tenantId/export', requireRole('OWNER', 'CARETAKER', 'TENANT'), validateTenantId, exportTenantStatement);
 
 module.exports = router;

@@ -127,6 +127,7 @@ class BillingService {
             const affectedBeds = [];
 
             for (const stmt of overdue) {
+                if (stmt.contract_status !== 'ACTIVE') continue;
                 await this.billingRepo.lockForPayment(client, stmt.billing_statement_id);
                 const wasUnpaid = stmt.status === 'UNPAID';
 
@@ -192,6 +193,7 @@ class BillingService {
             const results = [];
 
             for (const statement of overdue) {
+                if (statement.contract_status !== 'ACTIVE') continue;
                 await this.billingRepo.lockForPayment(client, statement.billing_statement_id);
                 const newAmountDue = Number(statement.amount_due) + penaltyAmount;
 

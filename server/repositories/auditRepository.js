@@ -119,7 +119,7 @@ class AuditRepository extends BaseRepository {
             WITH bed_stats AS (
                 SELECT
                     COUNT(*)::int AS total_beds,
-                    COUNT(CASE WHEN status = 'OCCUPIED' THEN 1 END)::int AS occupied_beds
+                    COUNT(CASE WHEN status IN ('OCCUPIED', 'OVERDUE') THEN 1 END)::int AS occupied_beds
                 FROM beds
                 WHERE status != 'UNAVAILABLE'
             ),
